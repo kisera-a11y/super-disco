@@ -1,0 +1,320 @@
+extends Node2D
+## Builds the homestead, runs the clock, handles buildings and nightly raids.
+
+const TILE := 32
+const MAP_SIZE := Vector2i(30, 20)
+## Real seconds per 10 in-game minutes.
+const SECONDS_PER_TICK := 1.0
+
+## Collision footprints and interaction points (pixels).
+const HOUSE_BASE := Vector2(144, 196)
+const HOUSE := Rect2(76, 40, 136, 122)
+const DOOR := Vector2(144, 174)
+const BIN_BASE := Vector2(250, 170)
+const BIN := Rect2(234, 142, 32, 26)
+const SHOP_BASE := Vector2(840, 200)
+const SHOP := Rect2(782, 50, 116, 128)
+const SHOP_COUNTER := Vector2(840, 196)
+const INTERACT_RANGE := 44.0
+const PATH := Rect2(110, 198, 760, 24)
+
+const RAID_WARNING := 16 * 60
+const RAID_START := 19 * 60
+
+const FarmScript := preload("res://scripts/farm.gd")
+const PlayerScript := preload("res://scripts/player.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const HudScript := preload("res://scripts/hud.gd")
+const GRASS := preload("res://assets/sprites/grass.png")
+const DIRT := preload("res://assets/sprites/dirt.png")
+
+var farm: Node2D
+var player: CharacterBody2D
+var hud: CanvasLayer
+var tint: CanvasModulate
+var tick_timer := 0.0
+var raid_tonight := false
+var raid_warned := false
+var raid_started := false
+## Y-sorted layer holding everything that stands on the ground.
+var world: Node2D
+var rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	rng.randomize()
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	_setup_input()
+
+	farm = FarmScript.new()
+	add_child(farm)
+
+	world = Node2D.new()
+	world.y_sort_enabled = true
+	add_child(world)
+	_build_world()
+
+	player = PlayerScript.new()
+	player.farm = farm
+	player.position = DOOR + Vector2(0, 16)
+	player.interact_requested.connect(_on_interact)
+	player.died.connect(_on_player_died)
+	world.add_child(player)
+
+	tint = CanvasModulate.new()
+	add_child(tint)
+
+	hud = HudScript.new()
+	hud.player = player
+	add_child(hud)
+
+	_update_tint()
+	Game.notify.call_deferred("Day 1. Till soil, plant seeds, water daily. Sleep at the house door with E.")
+
+
+func _setup_input() -> void:
+	var bindings := {
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP],
+		"move_down": [KEY_S, KEY_DOWN],
+		"use": [KEY_SPACE, KEY_J],
+		"interact": [KEY_E, KEY_K],
+		"tool_1": [KEY_1],
+		"tool_2": [KEY_2],
+		"tool_3": [KEY_3],
+		"tool_4": [KEY_4],
+		"tool_next": [KEY_TAB],
+		"cycle_seed": [KEY_Q],
+	}
+	for action in bindings:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key in bindings[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
+func _build_world() -> void:
+	var w := MAP_SIZE.x * TILE
+	var h := MAP_SIZE.y * TILE
+	# Tree line around the edges blocks movement.
+	_add_wall(Rect2(0, 0, w, TILE))
+	_add_wall(Rect2(0, h - TILE, w, TILE))
+	_add_wall(Rect2(0, 0, TILE, h))
+	_add_wall(Rect2(w - TILE, 0, TILE, h))
+
+	_place("house", HOUSE_BASE)
+	_add_wall(HOUSE)
+	_place("crate", BIN_BASE, 1.3)
+	_add_wall(BIN)
+	_place("barrel", BIN_BASE + Vector2(28, 0))
+	_place("shop", SHOP_BASE)
+	_add_wall(SHOP)
+	_place("shopkeeper", Vector2(760, 192))
+	_add_wall(Rect2(750, 178, 20, 14))
+	_place("signboard", Vector2(712, 194))
+	_place("barn", Vector2(880, 600))
+	_add_wall(Rect2(824, 450, 112, 130))
+	_place("pond", Vector2(110, 590))
+	_add_wall(Rect2(30, 480, 160, 95))
+	_place("well", Vector2(340, 150))
+	_add_wall(Rect2(320, 128, 40, 24))
+	_place("lamp", Vector2(100, 214))
+	_place("rocks", Vector2(560, 596))
+	_add_wall(Rect2(530, 578, 60, 18))
+	_place("stump", Vector2(420, 586))
+	for p in [Vector2(56, 236), Vector2(270, 250), Vector2(470, 560), Vector2(700, 580), Vector2(780, 300)]:
+		_place("flowers_a" if int(p.x) % 2 == 0 else "flowers_b", p)
+	for p in [Vector2(52, 300), Vector2(900, 260), Vector2(250, 560)]:
+		_place("bush", p)
+	_place("flower_bush", Vector2(400, 150))
+	_place("tree_big", Vector2(560, 150))
+	_add_wall(Rect2(548, 132, 24, 18))
+
+	# Decorative tree border (skips spots covered by the pond and barn).
+	var x := 10
+	while x < w:
+		_place("tree_pine_small" if (x / 40) % 2 == 0 else "tree_round", Vector2(x, 34))
+		x += 40
+	x = 20
+	while x < w:
+		if x > 220 and x < 810:
+			_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, 640))
+		x += 44
+	var y := 80
+	while y < h:
+		if y < 460:
+			_place("tree_pine_small", Vector2(14, y))
+		if y < 420:
+			_place("tree_round", Vector2(w - 14, y))
+		y += 44
+
+
+## Adds a sprite whose bottom-centre sits at `base` (so y-sorting uses its feet).
+func _place(sprite_name: String, base: Vector2, scale_factor := 1.0) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/%s.png" % sprite_name)
+	spr.offset = Vector2(0, -spr.texture.get_height() / 2.0)
+	spr.position = base
+	spr.scale = Vector2.ONE * scale_factor
+	world.add_child(spr)
+	return spr
+
+
+func _add_wall(rect: Rect2) -> void:
+	var body := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size
+	shape.shape = box
+	body.position = rect.get_center()
+	body.add_child(shape)
+	add_child(body)
+
+
+func _process(delta: float) -> void:
+	tick_timer += delta
+	while tick_timer >= SECONDS_PER_TICK:
+		tick_timer -= SECONDS_PER_TICK
+		_advance_clock(10)
+
+
+func _advance_clock(mins: int) -> void:
+	Game.minutes += mins
+	if raid_tonight and not raid_warned and Game.minutes >= RAID_WARNING:
+		raid_warned = true
+		Game.notify("You hear rustling in the woods... protect your crops tonight!")
+	if raid_tonight and not raid_started and Game.minutes >= RAID_START:
+		raid_started = true
+		_start_raid()
+	_update_tint()
+	if Game.minutes >= Game.DAY_END:
+		_end_day("It's 2 AM... you collapsed from exhaustion.")
+
+
+func _update_tint() -> void:
+	var hour := Game.minutes / 60.0
+	var day_col := Color.WHITE
+	var dusk := Color(1.0, 0.78, 0.6)
+	var night := Color(0.3, 0.33, 0.58)
+	if hour < 7.0:
+		tint.color = dusk.lerp(day_col, hour - 6.0)
+	elif hour < 17.0:
+		tint.color = day_col
+	elif hour < 19.0:
+		tint.color = day_col.lerp(dusk, (hour - 17.0) / 2.0)
+	else:
+		tint.color = dusk.lerp(night, clampf((hour - 18.5) / 1.5, 0.0, 1.0))
+
+
+func _start_raid() -> void:
+	var count := mini(2 + Game.day / 3, 8)
+	var w := MAP_SIZE.x * TILE
+	var h := MAP_SIZE.y * TILE
+	for i in count:
+		var pos: Vector2
+		match rng.randi_range(0, 2):
+			0:
+				pos = Vector2(TILE + 20, rng.randf_range(250, 420))
+			1:
+				pos = Vector2(w - TILE - 20, rng.randf_range(250, 400))
+			_:
+				pos = Vector2(rng.randf_range(300, 780), h - TILE - 24)
+		var boar := EnemyScript.new()
+		boar.farm = farm
+		boar.player = player
+		boar.position = pos
+		boar.speed = 55.0 + Game.day * 2.0
+		world.add_child(boar)
+	Game.notify("Hooded thieves are raiding the farm! Grab your sword (4)!")
+
+
+func _on_interact(cell: Vector2i) -> void:
+	if farm.is_ripe(cell):
+		var crop: String = farm.harvest(cell)
+		Game.produce[crop] += 1
+		Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
+		return
+	var pos := player.global_position
+	if pos.distance_to(DOOR) < INTERACT_RANGE:
+		if get_tree().get_nodes_in_group("enemies").size() > 0:
+			Game.notify("You can't sleep while thieves are on the farm!")
+		else:
+			_end_day("You slept soundly.")
+	elif pos.distance_to(BIN.get_center()) < INTERACT_RANGE + 6:
+		_ship_produce()
+	elif pos.distance_to(SHOP_COUNTER) < INTERACT_RANGE:
+		_buy_seed()
+
+
+func _ship_produce() -> void:
+	if Game.produce_count() == 0:
+		Game.notify("Shipping bin: put harvested crops here. They sell overnight.")
+		return
+	var value := 0
+	for crop in Game.produce:
+		value += Game.produce[crop] * int(Game.CROPS[crop]["sell"])
+		Game.produce[crop] = 0
+	Game.shipped_value += value
+	Game.notify("Shipped goods worth %dG. Payment arrives tomorrow morning." % value)
+
+
+func _buy_seed() -> void:
+	var crop := Game.selected_crop
+	var cost: int = Game.CROPS[crop]["seed_cost"]
+	if Game.gold < cost:
+		Game.notify("Not enough gold for %s seeds (%dG)." % [Game.crop_name(crop), cost])
+		return
+	Game.gold -= cost
+	Game.seeds[crop] += 1
+	Game.notify("Bought %s seeds for %dG (Q to switch seed type)." % [Game.crop_name(crop), cost])
+
+
+func _on_player_died() -> void:
+	var lost := Game.gold / 5
+	Game.gold -= lost
+	_end_day("You were knocked out! Someone carried you home. Lost %dG." % lost)
+
+
+func _end_day(reason: String) -> void:
+	# Raiders still around overnight each eat one crop before leaving.
+	var boars := get_tree().get_nodes_in_group("enemies")
+	var eaten := 0
+	for boar in boars:
+		var cell: Variant = farm.nearest_crop(boar.global_position)
+		if cell != null:
+			farm.destroy_crop(cell)
+			eaten += 1
+		boar.queue_free()
+
+	farm.advance_day()
+	Game.day += 1
+	Game.minutes = Game.DAY_START
+	Game.health = Game.max_health
+	var earned := Game.shipped_value
+	Game.gold += earned
+	Game.shipped_value = 0
+	tick_timer = 0.0
+	player.position = DOOR + Vector2(0, 16)
+	player.facing = Vector2.DOWN
+
+	raid_tonight = Game.day >= 2 and (Game.day % 3 == 0 or rng.randf() < 0.3)
+	raid_warned = false
+	raid_started = false
+	_update_tint()
+
+	var text := "%s Day %d." % [reason, Game.day]
+	if earned > 0:
+		text += " Shipping earned %dG." % earned
+	if eaten > 0:
+		text += " Thieves stole %d crop(s) overnight." % eaten
+	Game.notify(text)
+
+
+func _draw() -> void:
+	var size := Vector2(MAP_SIZE) * TILE
+	draw_texture_rect(GRASS, Rect2(Vector2.ZERO, size), true)
+	draw_texture_rect(DIRT, PATH, true)
