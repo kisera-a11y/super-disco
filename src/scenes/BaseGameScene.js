@@ -134,7 +134,7 @@ export class BaseGameScene extends Phaser.Scene {
           this._addNpc(obj);
           break;
         case "decor":
-          this.add.image(obj.x, obj.y, obj.texture).setDepth(DEPTHS.GROUND_DECOR);
+          this._addDecor(obj);
           break;
         case "enemySpawn":
           if (this.hasEnemies) this._addEnemy(obj);
@@ -146,25 +146,48 @@ export class BaseGameScene extends Phaser.Scene {
   }
 
   _addBuilding(obj) {
+    // Two shapes supported: a real-art building (`obj.texture` + optional
+    // `obj.scale`, natural aspect ratio, collision = its full scaled
+    // bounding box) or the old flat-color placeholder (`obj.w`/`obj.h`,
+    // stretched to an exact footprint). Real art renders taller than its
+    // footprint (roofs rise above the collidable base, same as classic
+    // top-down RPGs), so door/NPC placement around it has to clear the
+    // whole sprite, not just a notional "footprint" rectangle.
     const img = this.add
-      .image(obj.x, obj.y, "building-block")
+      .image(obj.x, obj.y, obj.texture ?? "building-block")
       .setOrigin(0, 0)
-      .setDisplaySize(obj.w, obj.h)
       .setDepth(DEPTHS.OBJECTS);
 
+    if (obj.texture) {
+      img.setScale(obj.scale ?? 1);
+    } else {
+      img.setDisplaySize(obj.w, obj.h);
+    }
+
     this.physics.add.existing(img, true);
-    img.body.setSize(obj.w, obj.h, false);
+    img.body.setSize(img.displayWidth, img.displayHeight, false);
     this.solidGroup.add(img);
 
     if (obj.label) {
       this.add
-        .text(obj.x + obj.w / 2, obj.y - 4, obj.label, {
+        .text(obj.x + img.displayWidth / 2, obj.y - 4, obj.label, {
           fontFamily: "Courier New, monospace",
           fontSize: "8px",
           color: "#ffffff",
         })
         .setOrigin(0.5, 1)
         .setDepth(DEPTHS.OBJECTS);
+    }
+  }
+
+  _addDecor(obj) {
+    const img = this.add.image(obj.x, obj.y, obj.texture).setDepth(DEPTHS.GROUND_DECOR);
+    if (obj.scale) img.setScale(obj.scale);
+
+    if (obj.blocking) {
+      this.physics.add.existing(img, true);
+      img.body.setSize(img.displayWidth, img.displayHeight, false);
+      this.solidGroup.add(img);
     }
   }
 

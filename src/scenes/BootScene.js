@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { TILE_SIZE, COLORS, PORTRAITS } from "../config/constants.js";
+import { TILE_SIZE, COLORS, PORTRAITS, BUILDINGS, NATURE, PROPS } from "../config/constants.js";
 
 /**
  * Generates every placeholder world texture from vector shapes -- no image
@@ -8,8 +8,10 @@ import { TILE_SIZE, COLORS, PORTRAITS } from "../config/constants.js";
  * `this.textures.generate...` call with `this.load.image(key, path)` in
  * preload() and nothing else in the game needs to change.
  *
- * Portraits are the first real art asset: loaded as actual images here,
- * keyed as `portrait-<name>` (see PORTRAITS in config/constants.js).
+ * Portraits, building exteriors, and nature/prop decor are real art assets:
+ * loaded as actual images here, keyed as `portrait-<name>`, `building-<name>`,
+ * `nature-<name>`, `prop-<name>` (see constants.js for the path tables).
+ * Ground tiles (grass/path/water/etc) stay procedural for now.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -19,6 +21,15 @@ export class BootScene extends Phaser.Scene {
   preload() {
     for (const [name, path] of Object.entries(PORTRAITS)) {
       this.load.image(`portrait-${name}`, path);
+    }
+    for (const [name, path] of Object.entries(BUILDINGS)) {
+      this.load.image(`building-${name}`, path);
+    }
+    for (const [name, path] of Object.entries(NATURE)) {
+      this.load.image(`nature-${name}`, path);
+    }
+    for (const [name, path] of Object.entries(PROPS)) {
+      this.load.image(`prop-${name}`, path);
     }
   }
 

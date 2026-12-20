@@ -87,3 +87,36 @@ export const PORTRAITS = {
   ronan: "/art/portraits/ronan.png",
   shade: "/art/portraits/shade.png",
 };
+
+// Building exteriors, cut from a town-asset reference sheet (see
+// public/art/reference). Texture key -> `building-<name>`, loaded in
+// BootScene. Interiors for the same buildings are also on disk
+// (public/art/buildings/interior) but not wired into a scene yet -- only
+// the protagonist's house has a real interior scene so far.
+export const BUILDINGS = {
+  blue_cottage: "/art/buildings/exterior/blue_cottage.png",
+  red_cottage: "/art/buildings/exterior/red_cottage.png",
+  shop: "/art/buildings/exterior/shop.png",
+  church: "/art/buildings/exterior/church.png",
+  inn: "/art/buildings/exterior/inn.png",
+  forge: "/art/buildings/exterior/forge.png",
+  windmill: "/art/buildings/exterior/windmill.png",
+  stable_red: "/art/buildings/exterior/stable_red.png",
+};
+
+// Scattered world decor cut from the same reference sheet. Texture key ->
+// `nature-<name>` / `prop-<name>`, loaded in BootScene.
+export const NATURE = {
+  tree_pine_dark: "/art/nature/tree_pine_dark.png",
+  tree_pink_blossom: "/art/nature/tree_pink_blossom.png",
+  tree_yellow_autumn: "/art/nature/tree_yellow_autumn.png",
+  bush_round_small: "/art/nature/bush_round_small.png",
+};
+
+export const PROPS = {
+  crate: "/art/props/crate.png",
+  barrel: "/art/props/barrel.png",
+  lamppost: "/art/props/lamppost.png",
+  well: "/art/props/well.png",
+  fence_wood: "/art/props/fence_wood.png",
+};

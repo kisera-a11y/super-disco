@@ -45,43 +45,53 @@ export const legend = {
 
 const t = (tx, ty) => ({ x: tx * 16 + 8, y: ty * 16 + 8 });
 
+// Real building art (see public/art/buildings/exterior) renders at a
+// uniform scale rather than stretched to a fixed footprint -- it's much
+// taller than it is wide (roof rises above the collidable base, same as
+// classic top-down RPGs). BUILDING_SCALE and every door/NPC/decor tile
+// below were hand-fit around these sprites' actual scaled dimensions so
+// nothing overlaps; see the asset-integration work for how the numbers
+// were derived. Treat exact building placement as a placeholder arrangement
+// -- easy to move once real village geography is decided.
+const BUILDING_SCALE = 0.24;
+
 export const objects = [
   {
     type: "building",
+    texture: "building-blue_cottage",
+    scale: BUILDING_SCALE,
     label: "Your House",
-    x: 3 * 16,
-    y: 3 * 16,
-    w: 4 * 16,
-    h: 2 * 16,
+    x: 2 * 16,
+    y: 1 * 16,
   },
   {
     type: "door",
-    ...t(4, 5),
+    ...t(3, 5),
     target: "House",
     spawnKey: "door",
   },
 
   {
     type: "building",
+    texture: "building-red_cottage",
+    scale: BUILDING_SCALE,
     label: "Carl's House",
-    x: 8 * 16,
-    y: 3 * 16,
-    w: 4 * 16,
-    h: 2 * 16,
+    x: 7 * 16,
+    y: 1 * 16,
   },
   {
     type: "door",
-    ...t(9, 5),
+    ...t(8, 5),
     text: ["You knock on Carl's door.", "No one answers."],
   },
 
   {
     type: "building",
+    texture: "building-shop",
+    scale: BUILDING_SCALE,
     label: "Shop",
     x: 16 * 16,
-    y: 3 * 16,
-    w: 4 * 16,
-    h: 2 * 16,
+    y: 1 * 16,
   },
   {
     type: "door",
@@ -91,30 +101,75 @@ export const objects = [
 
   {
     type: "building",
+    texture: "building-church",
+    scale: BUILDING_SCALE,
     label: "Healer's House",
-    x: 19 * 16,
-    y: 7 * 16,
-    w: 4 * 16,
-    h: 2 * 16,
+    x: 21 * 16,
+    y: 1 * 16,
   },
   {
     type: "door",
-    ...t(20, 9),
+    ...t(21, 6),
     text: ["The healer's door is shut."],
   },
 
   {
     type: "building",
+    texture: "building-inn",
+    scale: BUILDING_SCALE,
     label: "Tavern",
-    x: 14 * 16,
-    y: 10 * 16,
-    w: 4 * 16,
-    h: 2 * 16,
+    x: 16 * 16,
+    y: 9 * 16,
   },
   {
     type: "door",
-    ...t(15, 12),
+    ...t(17, 13),
     text: ["It's quiet inside the tavern at this hour."],
+  },
+
+  // New flavor buildings (not in the original brief, added to put the
+  // leftover building art to use) -- locked, text-only doors like Shop/
+  // Healer's/Tavern above. No story significance yet.
+  {
+    type: "building",
+    texture: "building-forge",
+    scale: BUILDING_SCALE,
+    label: "Blacksmith",
+    x: 11 * 16,
+    y: 9 * 16,
+  },
+  {
+    type: "door",
+    ...t(12, 13),
+    text: ["The forge sits cold for now.", "(Not open yet.)"],
+  },
+
+  {
+    type: "building",
+    texture: "building-windmill",
+    scale: BUILDING_SCALE,
+    label: "Windmill",
+    x: 6 * 16,
+    y: 7 * 16,
+  },
+  {
+    type: "door",
+    ...t(7, 12),
+    text: ["The windmill creaks quietly in the breeze."],
+  },
+
+  {
+    type: "building",
+    texture: "building-stable_red",
+    scale: BUILDING_SCALE,
+    label: "Stable",
+    x: 21 * 16,
+    y: 9 * 16,
+  },
+  {
+    type: "door",
+    ...t(22, 13),
+    text: ["The stable is empty at the moment."],
   },
 
   {
@@ -164,8 +219,21 @@ export const objects = [
     type: "enemySpawn",
     ...t(13, 3),
   },
+
+  // World decor, cut from the same reference sheet (public/art/nature,
+  // public/art/props). Scattered as flavor/obstacles, not tied to any
+  // story beat.
+  { type: "decor", texture: "nature-tree_pine_dark", scale: 0.28, blocking: true, ...t(1, 6) },
+  { type: "decor", texture: "nature-tree_yellow_autumn", scale: 0.28, blocking: true, ...t(10, 2) },
+  { type: "decor", texture: "nature-tree_pink_blossom", scale: 0.28, blocking: true, ...t(24, 3) },
+  { type: "decor", texture: "nature-bush_round_small", scale: 0.3, blocking: true, ...t(9, 6) },
+  { type: "decor", texture: "prop-well", scale: 0.5, blocking: true, ...t(11, 7) },
+  { type: "decor", texture: "prop-lamppost", scale: 0.6, blocking: true, ...t(10, 6) },
+  { type: "decor", texture: "prop-lamppost", scale: 0.6, blocking: true, ...t(14, 6) },
+  { type: "decor", texture: "prop-crate", scale: 0.5, blocking: true, ...t(15, 4) },
+  { type: "decor", texture: "prop-barrel", scale: 0.5, blocking: true, ...t(19, 4) },
 ];
 
 export const spawns = {
-  fromHouse: t(4, 6),
+  fromHouse: t(3, 6),
 };
