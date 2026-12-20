@@ -74,3 +74,16 @@ export const FACING = {
   LEFT: "left",
   RIGHT: "right",
 };
+
+// Dialogue/HUD character portraits. Cropped from a concept art reference
+// sheet (see public/art/reference) -- bust art only for now, no in-world
+// walking sprites yet (the source has no transparency to cut them out
+// cleanly). Texture key -> file path under public/, loaded in BootScene.
+export const PORTRAITS = {
+  protagonist: "/art/portraits/protagonist.png",
+  lila: "/art/portraits/lila.png",
+  "mentor-ardan": "/art/portraits/mentor-ardan.png",
+  tessa: "/art/portraits/tessa.png",
+  ronan: "/art/portraits/ronan.png",
+  shade: "/art/portraits/shade.png",
+};

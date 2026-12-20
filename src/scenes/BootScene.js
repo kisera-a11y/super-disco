@@ -1,16 +1,25 @@
 import Phaser from "phaser";
-import { TILE_SIZE, COLORS } from "../config/constants.js";
+import { TILE_SIZE, COLORS, PORTRAITS } from "../config/constants.js";
 
 /**
- * Generates every placeholder texture the game uses, entirely from vector
- * shapes -- no image assets required yet. Every texture key here is the
- * seam where real pixel art gets swapped in later: replace the
+ * Generates every placeholder world texture from vector shapes -- no image
+ * assets needed for those yet. Every texture key there is the seam where
+ * real pixel art gets swapped in later: replace the
  * `this.textures.generate...` call with `this.load.image(key, path)` in
  * preload() and nothing else in the game needs to change.
+ *
+ * Portraits are the first real art asset: loaded as actual images here,
+ * keyed as `portrait-<name>` (see PORTRAITS in config/constants.js).
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("Boot");
+  }
+
+  preload() {
+    for (const [name, path] of Object.entries(PORTRAITS)) {
+      this.load.image(`portrait-${name}`, path);
+    }
   }
 
   create() {

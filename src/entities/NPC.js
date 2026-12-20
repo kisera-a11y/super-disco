@@ -7,13 +7,14 @@ import { DEPTHS } from "../config/constants.js";
  * `dialogue` later without changing how scenes spawn NPCs.
  */
 export class NPC extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y, { texture = "npc-friendly", name, dialogue }) {
+  constructor(scene, x, y, { texture = "npc-friendly", name, dialogue, portrait }) {
     super(scene, x, y, texture);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
     this.name = name ?? "Villager";
     this.dialogue = dialogue ?? ["..."];
+    this.portrait = portrait ?? null;
 
     this.setDepth(DEPTHS.OBJECTS);
     this.body.setImmovable(true);

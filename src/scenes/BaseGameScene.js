@@ -202,13 +202,18 @@ export class BaseGameScene extends Phaser.Scene {
       texture: obj.texture,
       name: obj.name,
       dialogue: obj.dialogue,
+      portrait: obj.portrait,
     });
     this.npcGroup.add(npc);
     this.interactables.push({
       x: obj.x,
       y: obj.y,
       radius: INTERACT_RADIUS,
-      onInteract: () => this.dialogueBox.open(npc.getDialogueLines(), { speaker: npc.name }),
+      onInteract: () =>
+        this.dialogueBox.open(npc.getDialogueLines(), {
+          speaker: npc.name,
+          portrait: npc.portrait,
+        }),
     });
   }
 
