@@ -39,6 +39,17 @@ func _ready() -> void:
 	check(not farm.till(tree_cell), "can't till under a tree")
 	check(not farm.till(farm.world_to_cell(main.HOUSE_BASE - Vector2(0, 60))), "can't till inside the house")
 	check(main._tree_spot_blocked(farm.cell_center(Vector2i(28, 10)) + Vector2(0, 10)), "trees and rocks don't sprout on tilled soil")
+	farm.plant(Vector2i(28, 10), "turnip")
+	player.global_position = farm.cell_center(Vector2i(28, 10)) + Vector2(-26, -4)
+	player.facing = Vector2.RIGHT
+	player.smash()
+	check(farm.has_crop(Vector2i(28, 10)), "the mallet won't flatten soil with a crop on it")
+	farm.destroy_crop(Vector2i(28, 10))
+	player.smash()
+	check(not farm.tiles.has(Vector2i(28, 10)), "the mallet flattens empty tilled soil back to grass")
+	check(not main._tree_spot_blocked(farm.cell_center(Vector2i(28, 10)) + Vector2(0, 10)), "grass again: trees can sprout there")
+	check(farm.till(Vector2i(28, 10)), "and it can be tilled again")
+	player.global_position = Vector2(400, 300)
 	check(farm.plant(cell, "turnip"), "plant turnip")
 	for d in 3:
 		farm.water(cell)

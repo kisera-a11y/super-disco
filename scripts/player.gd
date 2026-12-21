@@ -364,7 +364,7 @@ func chop() -> void:
 
 
 ## Swings the mallet: takes down your own stone wall ahead (refunding its
-## stone), or breaks the rock in front of you.
+## stone), flattens tilled soil back to grass, or breaks the rock in front of you.
 func smash() -> void:
 	_start_swing("chop", 0.3, MALLET_TEX)
 	action_cooldown = 0.45
@@ -376,6 +376,12 @@ func smash() -> void:
 			return
 		fences.dismantle(cell)
 		Game.notify("Took down the stone wall. +%d stone (%d)" % [Game.BUILDABLES[kind]["stone"], Game.stone])
+		return
+	if farm and farm.tiles.has(cell) and farm.tiles[cell]["tilled"]:
+		if farm.has_crop(cell):
+			Game.notify("Something's growing there. Harvest it before flattening the soil.")
+		else:
+			farm.flatten(cell)
 		return
 	var rock: Node = quarry.rock_in_reach(global_position, facing) if quarry else null
 	if rock == null:

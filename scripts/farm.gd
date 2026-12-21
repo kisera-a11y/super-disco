@@ -79,6 +79,16 @@ func till(cell: Vector2i) -> bool:
 	return true
 
 
+## Pounds empty tilled soil back to grass. Returns false if there's nothing to
+## flatten (or a crop is growing there).
+func flatten(cell: Vector2i) -> bool:
+	if not tiles.has(cell) or not tiles[cell]["tilled"] or tiles[cell]["crop"] != "":
+		return false
+	tiles.erase(cell)
+	queue_redraw()
+	return true
+
+
 func water(cell: Vector2i) -> bool:
 	if not tiles.has(cell):
 		return false

@@ -46,7 +46,7 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 | F | Get on a horse next to you, or get off |
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
-- **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil.
+- **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).
 
 ![Plots dug around the homestead](docs/tilling.png)
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.

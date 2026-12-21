@@ -175,7 +175,7 @@ func _update_hotbar() -> void:
 		Game.weapon_data()["name"] + "  (R: switch)",
 		"Axe: chop trees and stumps, take down fences",
 		_build_text(),
-		"Mallet: break rocks for stone, take down stone walls"]
+		"Mallet: break rocks, flatten soil, take down walls"]
 	bottom_label.text = names[player.tool]
 	if player.riding():
 		bottom_label.text = "Riding %s  (F: get off)" % player.mount["name"]
