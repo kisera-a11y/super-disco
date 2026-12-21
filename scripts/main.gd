@@ -275,6 +275,9 @@ func _add_wall(rect: Rect2) -> void:
 
 
 func _process(delta: float) -> void:
+	# The overworld clock is paused while inside a building.
+	if location != "outside":
+		return
 	tick_timer += delta
 	while tick_timer >= SECONDS_PER_TICK:
 		tick_timer -= SECONDS_PER_TICK

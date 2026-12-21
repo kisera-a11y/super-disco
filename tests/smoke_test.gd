@@ -51,6 +51,18 @@ func _ready() -> void:
 	check(Game.gold == gold_before + 60, "shipping pays out next morning")
 	main._exit_building()
 
+	# The clock runs outside but pauses indoors.
+	main.set_process(true)
+	var t0: int = Game.minutes
+	main._process(main.SECONDS_PER_TICK)
+	check(Game.minutes == t0 + 10, "clock runs outdoors")
+	main._enter("barn")
+	t0 = Game.minutes
+	main._process(main.SECONDS_PER_TICK * 5)
+	check(Game.minutes == t0, "clock paused indoors")
+	main._exit_building()
+	main.set_process(false)
+
 	# Pressing E at an outdoor door enters the building.
 	player.global_position = main.SHOP_DOOR
 	main._on_interact(Vector2i.ZERO)

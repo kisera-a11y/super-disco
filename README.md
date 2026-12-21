@@ -36,7 +36,7 @@ godot --path .
   - **Home:** you wake up here. Sleep in your bed to end the day.
   - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
   - **Barn:** rest in the hay once a day to restore your health, handy mid-raid.
-- **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock keeps running indoors. Staying up past midnight makes you collapse.
+- **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Three sword hits drive one off and earn a bounty. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
 | Crop | Seed | Sells for | Days to grow |
