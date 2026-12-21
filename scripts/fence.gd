@@ -1,6 +1,7 @@
 extends StaticBody2D
-## One placed fence or gate, filling one tile. Fences block everyone; gates let
-## the farmer through but stop thieves. Thieves hack at them until they break.
+## One placed fence, gate or stone wall, filling one tile. Fences and walls block
+## everyone; gates let the farmer through but stop thieves. Thieves hack at them
+## until they break (walls take three times as long as fences).
 
 signal broken(fence: Node)
 
@@ -10,6 +11,10 @@ const RAIL := preload("res://assets/sprites/fence_rail.png")
 const POST := preload("res://assets/sprites/fence_post.png")
 const GATE_CLOSED := preload("res://assets/sprites/gate_closed.png")
 const GATE_OPEN := preload("res://assets/sprites/gate_open.png")
+const WALL_RAIL := preload("res://assets/sprites/wall_rail.png")
+const WALL_POST := preload("res://assets/sprites/wall_post.png")
+const STONE := Color(0.62, 0.6, 0.68)
+const STONE_DARK := Color(0.3, 0.29, 0.35)
 const RAIL_COLOR := Color(0.5, 0.3, 0.15)
 const RAIL_DARK := Color(0.3, 0.17, 0.08)
 
@@ -58,6 +63,8 @@ func refresh() -> void:
 	var tex: Texture2D
 	if kind == "gate":
 		tex = GATE_OPEN if is_open else GATE_CLOSED
+	elif kind == "wall":
+		tex = WALL_RAIL if link_left or link_right else WALL_POST
 	elif link_left or link_right:
 		tex = RAIL
 	else:
@@ -95,6 +102,12 @@ func _draw() -> void:
 		for x in [-3.0, 3.0]:
 			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), RAIL_DARK, 3.0)
 			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), RAIL_COLOR, 1.5)
+	elif link_up and kind == "wall":
+		# Stone courses up to the wall on the tile above.
+		draw_rect(Rect2(-7, -24 - TILE, 14, TILE + 2), STONE_DARK)
+		draw_rect(Rect2(-5, -24 - TILE, 10, TILE + 2), STONE)
+		for y in range(0, TILE, 8):
+			draw_line(Vector2(-5, -24 - y), Vector2(5, -24 - y), STONE_DARK, 1.0)
 	if hp < max_hp:
 		draw_rect(Rect2(-10, -34, 20, 3), Color(0.1, 0.05, 0.05, 0.8))
 		draw_rect(Rect2(-10, -34, 20.0 * hp / max_hp, 3), Color(0.95, 0.6, 0.2))

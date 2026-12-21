@@ -27,8 +27,8 @@ godot --path .
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
-| 1–6 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build |
-| Q | Change seed type; with the Build tool, pick what to build (fence, gate, barn, stable, house) |
+| 1–7 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet |
+| Q | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
 
@@ -66,14 +66,24 @@ switches between the seed types you have.
 - **Regrowth:** each night, an empty tree spot has a 35% chance to sprout a sapling, which grows into a full tree after 2 days. Chopping a sapling clears it and gives no wood.
 - **Building:** pick Build (6), press Q to choose a piece, and press Space to build it on the tile you face. A green preview means it fits; red means it doesn't (and Space tells you why). You can build anywhere on the farm except on tilled soil, buildings, trees, rocks, or on top of someone.
 
-| Piece | Wood | Toughness | |
+| Piece | Cost | Toughness | |
 | --- | --- | --- | --- |
-| Fence | 2 | 4 blows | Blocks everyone |
-| Gate | 4 | 6 blows | Opens for you, stays shut for thieves |
+| Fence | 2 wood | 4 blows | Blocks everyone |
+| Gate | 4 wood | 6 blows | Opens for you, stays shut for thieves |
+| Stone wall | 3 stone | 12 blows | Blocks everyone; three times as tough as a fence |
 
 - **Joining up:** neighbouring pieces link into a continuous fence, side to side and up and down.
 - **Thieves:** a thief that walks into a fence or gate stops and hacks at it, one blow about every second, until it breaks. Damaged pieces show a health bar. A broken piece is gone and its wood is lost.
-- **Taking down:** hit your own fence or gate with the axe to remove it and get all its wood back.
+- **Taking down:** hit your own fence or gate with the axe, or a stone wall with the mallet, to remove it and get everything it cost back.
+
+### Stone
+
+![Stone walls and rocks](docs/stone_walls.png)
+
+- **Breaking rocks:** pick the Mallet (7) and face a rock. Rocks break in three stages: a big boulder (3 blows, 2 stone), a medium rock (2 blows, 2 stone) and rubble (1 blow, 1 stone): **5 stone** per boulder. Stone shows in the top bar.
+- **New rocks:** each night an empty rock spot has a 15% chance of a new boulder surfacing.
+- **Stone walls:** with the Build tool, press Q until "Stone Wall" and build it like a fence. Walls join up with each other and with fences.
+- The mallet is placeholder art (drawn by `tools/slice_sprites.py`) until the real sprite arrives; the rocks and walls are from the farm sheet.
 
 ## Buildings
 
@@ -210,6 +220,8 @@ scripts/fences.gd       placed fences and gates: building, preview, removal, lin
 scripts/fence.gd        one fence or gate piece (gate opens for the farmer)
 scripts/woodland.gd     choppable trees: spots, chopping reach, nightly regrowth
 scripts/tree.gd         one tree: sapling, tree, stump
+scripts/quarry.gd       breakable rocks: spots, mallet reach, new boulders overnight
+scripts/rock.gd         one rock: big, medium, small
 scripts/construction.gd building placement, footprint preview, house expansions
 scripts/animal.gd       a farm animal wandering in the barn or stable
 scripts/livestock_menu.gd  livestock catalog (buy animals and fodder, sell chickens)

@@ -9,6 +9,8 @@ const SLOT := 48.0
 const AXE_ICON := preload("res://assets/sprites/tool_axe.png")
 const FENCE_ICON := preload("res://assets/sprites/fence_rail.png")
 const GATE_ICON := preload("res://assets/sprites/gate_closed.png")
+const WALL_ICON := preload("res://assets/sprites/wall_rail.png")
+const MALLET_ICON := preload("res://assets/sprites/tool_mallet.png")
 const HOTBAR := Vector2(8, 585)
 
 var player: Node
@@ -28,14 +30,14 @@ func _ready() -> void:
 	_make_panel(Rect2(0, 0, 960, 28))
 	_make_panel(Rect2(0, 640 - 62, 960, 62))
 	top_label = _make_label(Vector2(8, 4))
-	for i in 7:
-		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 6 else 0)
-		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 6 else str(i + 1)))
-	bottom_label = _make_label(Vector2(400, 584))
-	hint_label = _make_label(Vector2(400, 610))
+	for i in 8:
+		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 7 else 0)
+		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 7 else str(i + 1)))
+	bottom_label = _make_label(Vector2(455, 584))
+	hint_label = _make_label(Vector2(455, 610))
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
-	hint_label.text = "WASD move  Space use  E interact  1-6/Tab tools  Q seed/piece  R weapon  Shift block"
+	hint_label.text = "WASD move  Space use  E interact  1-7 tools  Q seed/piece  R weapon  Shift block"
 	message_label = _make_label(Vector2(0, 40))
 	message_label.size = Vector2(960, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -110,7 +112,7 @@ func _process(delta: float) -> void:
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
 	var top := "Day %d   %s   %dG   %s" % [Game.day, Game.clock_text(), Game.gold, hearts]
-	top += "   Wood: %d" % Game.wood
+	top += "   Wood: %d  Stone: %d" % [Game.wood, Game.stone]
 	if not Game.animals.is_empty() or Game.fodder > 0:
 		top += "   Fodder: %d" % Game.fodder
 	top += "   Basket: %d   Bin: %dG" % [Game.produce_count(), Game.shipped_value]
@@ -128,6 +130,7 @@ func _build_icon(item: String) -> Texture2D:
 	match item:
 		"fence": return FENCE_ICON
 		"gate": return GATE_ICON
+		"wall": return WALL_ICON
 		"house": return load("res://assets/sprites/house.png")
 	return load("res://assets/sprites/%s.png" % Game.STRUCTURES[item]["sprite"])
 
@@ -143,7 +146,7 @@ func _build_text() -> String:
 			return "House fully expanded  (Q: next)"
 		var next: Dictionary = Game.HOUSE_LEVELS[Game.house_level + 1]
 		return "Expand house to %s (%d wood, have %d): face it  (Q)" % [next["name"], next["wood"], Game.wood]
-	return "Build %s (%d wood, have %d)  (Q: next)" % [Game.build_name(item), Game.build_cost(item), Game.wood]
+	return "Build %s (%s)  (Q: next)" % [Game.build_name(item), Game.build_cost_text(item)]
 
 
 func _update_hotbar() -> void:
@@ -155,21 +158,22 @@ func _update_hotbar() -> void:
 		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
 		AXE_ICON,
 		_build_icon(Game.build_item),
+		MALLET_ICON,
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
 	]
 	for i in slots.size():
 		var slot: Dictionary = slots[i]
 		slot["icon"].texture = icons[i]
-		var active: bool = i == player.tool or (i == 6 and player.blocking)
+		var active: bool = i == player.tool or (i == 7 and player.blocking)
 		slot["style"].border_color = Color(1.0, 0.8, 0.35) if active else Color(0.35, 0.3, 0.25)
 		slot["count"].text = ""
 	slots[2]["count"].text = "x%d" % Game.seeds[crop]
-	var cost := Game.build_cost(Game.build_item)
-	slots[5]["count"].text = "%dw" % cost if cost >= 0 else "max"
+	slots[5]["count"].text = Game.build_cost_short(Game.build_item)
 
 	var names := ["Hoe: till soil", "Watering Can: water crops",
 		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
 		Game.weapon_data()["name"] + "  (R: switch)",
 		"Axe: chop trees and stumps, take down fences",
-		_build_text()]
+		_build_text(),
+		"Mallet: break rocks for stone, take down stone walls"]
 	bottom_label.text = names[player.tool]

@@ -40,9 +40,13 @@ func placement_problem(cell: Vector2i, item: String) -> String:
 		return "There's already something built there."
 	if farm.tiles.has(cell) and farm.tiles[cell]["tilled"]:
 		return "You can't build on tilled soil."
-	if Game.wood < Game.BUILDABLES[item]["wood"]:
+	var piece: Dictionary = Game.BUILDABLES[item]
+	if Game.wood < piece["wood"]:
 		return "You need %d wood for a %s (you have %d). Chop some trees!" % [
-			Game.BUILDABLES[item]["wood"], Game.BUILDABLES[item]["name"].to_lower(), Game.wood]
+			piece["wood"], piece["name"].to_lower(), Game.wood]
+	if Game.stone < piece["stone"]:
+		return "You need %d stone for a %s (you have %d). Break rocks with the mallet!" % [
+			piece["stone"], piece["name"].to_lower(), Game.stone]
 	# Anything solid there? (buildings, trees, rocks, the farmer, thieves)
 	var query := PhysicsShapeQueryParameters2D.new()
 	var box := RectangleShape2D.new()
@@ -61,6 +65,7 @@ func place(cell: Vector2i, item: String) -> String:
 	if problem != "":
 		return problem
 	Game.wood -= Game.BUILDABLES[item]["wood"]
+	Game.stone -= Game.BUILDABLES[item]["stone"]
 	var fence := FenceScript.new()
 	fence.kind = item
 	fence.player = player
@@ -78,6 +83,7 @@ func dismantle(cell: Vector2i) -> bool:
 		return false
 	var fence: Node = fences[cell]
 	Game.wood += Game.BUILDABLES[fence.kind]["wood"]
+	Game.stone += Game.BUILDABLES[fence.kind]["stone"]
 	_remove(cell)
 	return true
 
@@ -107,7 +113,7 @@ func _relink_around(cell: Vector2i) -> void:
 
 ## Shows a see-through preview of the piece on `cell` (green: OK, red: can't).
 func show_ghost(cell: Vector2i, item: String) -> void:
-	var tex: Texture2D = FenceScript.GATE_CLOSED if item == "gate" else FenceScript.RAIL
+	var tex: Texture2D = {"gate": FenceScript.GATE_CLOSED, "wall": FenceScript.WALL_RAIL}.get(item, FenceScript.RAIL)
 	ghost.texture = tex
 	ghost.offset = Vector2(0, -tex.get_height() / 2.0)
 	ghost.position = Vector2(cell.x * TILE + TILE / 2.0, (cell.y + 1) * TILE - 2)

@@ -4,9 +4,9 @@ extends CharacterBody2D
 signal interact_requested(cell: Vector2i)
 signal died
 
-enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD }
-const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build"]
-const TOOL_COUNT := 6
+enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET }
+const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet"]
+const TOOL_COUNT := 7
 
 const SPEED := 140.0
 ## Movement speed multiplier while holding a shield up.
@@ -17,6 +17,8 @@ const PoseData := preload("res://scripts/pose_data.gd")
 const HOE_TEX := preload("res://assets/sprites/tool_hoe.png")
 const CAN_TEX := preload("res://assets/sprites/tool_can.png")
 const AXE_TEX := preload("res://assets/sprites/tool_axe.png")
+## Placeholder art (drawn by tools/slice_sprites.py) until the real mallet arrives.
+const MALLET_TEX := preload("res://assets/sprites/tool_mallet.png")
 ## Action poses (from the weapon mockups); see tools/slice_sprites.py.
 const POSE_TEX := {
 	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
@@ -42,6 +44,8 @@ var farm: Node2D
 ## Set by main: the fence manager and the choppable-tree manager.
 var fences: Node
 var woodland: Node
+## Set by main: the breakable rocks.
+var quarry: Node
 ## Set by main: barns, stables and the farmhouse.
 var construction: Node
 var tool := Tool.HOE
@@ -234,6 +238,8 @@ func use_tool() -> void:
 			attack()
 		Tool.AXE:
 			chop()
+		Tool.MALLET:
+			smash()
 		Tool.BUILD:
 			build()
 
@@ -286,6 +292,9 @@ func chop() -> void:
 	var cell := target_cell()
 	if fences and fences.has_fence(cell):
 		var kind: String = fences.fences[cell].kind
+		if Game.BUILDABLES[kind]["tool"] != "axe":
+			Game.notify("The axe won't cut stone. Use the mallet (7) to take down a wall.")
+			return
 		fences.dismantle(cell)
 		Game.notify("Took down the %s. +%d wood (%d)" % [kind, Game.BUILDABLES[kind]["wood"], Game.wood])
 		return
@@ -300,6 +309,31 @@ func chop() -> void:
 		Game.notify("%s +%d wood (%d)" % [what, gained, Game.wood])
 	elif was == "sapling":
 		Game.notify("Cleared a sapling.")
+
+
+## Swings the mallet: takes down your own stone wall ahead (refunding its
+## stone), or breaks the rock in front of you.
+func smash() -> void:
+	_start_swing("chop", 0.3, MALLET_TEX)
+	action_cooldown = 0.45
+	var cell := target_cell()
+	if fences and fences.has_fence(cell):
+		var kind: String = fences.fences[cell].kind
+		if Game.BUILDABLES[kind]["tool"] != "mallet":
+			Game.notify("Use the axe (5) to take down wooden fences and gates.")
+			return
+		fences.dismantle(cell)
+		Game.notify("Took down the stone wall. +%d stone (%d)" % [Game.BUILDABLES[kind]["stone"], Game.stone])
+		return
+	var rock: Node = quarry.rock_in_reach(global_position, facing) if quarry else null
+	if rock == null:
+		return
+	var was: String = rock.stage
+	var gained: int = rock.smash()
+	if gained > 0:
+		Game.stone += gained
+		var what: String = {"big": "The boulder cracks apart!", "mid": "The rock splits!", "small": "Cleared the rubble."}[was]
+		Game.notify("%s +%d stone (%d)" % [what, gained, Game.stone])
 
 
 ## Attacks with the equipped weapon in the facing direction.

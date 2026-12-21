@@ -5,6 +5,7 @@ extends Node
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
+##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
 
@@ -90,6 +91,20 @@ func _ready() -> void:
 		for node in get_tree().get_nodes_in_group("animals"):
 			if node.data["kind"] == "cow" and node.data["mood"] > 50:
 				node.show_heart()
+	var stone_shot := OS.get_environment("SHOT_STONE") != ""
+	if stone_shot:
+		Game.wood = 999
+		Game.stone = 999
+		for x in range(6, 24):
+			main.fences.place(Vector2i(x, 16), "gate" if x == 15 else ("wall" if x < 15 else "fence"))
+		for y in range(7, 16):
+			main.fences.place(Vector2i(6, y), "wall")
+		main.fences.fences[Vector2i(10, 16)].hp = 5
+		for i in 3:
+			main.quarry.rocks[1].smash()
+		Game.stone = 11
+		main.player.global_position = main.quarry.rocks[0].global_position + Vector2(-22, 0)
+		main.player.facing = Vector2.RIGHT
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
@@ -141,6 +156,11 @@ func _ready() -> void:
 		else:
 			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
+	elif stone_shot:
+		main.player.tool = 6
+		main.player.use_tool()
+		for i in 5:
+			await get_tree().physics_frame
 	elif build_shot != "":
 		main.player.tool = 5
 		main.player.use_tool()

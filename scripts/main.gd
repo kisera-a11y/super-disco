@@ -30,6 +30,7 @@ const HudScript := preload("res://scripts/hud.gd")
 const InteriorScript := preload("res://scripts/interior.gd")
 const FencesScript := preload("res://scripts/fences.gd")
 const WoodlandScript := preload("res://scripts/woodland.gd")
+const QuarryScript := preload("res://scripts/quarry.gd")
 const ConstructionScript := preload("res://scripts/construction.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
@@ -39,6 +40,8 @@ var farm: Node2D
 ## Placed fences/gates, and the choppable trees.
 var fences: Node
 var woodland: Node
+## Rocks to break with the mallet for stone.
+var quarry: Node
 ## Buildings made with wood: the farmhouse (and its expansions), barn and stable.
 var construction: Node
 var player: CharacterBody2D
@@ -91,6 +94,10 @@ func _ready() -> void:
 	fences.setup(world, farm, player)
 	player.fences = fences
 	player.woodland = woodland
+	quarry = QuarryScript.new()
+	add_child(quarry)
+	quarry.setup(world)
+	player.quarry = quarry
 	construction = ConstructionScript.new()
 	add_child(construction)
 	construction.setup(world, farm, fences, player, HOUSE_BASE)
@@ -134,6 +141,7 @@ func _setup_input() -> void:
 		"tool_4": [KEY_4],
 		"tool_5": [KEY_5],
 		"tool_6": [KEY_6],
+		"tool_7": [KEY_7],
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
@@ -612,6 +620,7 @@ func _end_day(reason: String) -> void:
 
 	farm.advance_day()
 	woodland.new_day(_tree_spot_blocked)
+	quarry.new_day(_tree_spot_blocked)
 	var herd := Game.animals_new_day(raid_started)
 	_refresh_animals()
 	Game.day += 1

@@ -631,6 +631,54 @@ func _ready() -> void:
 	check(shop.visible, "the catalog board opens the livestock catalog")
 	shop.close()
 
+	# --- Stone: rocks, the mallet and stone walls ------------------------------
+	main._exit_building()
+	var quarry = main.quarry
+	var rock: Node = quarry.rocks[0]
+	player.tool = player.Tool.MALLET
+	player.global_position = rock.global_position + Vector2(0, 20)
+	player.facing = Vector2.UP
+	Game.stone = 0
+	for i in 2:
+		player.smash()
+	check(Game.stone == 0 and rock.stage == "big", "a big rock takes 3 blows")
+	player.smash()
+	check(Game.stone == 2 and rock.stage == "mid", "breaking the big rock gives 2 stone and leaves a medium one")
+	for i in 3:
+		player.smash()
+	check(Game.stone == 5 and not quarry.rocks.has(0), "medium and small stages give 3 more stone, then it's gone")
+	var surfaced := false
+	for i in 60:
+		quarry.new_day(func(_p): return false)
+		if quarry.rocks.has(0):
+			surfaced = true
+			break
+	check(surfaced and quarry.rocks[0].stage == "big", "a new boulder surfaces in a cleared spot")
+
+	var wcell := Vector2i(26, 8)
+	Game.stone = 2
+	check(fences.place(wcell, "wall").begins_with("You need 3 stone"), "a stone wall needs 3 stone")
+	Game.stone = 6
+	Game.wood = 0
+	check(fences.place(wcell, "wall") == "" and Game.stone == 3, "a stone wall costs 3 stone (no wood)")
+	fences.place(wcell + Vector2i.RIGHT, "wall")
+	var wall: Node = fences.fences[wcell]
+	check(wall.max_hp == 3 * Game.BUILDABLES["fence"]["hp"] and wall.sprite.texture == wall.WALL_RAIL,
+		"walls are three times as tough as fences and join up")
+	player.global_position = farm.cell_center(wcell) + Vector2(0, -26)
+	player.facing = Vector2.DOWN
+	await get_tree().physics_frame
+	player.chop()
+	check(fences.has_fence(wcell), "the axe can't take down a stone wall")
+	player.smash()
+	check(not fences.has_fence(wcell) and Game.stone == 3, "the mallet takes a wall down for its stone back")
+	wall = fences.fences[wcell + Vector2i.RIGHT]
+	for i in wall.max_hp - 1:
+		wall.damage(1)
+	check(fences.has_fence(wcell + Vector2i.RIGHT), "a wall survives 11 thief blows")
+	wall.damage(1)
+	check(not fences.has_fence(wcell + Vector2i.RIGHT), "and breaks on the 12th")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

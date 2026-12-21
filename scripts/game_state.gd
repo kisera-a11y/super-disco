@@ -54,9 +54,18 @@ const SHIELDS := {
 const SHIELD_ORDER := ["buckler", "kite", "knight", "warden"]
 
 ## Things the Build tool can place. `hp` = hits a thief needs to break through.
+## `wood` / `stone`: what one piece costs. `tool`: what takes it down (for a refund).
 const BUILDABLES := {
-	"fence": {"name": "Fence", "wood": 2, "hp": 4},
-	"gate": {"name": "Gate", "wood": 4, "hp": 6},
+	"fence": {"name": "Fence", "wood": 2, "stone": 0, "hp": 4, "tool": "axe"},
+	"gate": {"name": "Gate", "wood": 4, "stone": 0, "hp": 6, "tool": "axe"},
+	"wall": {"name": "Stone Wall", "wood": 0, "stone": 3, "hp": 12, "tool": "mallet"},
+}
+## Rocks break in three stages with the mallet: big -> medium -> small -> gone.
+## `hits` to break each stage, `stone` it gives when it breaks.
+const ROCK_STAGES := {
+	"big": {"hits": 3, "stone": 2, "next": "mid"},
+	"mid": {"hits": 2, "stone": 2, "next": "small"},
+	"small": {"hits": 1, "stone": 1, "next": ""},
 }
 ## Wood from felling a tree and from digging out its stump.
 ## Buildings you construct with wood. Placing one lays out a construction site
@@ -80,7 +89,7 @@ const HOUSE_LEVELS := [
 	{"name": "Manor", "wood": 60, "work": 25, "max_health": 14, "wing": 170},
 ]
 ## What the Build tool cycles through with Q.
-const BUILD_ORDER := ["fence", "gate", "barn", "stable", "house"]
+const BUILD_ORDER := ["fence", "gate", "wall", "barn", "stable", "house"]
 ## Wood needed to rebuild a ruined building, as a share of its cost.
 const REBUILD_SHARE := 0.5
 
@@ -142,6 +151,8 @@ var shield := ""
 var owned_shields := []
 ## Wood from chopping trees; spent on fences and gates (and buildings later).
 var wood := 10
+## Stone from breaking rocks with the mallet; spent on stone walls.
+var stone := 0
 ## What the Build tool places: "fence" or "gate".
 var build_item := "fence"
 var house_level := 0
@@ -305,6 +316,21 @@ static func speed_label(cooldown: float) -> String:
 
 func cycle_build_item() -> void:
 	build_item = BUILD_ORDER[(BUILD_ORDER.find(build_item) + 1) % BUILD_ORDER.size()]
+
+
+## Short cost label for the hotbar ("2w", "3s"), or "max" for a fully grown house.
+func build_cost_short(item: String) -> String:
+	if BUILDABLES.has(item) and BUILDABLES[item]["stone"] > 0:
+		return "%ds" % BUILDABLES[item]["stone"]
+	var cost := build_cost(item)
+	return "%dw" % cost if cost >= 0 else "max"
+
+
+## Cost of the selected Build item in words ("3 stone, have 5").
+func build_cost_text(item: String) -> String:
+	if BUILDABLES.has(item) and BUILDABLES[item]["stone"] > 0:
+		return "%d stone, have %d" % [BUILDABLES[item]["stone"], stone]
+	return "%d wood, have %d" % [build_cost(item), wood]
 
 
 ## Wood cost of the selected Build item (for the house: its next level; -1 if maxed out).

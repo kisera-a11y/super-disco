@@ -172,6 +172,12 @@ FARM_SPRITES = {
     "animal_chick": ("a", (1417, 872, 1451, 913), 14),
     "animal_horse": ("a", (1420, 921, 1532, 1012), 48),
     "animal_cow": ("a", (1270, 826, 1339, 882), 32),
+    # Breakable rocks (big -> medium -> small as the mallet breaks them) and stone walls.
+    "rock_big": ("a", (1108, 40, 1165, 97), 26),
+    "rock_mid": ("a", (1305, 40, 1355, 92), 21),
+    "rock_small": ("a", (1478, 38, 1517, 87), 16),
+    "wall_rail": ("a", (800, 185, 886, 241), 30),
+    "wall_post": ("a", (912, 190, 973, 240), 30),
     "animal_cow_brown": ("a", (1346, 830, 1402, 882), 32),
     "item_egg": ("a", (797, 979, 828, 1018), 12),
     "item_milk": ("a", (844, 930, 886, 983), 18),
@@ -272,7 +278,7 @@ def main():
     for name, (sheet, box) in INTERIORS.items():
         sheets[sheet].crop(box).convert("RGB").save(f"{OUT}/{name}.png")
     write_poses(sheets, bgs)
-    n_farm = write_farm_sprites()
+    n_farm = write_farm_sprites() + write_placeholders()
     print(f"wrote {len(SPRITES) + len(TEXTURES) + len(INTERIORS) + len(POSES) + n_farm} images to {OUT}/")
 
 
@@ -296,6 +302,28 @@ def write_poses(sheets, bgs):
     lines.append("}")
     with open("scripts/pose_data.gd", "w") as f:
         f.write("\n".join(lines) + "\n")
+
+
+def write_placeholders():
+    """Stand-in art drawn here until the real sprites arrive."""
+    from PIL import ImageDraw
+    # Mallet: wooden handle with a grey stone-breaking head, drawn diagonally
+    # like the other tools (head at the top right).
+    img = Image.new("RGBA", (28, 28), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.line([(4, 25), (17, 12)], fill=(60, 35, 15, 255), width=5)
+    d.line([(4, 25), (17, 12)], fill=(150, 95, 50, 255), width=3)
+    head = [(12, 8), (20, 0), (27, 7), (19, 15)]
+    d.polygon(head, fill=(120, 120, 130, 255), outline=(40, 40, 48, 255))
+    d.line([(14, 8), (20, 2)], fill=(185, 185, 195, 255), width=2)
+    img.save(f"{OUT}/tool_mallet.png")
+    # Stone icon for the HUD: a couple of grey stones.
+    img = Image.new("RGBA", (20, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((1, 4, 12, 15), fill=(130, 130, 140, 255), outline=(45, 45, 55, 255))
+    d.ellipse((8, 1, 19, 12), fill=(160, 160, 170, 255), outline=(45, 45, 55, 255))
+    img.save(f"{OUT}/stone_icon.png")
+    return 2
 
 
 if __name__ == "__main__":
