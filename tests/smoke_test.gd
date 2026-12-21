@@ -1019,6 +1019,10 @@ func _ready() -> void:
 	player.global_position = main.interiors["shop"].spot("counter")
 	main._on_interact(Vector2i.ZERO)
 	check(not main.hud.dialogue.visible and not main.hud.seed_menu.visible, "the shop is closed in the evening")
+	Game.minutes = 22 * 60
+	folk.place_everyone()
+	main._on_interact(Vector2i.ZERO)
+	check(tessa.area == "shop" and not main.hud.dialogue.visible, "Tessa's home at night, but the shop stays shut")
 	main._exit_building()
 	main.go_to_town()
 

@@ -43,6 +43,8 @@ const SMITHY_BASE := TOWN_ORIGIN + Vector2(150, 400)
 const SMITHY := Rect2(SMITHY_BASE + Vector2(-46, -136), Vector2(94, 112))
 const SMITHY_DOOR := SMITHY_BASE + Vector2(14, -14)
 const INN_PRICE := 30
+## The seed shop and the forge close at 18:00 (their keepers live upstairs).
+const SHOP_CLOSE := 18 * 60
 
 const RAID_WARNING := 16 * 60
 const RAID_START := 19 * 60
@@ -725,13 +727,13 @@ func _on_interact(cell: Vector2i) -> void:
 	var pos := player.global_position
 	# Shopkeepers are behind their counters: talk to them from the counter.
 	if location == "shop" and pos.distance_to(interiors["shop"].spot("counter")) < INTERACT_RANGE + 16:
-		if townsfolk.at_place("tessa", "shop_counter"):
+		if townsfolk.at_place("tessa", "shop_counter") and Game.minutes < SHOP_CLOSE:
 			talk("tessa")
 		else:
 			Game.notify("The shop is closed. Tessa opens it from 6:00 to 18:00.")
 		return
 	if location == "smithy" and pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
-		if townsfolk.at_place("ronan", "forge"):
+		if townsfolk.at_place("ronan", "forge") and Game.minutes < SHOP_CLOSE:
 			talk("ronan")
 		else:
 			Game.notify("The forge is cold. Ronan works here from 6:00 to 18:00.")
@@ -994,9 +996,9 @@ func _show_talk_page(id: String, text: String) -> void:
 	var opts: Array = []
 	if not id in Game.gifted_today:
 		opts.append({"label": "Give a gift", "action": _show_gift_page.bind(id)})
-	if who["work"] == "seeds" and townsfolk.at_place(id, "shop_counter"):
+	if who["work"] == "seeds" and townsfolk.at_place(id, "shop_counter") and Game.minutes < SHOP_CLOSE:
 		opts.append({"label": "Buy seeds", "action": func(): hud.dialogue.close(); open_seed_menu()})
-	if who["work"] == "weapons" and townsfolk.at_place(id, "forge"):
+	if who["work"] == "weapons" and townsfolk.at_place(id, "forge") and Game.minutes < SHOP_CLOSE:
 		opts.append({"label": "See weapons", "action": func(): hud.dialogue.close(); open_weapon_menu()})
 	opts.append({"label": "Goodbye", "action": hud.dialogue.close})
 	hud.dialogue.show_page(_page(id, text, opts))
