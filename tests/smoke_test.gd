@@ -101,6 +101,7 @@ func _ready() -> void:
 	var seed_menu = main.hud.seed_menu
 	check(seed_menu.visible and player.frozen, "shop counter opens the seed menu")
 	Game.gold = 200
+	Game.day = 57  # Fall 1: carrots, cabbage and corn are all in season
 	var carrots_before: int = Game.seeds["carrot"]
 	check(seed_menu.buy("carrot", 1) == 1 and Game.seeds["carrot"] == carrots_before + 1 and Game.gold == 170,
 		"buy one carrot seed")
@@ -115,6 +116,7 @@ func _ready() -> void:
 	seed_menu.close()
 	check(not player.frozen, "closing the seed menu unfreezes the farmer")
 	Game.gold = 200
+	Game.day = 1
 	main._exit_building()
 	check(main.location == "town" and player.area == "town" and not player.indoors, "leaving the shop puts you in town")
 	main.go_to_farm()
@@ -139,10 +141,11 @@ func _ready() -> void:
 	# Raid: thieves steal a crop.
 	farm.till(Vector2i(12, 10))
 	farm.plant(Vector2i(12, 10), "turnip")
+	main.rng.seed = 7  # fixed spawn spots, so the timing below is reliable
 	main._start_raid()
 	check(get_tree().get_nodes_in_group("enemies").size() >= 2, "raid spawns thieves")
 	player.global_position = Vector2(150, 260)
-	for i in 60 * 15:
+	for i in 60 * 20:
 		await get_tree().physics_frame
 	check(not farm.has_crop(Vector2i(12, 10)), "thieves steal crops")
 
@@ -934,6 +937,52 @@ func _ready() -> void:
 	check(picky.nearest_building(picky.global_position).kind in gang["targets"], "targeted bandits go for their target, not the nearest house")
 	picky.remove_from_group("enemies")
 	picky.queue_free()
+
+	# Seasons: 28 days each; crops only grow in their seasons.
+	Game.day = 1
+	check(Game.season() == "spring" and Game.day_of_season() == 1 and Game.date_text() == "Spring 1, Year 1", "the year starts on Spring 1")
+	Game.day = 29
+	check(Game.season() == "summer" and Game.day_of_season() == 1, "day 29 is Summer 1")
+	Game.day = 85
+	check(Game.season() == "winter", "day 85 is in winter")
+	Game.day = 113
+	check(Game.season() == "spring" and Game.year() == 2, "day 113 starts Year 2")
+	Game.day = 30
+	main.go_to_farm()
+	var sc := Vector2i(6, 12)
+	farm.tiles.erase(sc)
+	farm.till(sc)
+	player.global_position = farm.cell_center(sc) - Vector2(0, 26)
+	player.facing = Vector2.DOWN
+	player.tool = player.Tool.SEEDS
+	Game.seeds["potato"] = 3
+	Game.selected_crop = "potato"
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(not farm.has_crop(sc) and Game.seeds["potato"] == 3, "potatoes can't be planted in summer")
+	Game.seeds["tomato"] = 3
+	Game.selected_crop = "tomato"
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(farm.has_crop(sc) and Game.seeds["tomato"] == 2, "tomatoes can be planted in summer")
+	var sc2 := Vector2i(7, 12)
+	farm.tiles.erase(sc2)
+	farm.till(sc2)
+	farm.plant(sc2, "corn")
+	Game.gold = 1000
+	check(main.hud.seed_menu.buy("potato", 1) == 0 and Game.gold == 1000, "the shop won't sell out-of-season seeds")
+	check(main.hud.seed_menu.buy("tomato", 1) == 1, "but sells in-season ones")
+	main.hud.seed_menu.close()
+	Game.day = 56  # last day of summer
+	main._end_day("test")
+	check(Game.season() == "fall" and Game.day_of_season() == 1, "sleeping on Summer 28 wakes you on Fall 1")
+	check(not farm.has_crop(sc) and farm.tiles.has(sc), "summer-only tomatoes wither when fall comes (soil stays tilled)")
+	check(farm.has_crop(sc2), "corn (summer and fall) keeps growing")
+	var any_tree = get_tree().get_nodes_in_group("trees").filter(func(t): return t.stage == "tree")[0]
+	check(any_tree.sprite.material == Game.season_material and main.grass_layer.material == Game.season_material
+		and Game.season_material.get_shader_parameter("tint") == Game.SEASON_LOOK["fall"]["tint"],
+		"the land takes on fall colours (stand-in shader until there's seasonal art)")
+	Game.day = 1
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)

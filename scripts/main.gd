@@ -92,6 +92,10 @@ var doors := {"house": DOOR, "shop": SHOP_DOOR, "smithy": SMITHY_DOOR}
 var location := "outside"
 var rested_today := false
 var rng := RandomNumberGenerator.new()
+## This season's grass (loaded outside _draw so it's ready to draw), drawn by
+## its own layer so the season shader only touches the grass, not the roads.
+var grass_tex: Texture2D = GRASS
+var grass_layer: Node2D
 
 
 func _ready() -> void:
@@ -99,6 +103,14 @@ func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	_setup_input()
 
+	grass_layer = Node2D.new()
+	grass_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	grass_layer.draw.connect(_draw_grass)
+	add_child(grass_layer)
+	var roads := Node2D.new()
+	roads.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	roads.draw.connect(_draw_roads.bind(roads))
+	add_child(roads)
 	farm = FarmScript.new()
 	farm.no_till = PATHS
 	add_child(farm)
@@ -158,6 +170,7 @@ func _ready() -> void:
 	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN
 	_update_tint()
+	_apply_season()
 	Game.notify.call_deferred("Day 1. Till soil, plant and water daily. Shops are in town: follow the lane east. Sleep in bed with E.")
 
 
@@ -538,8 +551,27 @@ func _place(sprite_name: String, base: Vector2, scale_factor := 1.0) -> Sprite2D
 	spr.offset = Vector2(0, -spr.texture.get_height() / 2.0)
 	spr.position = base
 	spr.scale = Vector2.ONE * scale_factor
+	# Trees, bushes and flowers change with the seasons.
+	if sprite_name.begins_with("tree_") or sprite_name.begins_with("bush") or sprite_name.begins_with("flower"):
+		spr.add_to_group("seasonal")
+		spr.set_meta("sprite", sprite_name)
+		spr.texture = Game.season_texture(sprite_name)
+		spr.material = Game.season_material_for(sprite_name)
 	world.add_child(spr)
 	return spr
+
+
+## Updates the grass, trees, bushes and flowers for the current season.
+func _apply_season() -> void:
+	for spr in get_tree().get_nodes_in_group("seasonal"):
+		var sprite_name: String = spr.get_meta("sprite")
+		spr.texture = Game.season_texture(sprite_name)
+		spr.material = Game.season_material_for(sprite_name)
+	for t in get_tree().get_nodes_in_group("trees"):
+		t.refresh_look()
+	grass_tex = Game.season_texture("grass")
+	grass_layer.material = Game.season_material_for("grass")
+	grass_layer.queue_redraw()
 
 
 func _add_wall(rect: Rect2) -> void:
@@ -1006,7 +1038,15 @@ func _end_day(reason: String) -> void:
 		trigger_town_raid(event)
 	_update_tint()
 
-	var text := "%s Day %d." % [reason, Game.day]
+	var text := "%s %s." % [reason, Game.date_text()]
+	if Game.day_of_season() == 1:
+		var withered: int = farm.wither_out_of_season()
+		_apply_season()
+		text = "%s has arrived! %s" % [Game.season().capitalize(), text]
+		if Game.season() == "winter":
+			text += " Nothing grows in winter."
+		if withered > 0:
+			text += " %d out-of-season crop(s) withered." % withered
 	if earned > 0:
 		text += " Shipping earned %dG." % earned
 	if eaten > 0:
@@ -1033,12 +1073,14 @@ func _tree_spot_blocked(spot: Vector2) -> bool:
 	return tilled or fences.has_fence(cell) or construction.structure_at(spot) != null or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
 
 
-func _draw() -> void:
-	var size := Vector2(MAP_SIZE) * TILE
-	draw_texture_rect(GRASS, Rect2(Vector2.ZERO, size), true)
+func _draw_grass() -> void:
+	grass_layer.draw_texture_rect(grass_tex, Rect2(Vector2.ZERO, Vector2(MAP_SIZE) * TILE), true)
+	grass_layer.draw_texture_rect(grass_tex, Rect2(TOWN_ORIGIN, Vector2(TOWN_SIZE) * TILE), true)
+
+
+func _draw_roads(layer: Node2D) -> void:
 	for path in PATHS:
-		draw_texture_rect(DIRT, path, true)
-	draw_texture_rect(GRASS, Rect2(TOWN_ORIGIN, Vector2(TOWN_SIZE) * TILE), true)
+		layer.draw_texture_rect(DIRT, path, true)
 	for path in TOWN_PATHS:
-		draw_texture_rect(DIRT, Rect2(TOWN_ORIGIN + path.position, path.size), true)
-	draw_texture_rect(COBBLE, Rect2(TOWN_ORIGIN + TOWN_SQUARE.position, TOWN_SQUARE.size), true)
+		layer.draw_texture_rect(DIRT, Rect2(TOWN_ORIGIN + path.position, path.size), true)
+	layer.draw_texture_rect(COBBLE, Rect2(TOWN_ORIGIN + TOWN_SQUARE.position, TOWN_SQUARE.size), true)

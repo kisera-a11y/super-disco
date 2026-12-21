@@ -34,9 +34,17 @@ func _ready() -> void:
 func set_stage(new_stage: String) -> void:
 	stage = new_stage
 	hp = STAGE_HP[stage]
-	var tex: Texture2D = load("res://assets/sprites/%s.png" % (tree_sprite if stage == "tree" else stage))
+	refresh_look()
+
+
+## Sets the sprite for the stage and season (leafy stages are tinted until
+## there's seasonal art).
+func refresh_look() -> void:
+	var sprite_name := tree_sprite if stage == "tree" else stage
+	var tex: Texture2D = Game.season_texture(sprite_name)
 	sprite.texture = tex
 	sprite.offset = Vector2(0, -tex.get_height() / 2.0 + 2)
+	sprite.material = Game.season_material_for(sprite_name) if stage != "stump" else null
 
 
 ## One axe blow. Returns the wood it yielded (0 until the stage is cleared).

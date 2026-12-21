@@ -172,6 +172,20 @@ func advance_day() -> void:
 	queue_redraw()
 
 
+## New season: crops that can't grow in it wither away (the soil stays tilled).
+## Returns how many withered.
+func wither_out_of_season() -> int:
+	var n := 0
+	for cell in tiles:
+		var t: Dictionary = tiles[cell]
+		if t["crop"] != "" and not Game.in_season(t["crop"]):
+			t["crop"] = ""
+			t["age"] = 0
+			n += 1
+	queue_redraw()
+	return n
+
+
 func set_cursor(cell: Vector2i) -> void:
 	if cell != cursor_cell:
 		cursor_cell = cell

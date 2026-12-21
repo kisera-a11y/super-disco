@@ -288,6 +288,9 @@ func use_tool() -> void:
 			var crop := Game.selected_crop
 			if Game.seeds[crop] <= 0:
 				Game.notify("Out of %s seeds. Buy more at the shop (Q switches seed type)." % Game.crop_name(crop))
+			elif not Game.in_season(crop):
+				if farm.tiles.has(cell) and farm.tiles[cell]["tilled"] and not farm.has_crop(cell):
+					Game.notify("%s won't grow in %s. Plant them in %s." % [Game.crop_name(crop), Game.season(), Game.crop_seasons_text(crop)])
 			elif farm.plant(cell, crop):
 				Game.seeds[crop] -= 1
 		Tool.SWORD:

@@ -8,7 +8,7 @@ extends Node
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
-##      [SHOT_TOWN=1 (town square) | map (whole town) | raid (bandits, a wrecked cottage)] \
+##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) | map (whole town) | raid (bandits, a wrecked cottage)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -26,6 +26,10 @@ func _ready() -> void:
 			farm.tiles[c]["age"] = (x * 5 + y * 2) % (Game.CROPS[crop]["days"] + 1)
 			if x % 2 == 0:
 				farm.water(c)
+	var season_shot := OS.get_environment("SHOT_SEASON")
+	if season_shot != "":
+		Game.day = Game.SEASONS.find(season_shot) * Game.DAYS_PER_SEASON + 1
+		main._apply_season()
 	var build_shot := OS.get_environment("SHOT_BUILD")
 	if build_shot == "":
 		for x in range(17, 21):

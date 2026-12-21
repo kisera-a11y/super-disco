@@ -84,7 +84,10 @@ func open() -> void:
 	opened_frame = Engine.get_process_frames()
 	selected = Game.CROP_ORDER.find(Game.selected_crop)
 	_refresh()
-	desc_label.text = "Tessa: \"Fresh seeds! Water them every day and they'll grow.\""
+	if Game.season() == "winter":
+		desc_label.text = "Tessa: \"Nothing grows in winter. Come back in spring for seeds!\""
+	else:
+		desc_label.text = "Tessa: \"Fresh %s seeds! Water them every day and they'll grow.\"" % Game.season()
 
 
 func close() -> void:
@@ -112,6 +115,10 @@ func _process(_delta: float) -> void:
 
 ## Buys up to `amount` packets (as many as you can afford). Returns how many.
 func buy(crop: String, amount: int) -> int:
+	if not Game.in_season(crop):
+		_refresh()
+		_say("Tessa: \"%s seeds only grow in %s. I'll have them then!\"" % [Game.crop_name(crop), Game.crop_seasons_text(crop)])
+		return 0
 	var cost: int = Game.CROPS[crop]["seed_cost"]
 	var n := mini(amount, Game.gold / cost)
 	Game.selected_crop = crop
@@ -139,9 +146,12 @@ func _refresh() -> void:
 		var row: Dictionary = rows[i]
 		row["highlight"].color = Color(0.55, 0.8, 0.4, 0.3) if i == selected else Color(1, 1, 1, 0.04)
 		row["name"].text = data["name"]
-		row["stats"].text = "Grows in %d days   Sells for %dG" % [data["days"], data["sell"]]
+		var ok := Game.in_season(crop)
+		row["stats"].text = "%d days   Sells %dG   %s" % [data["days"], data["sell"],
+			", ".join(data["seasons"].map(func(x): return x.capitalize()))]
 		var price: Label = row["price"]
-		price.text = "%dG" % data["seed_cost"]
+		price.text = "%dG" % data["seed_cost"] if ok else "Out of season"
 		price.add_theme_color_override("font_color",
-			Color(1, 0.9, 0.4) if Game.gold >= data["seed_cost"] else Color(0.7, 0.4, 0.4))
+			Color(0.55, 0.55, 0.55) if not ok else (Color(1, 0.9, 0.4) if Game.gold >= data["seed_cost"] else Color(0.7, 0.4, 0.4)))
+		row["name"].modulate = Color.WHITE if ok else Color(0.6, 0.6, 0.6)
 		row["owned"].text = "You have %d" % Game.seeds[crop] if Game.seeds[crop] > 0 else ""

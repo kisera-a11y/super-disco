@@ -5,15 +5,33 @@ signal message(text: String)
 
 ## Crops, cheapest first. `stages` = number of growth sprites (crop_<id>_<n>.png),
 ## from seed to ripe. `days` = watered days until ripe.
+## `seasons`: when a crop can be planted and grow. Out of season it withers.
 const CROPS := {
-	"turnip": {"name": "Turnip", "seed_cost": 20, "sell": 60, "days": 3, "stages": 5},
-	"carrot": {"name": "Carrot", "seed_cost": 30, "sell": 85, "days": 4, "stages": 5},
-	"potato": {"name": "Potato", "seed_cost": 35, "sell": 110, "days": 5, "stages": 5},
-	"strawberry": {"name": "Strawberry", "seed_cost": 50, "sell": 150, "days": 6, "stages": 4},
-	"tomato": {"name": "Tomato", "seed_cost": 55, "sell": 175, "days": 7, "stages": 5},
-	"corn": {"name": "Corn", "seed_cost": 60, "sell": 220, "days": 8, "stages": 5},
-	"cabbage": {"name": "Cabbage", "seed_cost": 80, "sell": 270, "days": 9, "stages": 5},
+	"turnip": {"name": "Turnip", "seed_cost": 20, "sell": 60, "days": 3, "stages": 5, "seasons": ["spring", "fall"]},
+	"carrot": {"name": "Carrot", "seed_cost": 30, "sell": 85, "days": 4, "stages": 5, "seasons": ["fall"]},
+	"potato": {"name": "Potato", "seed_cost": 35, "sell": 110, "days": 5, "stages": 5, "seasons": ["spring"]},
+	"strawberry": {"name": "Strawberry", "seed_cost": 50, "sell": 150, "days": 6, "stages": 4, "seasons": ["spring", "summer"]},
+	"tomato": {"name": "Tomato", "seed_cost": 55, "sell": 175, "days": 7, "stages": 5, "seasons": ["summer"]},
+	"corn": {"name": "Corn", "seed_cost": 60, "sell": 220, "days": 8, "stages": 5, "seasons": ["summer", "fall"]},
+	"cabbage": {"name": "Cabbage", "seed_cost": 80, "sell": 270, "days": 9, "stages": 5, "seasons": ["spring", "fall"]},
 }
+
+## The year runs spring, summer, fall, winter. Nothing grows in winter.
+const SEASONS := ["spring", "summer", "fall", "winter"]
+const DAYS_PER_SEASON := 28
+## Stand-in look until there's seasonal art: grass and plants get a shader
+## (tint, colour drained, snowy wash). Drop art in
+## assets/sprites/seasons/<season>/<sprite>.png (e.g. grass.png, tree_round.png)
+## and it's used instead.
+const SEASON_LOOK := {
+	"spring": {"tint": Color(1, 1, 1), "desaturate": 0.0, "snow": 0.0},
+	"summer": {"tint": Color(1.06, 1.04, 0.82), "desaturate": 0.0, "snow": 0.0},
+	"fall": {"tint": Color(1.35, 0.9, 0.5), "desaturate": 0.3, "snow": 0.0},
+	"winter": {"tint": Color(0.95, 1.0, 1.12), "desaturate": 0.75, "snow": 0.5},
+}
+const SEASON_SHADER := preload("res://shaders/season.gdshader")
+## Shared by every seasonal sprite without its own art; updated each season.
+var season_material: ShaderMaterial
 const CROP_ORDER := ["turnip", "carrot", "potato", "strawberry", "tomato", "corn", "cabbage"]
 
 ## Weapons sold at Ronan's forge. kind: "slash" (arc swing), "thrust" (narrow,
@@ -214,6 +232,56 @@ func notify(text: String) -> void:
 func clock_text() -> String:
 	var h := int(minutes / 60.0)
 	return "%02d:%02d" % [h % 24, minutes % 60]
+
+
+func season() -> String:
+	return SEASONS[((day - 1) / DAYS_PER_SEASON) % SEASONS.size()]
+
+
+func day_of_season() -> int:
+	return (day - 1) % DAYS_PER_SEASON + 1
+
+
+func year() -> int:
+	return (day - 1) / (DAYS_PER_SEASON * SEASONS.size()) + 1
+
+
+## "Spring 3, Year 1".
+func date_text() -> String:
+	return "%s %d, Year %d" % [season().capitalize(), day_of_season(), year()]
+
+
+func in_season(crop: String, when := "") -> bool:
+	return (when if when != "" else season()) in CROPS[crop]["seasons"]
+
+
+## "spring and fall", for messages.
+func crop_seasons_text(crop: String) -> String:
+	var names: Array = CROPS[crop]["seasons"]
+	return " and ".join(names)
+
+
+## The seasonal version of a sprite if there's art for it, else the usual one.
+func season_texture(sprite_name: String) -> Texture2D:
+	var path := "res://assets/sprites/seasons/%s/%s.png" % [season(), sprite_name]
+	if ResourceLoader.exists(path):
+		return load(path)
+	return load("res://assets/sprites/%s.png" % sprite_name)
+
+
+## Material for a seasonal sprite: the stand-in season shader, or null when
+## the sprite has its own art for this season.
+func season_material_for(sprite_name: String) -> Material:
+	if ResourceLoader.exists("res://assets/sprites/seasons/%s/%s.png" % [season(), sprite_name]):
+		return null
+	if season_material == null:
+		season_material = ShaderMaterial.new()
+		season_material.shader = SEASON_SHADER
+	var look: Dictionary = SEASON_LOOK[season()]
+	season_material.set_shader_parameter("tint", look["tint"])
+	season_material.set_shader_parameter("desaturate", look["desaturate"])
+	season_material.set_shader_parameter("snow", look["snow"])
+	return season_material
 
 
 func crop_name(crop: String) -> String:

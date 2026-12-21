@@ -82,20 +82,31 @@ Follow the lane east off the farm (there's a signpost at the edge) and the scree
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while thieves are on the farm or bandits are in town, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
-Seeds are sold by Tessa at the Seed Shop counter (E buys 1, R buys 5). Q
-switches between the seed types you have.
+Seeds are sold by Tessa at the Seed Shop counter (E buys 1, R buys 5). She only
+sells seeds that are in season. Q switches between the seed types you have.
 
-| Crop | Seed | Sells for | Days to grow |
-| --- | --- | --- | --- |
-| Turnip | 20G | 60G | 3 |
-| Carrot | 30G | 85G | 4 |
-| Potato | 35G | 110G | 5 |
-| Strawberry | 50G | 150G | 6 |
-| Tomato | 55G | 175G | 7 |
-| Corn | 60G | 220G | 8 |
-| Cabbage | 80G | 270G | 9 |
+| Crop | Seed | Sells for | Days to grow | Seasons |
+| --- | --- | --- | --- | --- |
+| Turnip | 20G | 60G | 3 | Spring, Fall |
+| Carrot | 30G | 85G | 4 | Fall |
+| Potato | 35G | 110G | 5 | Spring |
+| Strawberry | 50G | 150G | 6 | Spring, Summer |
+| Tomato | 55G | 175G | 7 | Summer |
+| Corn | 60G | 220G | 8 | Summer, Fall |
+| Cabbage | 80G | 270G | 9 | Spring, Fall |
 
 ![Seed shop](docs/seed_shop.png)
+
+## Seasons
+
+![Spring, summer, fall and winter](docs/seasons.png)
+
+The year runs **spring, summer, fall, winter**, 28 days each (day 113 starts Year 2). The top bar shows the season and day, e.g. "Summer 3".
+
+- **Planting:** each crop can only be planted in its seasons (see the table above). The game tells you when a seed is out of season.
+- **Season change:** on the first morning of a new season, crops that can't grow in it wither. The soil stays tilled, ready for the new season's seeds. Crops that grow in both seasons (corn from summer into fall, for example) carry on.
+- **Winter:** nothing grows, and the seed shop has nothing to sell. A good time for chopping wood, breaking rocks, building, and looking after animals.
+- **Seasonal art:** for now the grass, trees, bushes and flowers get a stand-in look from a shader (`shaders/season.gdshader`, settings in `SEASON_LOOK` in `scripts/game_state.gd`): golden in summer, orange in fall, pale and snowy in winter. To use real art, put it in `assets/sprites/seasons/<season>/` with the same file name as the normal sprite (for example `assets/sprites/seasons/winter/tree_round.png`). The game picks it up automatically and drops the stand-in look for that sprite. See `assets/sprites/seasons/README.md` for the list of sprites that change.
 
 ## Wood, fences and gates
 

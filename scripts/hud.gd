@@ -124,7 +124,7 @@ func show_message(text: String) -> void:
 func _process(delta: float) -> void:
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
-	var top := "Day %d   %s   %dG   %s" % [Game.day, Game.clock_text(), Game.gold, hearts]
+	var top := "%s %d   %s   %dG   %s" % [Game.season().capitalize(), Game.day_of_season(), Game.clock_text(), Game.gold, hearts]
 	top += "   Wood: %d  Stone: %d" % [Game.wood, Game.stone]
 	if not Game.animals.is_empty() or Game.fodder > 0:
 		top += "   Fodder: %d" % Game.fodder
