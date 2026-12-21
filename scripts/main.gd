@@ -110,6 +110,7 @@ func _setup_input() -> void:
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
+		"block": [KEY_SHIFT, KEY_L],
 	}
 	for action in bindings:
 		if InputMap.has_action(action):

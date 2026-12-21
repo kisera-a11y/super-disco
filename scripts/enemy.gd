@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if not player.indoors and global_position.distance_to(player.global_position) < 20.0:
-		player.hurt(1, global_position)
+		player.hurt(1, global_position, self)
 	_update_sprite(moving)
 	queue_redraw()
 
@@ -95,6 +95,12 @@ func _update_sprite(moving: bool) -> void:
 	var bob := -1.0 if moving and int(anim_time * WALK_FPS) % 2 == 1 else 0.0
 	sprite.position = Vector2(0, 13 - tex.get_height() / 2.0 + bob)
 	sprite.modulate = Color(2.0, 0.6, 0.6) if flash > 0.0 else Color.WHITE
+
+
+## Pushed back by the farmer's shield.
+func shoved(force: Vector2) -> void:
+	knockback = force
+	steal_timer = 0.0
 
 
 func hit(damage: int, direction: Vector2, knock := 380.0) -> void:

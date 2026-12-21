@@ -68,6 +68,11 @@ SPRITES = {
     "weapon_axe": ("weapons", (657, 141, 729, 297), 32),
     "weapon_greatsword": ("weapons", (513, 106, 559, 294), 40),
     "weapon_bow": ("weapons", (19, 442, 70, 574), 30),
+    # Shields
+    "shield_buckler": ("weapons", (16, 726, 86, 830), 24),
+    "shield_kite": ("weapons", (93, 725, 156, 828), 24),
+    "shield_knight": ("weapons", (164, 717, 225, 830), 25),
+    "shield_warden": ("weapons", (231, 717, 291, 830), 25),
 }
 
 # Ground textures: plain crops (no background removal), tiled with mirroring in-game.

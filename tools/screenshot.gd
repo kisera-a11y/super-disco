@@ -1,7 +1,8 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
 ## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy]
-##      [SHOT_MENU=1] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down] \
+##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
+##      [SHOT_SHIELD=kite (raised, mid-block)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -40,15 +41,29 @@ func _ready() -> void:
 	var facing_name := OS.get_environment("SHOT_FACING")
 	if facing_name != "":
 		main.player.facing = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP, "down": Vector2.DOWN}[facing_name]
+	var shield := OS.get_environment("SHOT_SHIELD")
+	if shield != "":
+		Game.owned_shields.append(shield)
+		Game.shield = shield
+		Input.action_press("block")
 	for i in 30:
 		await get_tree().process_frame
-	if OS.get_environment("SHOT_MENU") != "":
+	if shield != "":
+		main.player.hurt(1, main.player.global_position + main.player.facing * 20)
+		await get_tree().physics_frame
+	elif OS.get_environment("SHOT_MENU") != "":
 		Game.gold = 650
 		Game.owned_weapons.append("dagger")
 		main.open_weapon_menu()
-		main.hud.weapon_menu.selected = 3
+		if OS.get_environment("SHOT_MENU") == "shields":
+			Game.owned_shields.append("buckler")
+			Game.shield = "buckler"
+			main.hud.weapon_menu.show_tab(1)
+			main.hud.weapon_menu.selected = 1
+		else:
+			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
-	elif room == "":
+	elif room == "" and shield == "":
 		main.player.use_tool()
 		for i in 4:
 			await get_tree().physics_frame

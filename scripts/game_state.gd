@@ -31,6 +31,22 @@ const WEAPONS := {
 }
 const WEAPON_ORDER := ["rusty_sword", "dagger", "steel_sword", "spear", "bow", "axe", "greatsword"]
 
+## Shields, also sold at the forge. Hold Block to raise one: hits from within
+## `guard` degrees of where you face are stopped and the attacker is shoved back
+## with `bash` force. `passive` is the chance to stop a frontal hit even when the
+## shield is lowered.
+const SHIELDS := {
+	"buckler": {"name": "Blue Buckler", "price": 250, "guard": 60.0, "passive": 0.0, "bash": 250.0,
+		"desc": "A light shield. Raise it to stop hits from the front."},
+	"kite": {"name": "Kite Shield", "price": 500, "guard": 80.0, "passive": 0.15, "bash": 350.0,
+		"desc": "Covers more of you, and sometimes blocks even when lowered."},
+	"knight": {"name": "Knight's Shield", "price": 900, "guard": 100.0, "passive": 0.25, "bash": 450.0,
+		"desc": "Sturdy steel. Thieves bounce right off it."},
+	"warden": {"name": "Warden's Shield", "price": 1400, "guard": 130.0, "passive": 0.35, "bash": 550.0,
+		"desc": "Guards nearly all around, and often blocks on its own."},
+}
+const SHIELD_ORDER := ["buckler", "kite", "knight", "warden"]
+
 const DAY_START := 6 * 60
 const DAY_END := 24 * 60
 
@@ -44,6 +60,9 @@ var seeds := {"turnip": 6, "potato": 0, "corn": 0}
 var produce := {"turnip": 0, "potato": 0, "corn": 0}
 var weapon := "rusty_sword"
 var owned_weapons := ["rusty_sword"]
+## Equipped shield id, or "" for none.
+var shield := ""
+var owned_shields := []
 ## Value of goods put in the shipping bin today; paid out the next morning.
 var shipped_value := 0
 
@@ -75,6 +94,10 @@ func produce_count() -> int:
 
 func weapon_data() -> Dictionary:
 	return WEAPONS[weapon]
+
+
+func shield_data() -> Dictionary:
+	return SHIELDS.get(shield, {})
 
 
 func cycle_weapon() -> void:

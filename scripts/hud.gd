@@ -52,6 +52,7 @@ func _process(delta: float) -> void:
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
 	var top := "Day %d   %s   %dG   %s" % [Game.day, Game.clock_text(), Game.gold, hearts]
+	top += "   Basket: %d   Bin: %dG" % [Game.produce_count(), Game.shipped_value]
 	if raiders > 0:
 		top += "   RAIDERS: %d" % raiders
 	top_label.text = top
@@ -64,8 +65,9 @@ func _process(delta: float) -> void:
 		if i == PlayerScript.Tool.SEEDS:
 			name = "%s Seeds x%d" % [Game.crop_name(Game.selected_crop), Game.seeds[Game.selected_crop]]
 		tools.append(("[%d %s]" if i == player.tool else " %d %s ") % [i + 1, name])
-	bottom_label.text = "  ".join(tools) + "     Basket: %d   Bin: %dG" % [Game.produce_count(), Game.shipped_value]
-	bottom_label.text += "\nMove WASD/Arrows  Use Space/J  Interact E/K  Tools 1-4/Tab  Seed type Q  Weapon R"
+	var shield_text := "  Shield: %s" % Game.shield_data()["name"] if Game.shield != "" else ""
+	bottom_label.text = "  ".join(tools) + shield_text
+	bottom_label.text += "\nMove WASD/Arrows  Use Space/J  Interact E/K  Tools 1-4/Tab  Seed Q  Weapon R  Block Shift/L"
 
 	message_time = maxf(message_time - delta, 0.0)
 	message_label.modulate.a = clampf(message_time, 0.0, 1.0)

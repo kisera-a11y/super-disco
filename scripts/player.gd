@@ -8,6 +8,8 @@ enum Tool { HOE, WATER, SEEDS, SWORD }
 const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon"]
 
 const SPEED := 140.0
+## Movement speed multiplier while holding a shield up.
+const BLOCK_SPEED := 0.5
 const WALK_FPS := 8.0
 const ArrowScript := preload("res://scripts/arrow.gd")
 ## Where the weapon is held, relative to the player's feet.
@@ -40,8 +42,13 @@ var walk_time := 0.0
 var indoors := false
 ## While true (e.g. a shop menu is open) the farmer ignores input.
 var frozen := false
+## True while the Block key is held with a shield equipped.
+var blocking := false
+var block_flash := 0.0
+var rng := RandomNumberGenerator.new()
 var sprite: Sprite2D
 var weapon_sprite: Sprite2D
+var shield_sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -59,6 +66,10 @@ func _ready() -> void:
 	weapon_sprite = Sprite2D.new()
 	weapon_sprite.visible = false
 	add_child(weapon_sprite)
+	shield_sprite = Sprite2D.new()
+	shield_sprite.visible = false
+	add_child(shield_sprite)
+	rng.randomize()
 	_update_sprite(false)
 
 
@@ -66,18 +77,21 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if not frozen:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if dir != Vector2.ZERO:
+	blocking = not frozen and Game.shield != "" and swing_time <= 0.0 and Input.is_action_pressed("block")
+	# Facing is locked while the shield is up, so you can back away behind it.
+	if dir != Vector2.ZERO and not blocking:
 		if absf(dir.x) > absf(dir.y):
 			facing = Vector2(signf(dir.x), 0)
 		else:
 			facing = Vector2(0, signf(dir.y))
-	velocity = dir * SPEED + knockback
+	velocity = dir * SPEED * (BLOCK_SPEED if blocking else 1.0) + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 900 * delta)
 	move_and_slide()
 
 	action_cooldown = maxf(action_cooldown - delta, 0.0)
 	swing_time = maxf(swing_time - delta, 0.0)
 	invulnerable = maxf(invulnerable - delta, 0.0)
+	block_flash = maxf(block_flash - delta, 0.0)
 
 	if not frozen:
 		_handle_actions()
@@ -87,6 +101,7 @@ func _physics_process(delta: float) -> void:
 	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
 	_update_sprite(dir != Vector2.ZERO)
 	_update_weapon()
+	_update_shield()
 	queue_redraw()
 
 
@@ -102,7 +117,9 @@ func _handle_actions() -> void:
 		Game.cycle_weapon()
 		tool = Tool.SWORD
 		Game.notify("Equipped: %s" % Game.weapon_data()["name"])
-	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0:
+	if Input.is_action_just_pressed("block") and Game.shield == "":
+		Game.notify("You don't have a shield yet. Ronan sells them at the forge.")
+	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0 and not blocking:
 		use_tool()
 	if Input.is_action_just_pressed("interact"):
 		interact_requested.emit(target_cell())
@@ -204,14 +221,49 @@ func _update_weapon() -> void:
 	move_child(weapon_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
 
 
-func hurt(amount: int, from: Vector2) -> void:
-	if invulnerable > 0.0 or Game.health <= 0:
+## Shows the shield held up in front while blocking.
+func _update_shield() -> void:
+	shield_sprite.visible = blocking and sprite.visible
+	if not shield_sprite.visible:
 		return
+	shield_sprite.texture = load("res://assets/sprites/shield_%s.png" % Game.shield)
+	shield_sprite.position = HAND + Vector2(0, 4) + facing * 9
+	# Seen edge-on from the side.
+	shield_sprite.scale = Vector2(0.6, 1.0) if facing.x != 0 else Vector2.ONE
+	shield_sprite.modulate = Color(2.2, 2.2, 1.8) if block_flash > 0.0 else Color.WHITE
+	move_child(shield_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
+
+
+## True if the equipped shield stops a hit coming from `from`.
+func blocks_hit_from(from: Vector2) -> bool:
+	var s := Game.shield_data()
+	if s.is_empty():
+		return false
+	var to := from - global_position
+	if to.length() < 0.01:
+		to = facing
+	if rad_to_deg(absf(angle_difference(facing.angle(), to.angle()))) > s["guard"]:
+		return false
+	return blocking or rng.randf() < s["passive"]
+
+
+## Takes a hit from `from`. Returns true if it hurt, false if blocked or ignored.
+func hurt(amount: int, from: Vector2, attacker: Node = null) -> bool:
+	if invulnerable > 0.0 or Game.health <= 0:
+		return false
+	if blocks_hit_from(from):
+		block_flash = 0.25
+		invulnerable = 0.4
+		knockback = (global_position - from).normalized() * 90
+		if attacker and attacker.has_method("shoved"):
+			attacker.shoved((attacker.global_position - global_position).normalized() * Game.shield_data()["bash"])
+		return false
 	Game.health = maxi(Game.health - amount, 0)
 	invulnerable = 1.0
 	knockback = (global_position - from).normalized() * 320
 	if Game.health <= 0:
 		died.emit()
+	return true
 
 
 func _draw() -> void:
@@ -228,3 +280,10 @@ func _draw() -> void:
 		var to := a + lerpf(-swing_arc, swing_arc, t) * side
 		var r: float = Game.weapon_data()["reach"] - 6.0
 		draw_arc(HAND, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)
+	if block_flash > 0.0:
+		# Spark where the blow landed on the shield.
+		var c := HAND + Vector2(0, 4) + facing * 16
+		var k := block_flash / 0.25
+		for i in 6:
+			var d := Vector2.RIGHT.rotated(i * TAU / 6.0 + facing.angle())
+			draw_line(c + d * 3.0, c + d * (6.0 + 8.0 * k), Color(1, 1, 0.7, k), 2.0)

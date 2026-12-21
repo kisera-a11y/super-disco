@@ -1,15 +1,19 @@
 extends Control
-## Ronan's forge: a list of weapons to buy or equip.
-## W/S or arrows pick, E buys/equips, Esc or Space leaves.
+## Ronan's forge: buy or equip weapons and shields, on two tabs.
+## W/S or arrows pick, A/D switch tab, E buys/equips, Esc or Space leaves.
 
 signal closed
 
 const ROW_HEIGHT := 44.0
-const PANEL := Rect2(200, 70, 560, 470)
+const MAX_ROWS := 7
+const PANEL := Rect2(200, 64, 560, 492)
+const TABS := ["weapons", "shields"]
 
+var tab := 0
 var selected := 0
 var opened_frame := -1
 var rows: Array[Dictionary] = []
+var tab_labels: Array[Label] = []
 var gold_label: Label
 var desc_label: Label
 
@@ -37,29 +41,36 @@ func _ready() -> void:
 
 	_label(panel, "Ronan's Forge", Vector2(20, 10), 22, Color(1.0, 0.8, 0.45))
 	gold_label = _label(panel, "", Vector2(400, 14), 18, Color(1, 0.9, 0.4))
+	tab_labels.append(_label(panel, "Weapons", Vector2(24, 44), 17, Color.WHITE))
+	tab_labels.append(_label(panel, "Shields", Vector2(130, 44), 17, Color.WHITE))
 
-	for i in Game.WEAPON_ORDER.size():
-		var y := 50 + i * ROW_HEIGHT
+	for i in MAX_ROWS:
+		var y := 76 + i * ROW_HEIGHT
+		var row := Control.new()
+		row.position = Vector2(12, y)
+		panel.add_child(row)
 		var highlight := ColorRect.new()
-		highlight.position = Vector2(12, y)
 		highlight.size = Vector2(PANEL.size.x - 24, ROW_HEIGHT - 4)
-		panel.add_child(highlight)
+		row.add_child(highlight)
 		var icon := TextureRect.new()
-		icon.texture = load("res://assets/sprites/weapon_%s.png" % Game.WEAPON_ORDER[i])
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.position = Vector2(18, y + 1)
+		icon.position = Vector2(6, 1)
 		icon.size = Vector2(36, ROW_HEIGHT - 6)
-		panel.add_child(icon)
-		var name_label := _label(panel, "", Vector2(64, y + 2), 17, Color.WHITE)
-		var stats_label := _label(panel, "", Vector2(64, y + 21), 13, Color(0.8, 0.8, 0.8))
-		var status_label := _label(panel, "", Vector2(400, y + 10), 16, Color.WHITE)
-		rows.append({"highlight": highlight, "name": name_label, "stats": stats_label, "status": status_label})
+		row.add_child(icon)
+		rows.append({
+			"root": row,
+			"highlight": highlight,
+			"icon": icon,
+			"name": _label(row, "", Vector2(52, 2), 17, Color.WHITE),
+			"stats": _label(row, "", Vector2(52, 21), 13, Color(0.8, 0.8, 0.8)),
+			"status": _label(row, "", Vector2(388, 10), 16, Color.WHITE),
+		})
 
 	desc_label = _label(panel, "", Vector2(20, PANEL.size.y - 66), 15, Color(0.95, 0.88, 0.75))
-	_label(panel, "W/S choose    E buy / equip    Esc / Space leave", Vector2(20, PANEL.size.y - 34),
-		14, Color(0.7, 0.7, 0.7))
+	_label(panel, "W/S choose    A/D weapons / shields    E buy / equip    Esc / Space leave",
+		Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
 
 
 func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Color) -> Label:
@@ -75,8 +86,7 @@ func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Col
 func open() -> void:
 	visible = true
 	opened_frame = Engine.get_process_frames()
-	selected = Game.WEAPON_ORDER.find(Game.weapon)
-	_refresh()
+	show_tab(0)
 
 
 func close() -> void:
@@ -84,35 +94,74 @@ func close() -> void:
 	closed.emit()
 
 
+## Switches to a tab ("weapons" = 0, "shields" = 1) and selects the equipped item.
+func show_tab(index: int) -> void:
+	tab = index
+	var equipped := Game.weapon if tab == 0 else Game.shield
+	selected = maxi(_order().find(equipped), 0)
+	_refresh()
+
+
+func _order() -> Array:
+	return Game.WEAPON_ORDER if tab == 0 else Game.SHIELD_ORDER
+
+
 func _process(_delta: float) -> void:
 	if not visible or Engine.get_process_frames() == opened_frame:
 		return
+	var count := _order().size()
 	if Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("ui_up"):
-		selected = posmod(selected - 1, rows.size())
+		selected = posmod(selected - 1, count)
 		_refresh()
 	elif Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):
-		selected = posmod(selected + 1, rows.size())
+		selected = posmod(selected + 1, count)
 		_refresh()
+	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") \
+			or Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
+		show_tab(1 - tab)
 	elif Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
-		choose(Game.WEAPON_ORDER[selected])
+		if tab == 0:
+			choose(_order()[selected])
+		else:
+			choose_shield(_order()[selected])
 	elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("use"):
 		close()
 
 
 ## Buys the weapon if needed, then equips it.
 func choose(id: String) -> void:
-	var w: Dictionary = Game.WEAPONS[id]
-	var msg := "Equipped: %s" % w["name"]
-	if id not in Game.owned_weapons:
-		if Game.gold < w["price"]:
-			_say("Ronan: \"Come back with %dG and it's yours.\"" % w["price"])
-			return
-		Game.gold -= w["price"]
-		Game.owned_weapons.append(id)
-		msg = "Bought the %s! Ronan: \"Use it well.\"" % w["name"]
-	Game.weapon = id
-	_refresh()
-	_say(msg)
+	var msg := _buy(id, Game.WEAPONS[id], Game.owned_weapons)
+	if msg != "":
+		Game.weapon = id
+		_refresh()
+		_say(msg)
+
+
+## Buys the shield if needed, then equips it. Choosing the equipped one unequips it.
+func choose_shield(id: String) -> void:
+	if id == Game.shield:
+		Game.shield = ""
+		_refresh()
+		_say("Put the %s away." % Game.SHIELDS[id]["name"])
+		return
+	var msg := _buy(id, Game.SHIELDS[id], Game.owned_shields)
+	if msg != "":
+		Game.shield = id
+		_refresh()
+		_say(msg)
+
+
+## Pays for an item if it isn't owned yet. Returns the message to show once it is
+## equipped, or "" if it couldn't be bought.
+func _buy(id: String, item: Dictionary, owned: Array) -> String:
+	if id in owned:
+		return "Equipped: %s" % item["name"]
+	if Game.gold < item["price"]:
+		_say("Ronan: \"Come back with %dG and it's yours.\"" % item["price"])
+		return ""
+	Game.gold -= item["price"]
+	owned.append(id)
+	return "Bought the %s! Ronan: \"Use it well.\"" % item["name"]
 
 
 ## Shows feedback inside the menu and in the HUD message line.
@@ -123,23 +172,48 @@ func _say(text: String) -> void:
 
 func _refresh() -> void:
 	gold_label.text = "Gold: %dG" % Game.gold
+	for i in tab_labels.size():
+		tab_labels[i].add_theme_color_override("font_color",
+			Color(1.0, 0.8, 0.45) if i == tab else Color(0.55, 0.5, 0.45))
+		tab_labels[i].text = ("[%s]" if i == tab else " %s ") % ["Weapons", "Shields"][i]
+	var order := _order()
 	for i in rows.size():
-		var id: String = Game.WEAPON_ORDER[i]
-		var w: Dictionary = Game.WEAPONS[id]
 		var row: Dictionary = rows[i]
+		row["root"].visible = i < order.size()
+		if i >= order.size():
+			continue
+		var id: String = order[i]
+		var item: Dictionary
+		var equipped: bool
+		var owned: bool
+		if tab == 0:
+			item = Game.WEAPONS[id]
+			equipped = id == Game.weapon
+			owned = id in Game.owned_weapons
+			var reach := "Ranged" if item["kind"] == "bow" else ("Long reach" if item["reach"] > 45 else "Short reach")
+			row["stats"].text = "Damage %d   %s   %s" % [item["damage"], Game.speed_label(item["cooldown"]), reach]
+			row["icon"].texture = load("res://assets/sprites/weapon_%s.png" % id)
+		else:
+			item = Game.SHIELDS[id]
+			equipped = id == Game.shield
+			owned = id in Game.owned_shields
+			var passive := "   Auto-block %d%%" % roundi(item["passive"] * 100) if item["passive"] > 0 else ""
+			row["stats"].text = "Guards %d°%s" % [roundi(item["guard"] * 2), passive]
+			row["icon"].texture = load("res://assets/sprites/shield_%s.png" % id)
 		row["highlight"].color = Color(0.85, 0.62, 0.3, 0.35) if i == selected else Color(1, 1, 1, 0.04)
-		row["name"].text = w["name"]
-		var reach := "Ranged" if w["kind"] == "bow" else ("Long reach" if w["reach"] > 45 else "Short reach")
-		row["stats"].text = "Damage %d   %s   %s" % [w["damage"], Game.speed_label(w["cooldown"]), reach]
+		row["name"].text = item["name"]
 		var status: Label = row["status"]
-		if id == Game.weapon:
+		if equipped:
 			status.text = "EQUIPPED"
 			status.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
-		elif id in Game.owned_weapons:
+		elif owned:
 			status.text = "Owned"
 			status.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
 		else:
-			status.text = "%dG" % w["price"]
-			var afford: bool = Game.gold >= w["price"]
+			status.text = "%dG" % item["price"]
+			var afford: bool = Game.gold >= item["price"]
 			status.add_theme_color_override("font_color", Color(1, 0.9, 0.4) if afford else Color(0.7, 0.4, 0.4))
-	desc_label.text = Game.WEAPONS[Game.WEAPON_ORDER[selected]]["desc"]
+	var desc: String = (Game.WEAPONS if tab == 0 else Game.SHIELDS)[order[selected]]["desc"]
+	if tab == 1:
+		desc += " Hold Shift to block."
+	desc_label.text = desc

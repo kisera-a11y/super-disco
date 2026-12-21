@@ -30,6 +30,7 @@ godot --path .
 | 1–4 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon |
 | Q | Change seed type (Turnip, Potato, Corn) |
 | R | Switch between the weapons you own |
+| Shift / L (hold) | Raise your shield |
 
 - **Farming:** till soil inside the fenced field, plant seeds, and water them every day. Watered crops grow one stage overnight.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
@@ -37,7 +38,7 @@ godot --path .
   - **Home:** you wake up here. Sleep in your bed to end the day.
   - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
   - **Barn:** rest in the hay once a day to restore your health, handy mid-raid.
-  - **Ronan's Forge:** step up to the anvil to buy and equip weapons.
+  - **Ronan's Forge:** step up to the anvil to buy and equip weapons and shields (A/D switches tabs).
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
@@ -66,6 +67,25 @@ Stats live in `WEAPONS` in `scripts/game_state.gd`.
 
 ![Forge](docs/forge_menu.png)
 
+## Shields
+
+Also from the forge. Hold **Shift** (or **L**) to raise your shield: hits from
+the front are blocked completely and the thief gets shoved back. While it's up
+you move at half speed, keep facing the same way, and can't attack. Better
+shields guard a wider angle and can block on their own even when lowered.
+Choosing your equipped shield in the menu puts it away.
+
+| Shield | Price | Guards | Auto-block when lowered | Shove |
+| --- | --- | --- | --- | --- |
+| Blue Buckler | 250G | 120° | – | Light |
+| Kite Shield | 500G | 160° | 15% | Medium |
+| Knight's Shield | 900G | 200° | 25% | Strong |
+| Warden's Shield | 1400G | 260° | 35% | Very strong |
+
+Stats live in `SHIELDS` in `scripts/game_state.gd`.
+
+![Shields](docs/forge_shields.png)
+
 ## Project layout
 
 ```
@@ -76,7 +96,7 @@ scripts/farm.gd         field grid: till / water / plant / harvest
 scripts/player.gd       farmer movement, tools, sword
 scripts/enemy.gd        hooded thief AI
 scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
-scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons)
+scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
 scripts/arrow.gd        bow projectile
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets

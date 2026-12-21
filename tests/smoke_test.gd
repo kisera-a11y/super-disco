@@ -192,6 +192,96 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(not is_instance_valid(weak) and Game.gold > gold_now, "greatsword drives off a thief for a bounty")
 
+	# --- Shields -------------------------------------------------------------
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.free()
+	player.invulnerable = 0.0
+	player.facing = Vector2.RIGHT
+	player.global_position = Vector2(400, 300)
+
+	# No shield: a frontal hit hurts.
+	Game.health = 10
+	check(player.hurt(1, player.global_position + Vector2(20, 0)) and Game.health == 9, "no shield: hit hurts")
+	player.invulnerable = 0.0
+
+	# Buy shields at the forge.
+	main._enter("smithy")
+	player.global_position = main.interiors["smithy"].spot("anvil")
+	main.open_weapon_menu()
+	menu.show_tab(1)
+	Game.gold = 100
+	menu.choose_shield("buckler")
+	check(Game.owned_shields.is_empty() and Game.shield == "", "can't buy a shield without gold")
+	Game.gold = 1000
+	menu.choose_shield("buckler")
+	check(Game.shield == "buckler" and Game.gold == 750, "buy and equip the buckler")
+	menu.choose_shield("buckler")
+	check(Game.shield == "", "choosing the equipped shield puts it away")
+	menu.choose_shield("buckler")
+	menu.close()
+	main._exit_building()
+	player.facing = Vector2.RIGHT
+	player.global_position = Vector2(400, 300)
+
+	# Holding Block raises the shield, locks facing and slows you down.
+	player.swing_time = 0.0  # can't raise a shield mid-swing
+	Input.action_press("block")
+	Input.action_press("move_left")
+	var x0: float = player.global_position.x
+	for i in 30:
+		await get_tree().physics_frame
+	var blocked_speed: float = (x0 - player.global_position.x) / 0.5
+	check(player.blocking, "holding Block raises the shield")
+	check(player.facing == Vector2.RIGHT, "facing stays locked while blocking")
+	check(blocked_speed < player.SPEED * 0.6, "blocking slows you down (%.0f px/s)" % blocked_speed)
+	Input.action_release("move_left")
+
+	# Raised shield stops frontal hits and shoves the attacker back.
+	var attacker = _spawn_thief(main, player.global_position + Vector2(18, 0), 5)
+	Game.health = 10
+	player.invulnerable = 0.0
+	var hurt_front: bool = player.hurt(1, attacker.global_position, attacker)
+	check(not hurt_front and Game.health == 10, "raised shield blocks a frontal hit")
+	check(attacker.knockback.x > 200.0, "blocked thief is shoved back")
+	player.invulnerable = 0.0
+	check(player.hurt(1, player.global_position + Vector2(-20, 0)) and Game.health == 9,
+		"raised shield doesn't cover your back")
+	player.invulnerable = 0.0
+	Game.health = 10
+	check(player.hurt(1, player.global_position + Vector2(4, 20)), "buckler doesn't cover hits from below (60° guard)")
+	attacker.free()
+
+	# Can't attack while blocking.
+	player.tool = player.Tool.SWORD
+	Input.action_press("use")
+	await get_tree().physics_frame
+	check(player.swing_time == 0.0, "can't swing while blocking")
+	Input.action_release("use")
+	Input.action_release("block")
+	await get_tree().physics_frame
+	check(not player.blocking, "releasing Block lowers the shield")
+
+	# Lowered shields: the buckler never auto-blocks; the warden's often does.
+	Game.health = 10
+	var blocked := 0
+	for i in 100:
+		player.invulnerable = 0.0
+		Game.health = 10
+		if not player.hurt(1, player.global_position + Vector2(20, 0)):
+			blocked += 1
+	check(blocked == 0, "lowered buckler never auto-blocks")
+	Game.owned_shields.append("warden")
+	Game.shield = "warden"
+	player.rng.seed = 42
+	blocked = 0
+	for i in 400:
+		player.invulnerable = 0.0
+		Game.health = 10
+		if not player.hurt(1, player.global_position + Vector2(20, 0)):
+			blocked += 1
+	check(blocked > 100 and blocked < 180, "lowered warden's shield auto-blocks ~35%% (%d/400)" % blocked)
+	Game.health = 10
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
