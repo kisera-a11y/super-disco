@@ -88,6 +88,18 @@ const STRUCTURES := {
 	"stable": {"name": "Stable", "wood": 30, "work": 15, "hp": 24, "sprite": "stable",
 		"tiles": Vector2i(4, 5), "wall": Rect2(-50, -168, 100, 112), "door": Vector2(0, -48),
 		"desc": "Stalls for horses."},
+	# Town buildings: standing from the start. Bandits can wreck them; hammer a
+	# ruin to rebuild it (paying a share of `wood`) and the town pays `reward`.
+	"cottage_west": {"name": "West Cottage", "wood": 30, "work": 16, "hp": 10, "sprite": "cottage_blue",
+		"wall": Rect2(-45, -123, 90, 92), "door": Vector2(0, -25), "town": true, "reward": 80},
+	"cottage_east": {"name": "East Cottage", "wood": 30, "work": 16, "hp": 10, "sprite": "cottage_blue",
+		"wall": Rect2(-45, -123, 90, 92), "door": Vector2(0, -25), "town": true, "reward": 80},
+	"inn": {"name": "Inn", "wood": 50, "work": 24, "hp": 16, "sprite": "inn",
+		"wall": Rect2(-58, -170, 116, 132), "door": Vector2(0, -32), "town": true, "reward": 150},
+	"church": {"name": "Chapel", "wood": 60, "work": 28, "hp": 20, "sprite": "church",
+		"wall": Rect2(-46, -190, 92, 158), "door": Vector2(0, -26), "town": true, "reward": 180},
+	"windmill": {"name": "Windmill", "wood": 50, "work": 24, "hp": 16, "sprite": "windmill",
+		"wall": Rect2(-32, -120, 64, 86), "door": Vector2(0, -28), "town": true, "reward": 150},
 }
 ## The farmhouse, expanded one level at a time with the Build tool.
 ## Level 0 is the cottage you start with. `wing`: height of the extension wing

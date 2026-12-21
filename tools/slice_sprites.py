@@ -60,6 +60,9 @@ SPRITES = {
     "blacksmith": ("town", (654, 41, 806, 301), 175),
     "cottage_blue": ("town", (181, 100, 331, 301), 140),
     "stable": ("town", (1386, 78, 1522, 299), 170),
+    "inn": ("town", (345, 63, 501, 304), 196),
+    "church": ("town", (816, 35, 945, 298), 214),
+    "windmill": ("town", (958, 35, 1083, 304), 216),
     # Blacksmith NPC (Ronan)
     "smith": ("characters", (299, 695, 380, 816), 50),
     # Weapons, upright (blade/tip pointing up). Held in hand and shown in menus.
@@ -84,6 +87,7 @@ TOLERANCE = {"characters": 16, "town": 36, "weapons": 30}
 TEXTURES = {
     "grass": ("town", (130, 805, 230, 880)),
     "dirt": ("town", (280, 806, 328, 854)),
+    "cobble": ("town", (438, 810, 476, 866)),
 }
 
 
@@ -96,6 +100,10 @@ INTERIORS = {
     "interior_barn": ("town", (1246, 346, 1385, 561)),
     "interior_smithy": ("town", (655, 345, 805, 570)),
     "interior_stable": ("town", (1404, 352, 1523, 558)),
+    "interior_cottage": ("town", (179, 364, 320, 560)),
+    "interior_inn": ("town", (344, 341, 480, 559)),
+    "interior_church": ("town", (817, 340, 940, 560)),
+    "interior_mill": ("town", (964, 340, 1078, 550)),
 }
 
 

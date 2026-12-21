@@ -1,6 +1,7 @@
 extends CharacterBody2D
-## A hooded crop thief: sneaks to the nearest crop and steals it. With no crops
-## left, it goes after the farmer instead.
+## A hooded thief. On the farm it sneaks to the nearest crop and steals it; in
+## town ("town" mode) it hacks at the nearest standing building until it's
+## wrecked. With nothing left to go after, it goes for the farmer instead.
 
 const STEAL_TIME := 2.0
 const WALK_FPS := 6.0
@@ -19,6 +20,10 @@ const TEX := {
 
 var farm: Node2D
 var player: Node2D
+## "farm" (steals crops) or "town" (wrecks buildings).
+var mode := "farm"
+## The building a town thief is hacking at.
+var target_building: Node = null
 var max_hp := 3
 var hp := 3
 var speed := 60.0
@@ -52,12 +57,15 @@ func _physics_process(delta: float) -> void:
 	knockback = knockback.move_toward(Vector2.ZERO, 900 * delta)
 	anim_time += delta
 
+	if mode == "town":
+		_town_behaviour(delta)
+		return
 	if target_cell == null or not farm.has_crop(target_cell):
 		target_cell = farm.nearest_crop(global_position)
 		steal_timer = 0.0
 
 	var goal: Vector2 = player.global_position if target_cell == null else farm.cell_center(target_cell)
-	if target_cell == null and player.indoors:
+	if target_cell == null and not _can_chase():
 		goal = global_position  # Nothing to steal and nobody to chase: lurk.
 	var to_goal := goal - global_position
 	if to_goal.length() > 1.0:
@@ -80,10 +88,60 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_hack_fences(delta)
 
-	if not player.indoors and global_position.distance_to(player.global_position) < 20.0:
+	if _can_chase() and global_position.distance_to(player.global_position) < 20.0:
 		player.hurt(1, global_position, self)
 	_update_sprite(moving)
 	queue_redraw()
+
+
+func _can_chase() -> bool:
+	return not player.indoors and player.area == mode
+
+
+## Town mode: walk to the nearest standing town building's door and hack at it.
+func _town_behaviour(delta: float) -> void:
+	if target_building == null or not is_instance_valid(target_building) or target_building.state != "built":
+		target_building = nearest_building(global_position)
+		hack_timer = 0.0
+	var goal := global_position
+	if target_building:
+		goal = target_building.base + Vector2(0, 10)
+	elif _can_chase():
+		goal = player.global_position
+	var to_goal := goal - global_position
+	if to_goal.length() > 1.0:
+		heading = to_goal.normalized()
+	var moving := to_goal.length() >= 14.0
+	if moving:
+		velocity = heading * speed + knockback
+	else:
+		velocity = knockback
+		if target_building:
+			heading = Vector2.UP
+			hack_timer += delta
+			if hack_timer >= HACK_TIME:
+				hack_timer = 0.0
+				target_building.damage(1)
+	move_and_slide()
+	if moving:
+		_hack_fences(delta)
+	if _can_chase() and global_position.distance_to(player.global_position) < 20.0:
+		player.hurt(1, global_position, self)
+	_update_sprite(moving)
+	queue_redraw()
+
+
+## The nearest town building still standing, or null.
+func nearest_building(from: Vector2) -> Node:
+	var best: Node = null
+	var best_d := INF
+	for s in get_tree().get_nodes_in_group("structures"):
+		if s.is_town() and s.state == "built":
+			var d := from.distance_to(s.base)
+			if d < best_d:
+				best = s
+				best_d = d
+	return best
 
 
 ## If a fence or gate is in the way, chop at it until it breaks.

@@ -116,7 +116,9 @@ func _ready() -> void:
 	check(not player.frozen, "closing the seed menu unfreezes the farmer")
 	Game.gold = 200
 	main._exit_building()
-	check(main.location == "outside" and not player.indoors, "exit shop")
+	check(main.location == "town" and player.area == "town" and not player.indoors, "leaving the shop puts you in town")
+	main.go_to_farm()
+	check(main.location == "outside" and player.area == "farm", "the west road leads back to the farm")
 
 	# Barn: resting in the hay restores health once a day.
 	Game.health = 3
@@ -183,6 +185,7 @@ func _ready() -> void:
 	menu.close()
 	check(not menu.visible and not player.frozen, "closing the menu unfreezes the farmer")
 	main._exit_building()
+	main.go_to_farm()
 	player.facing = Vector2.RIGHT
 	player.global_position = Vector2(400, 300)
 	Game.cycle_weapon()
@@ -262,6 +265,7 @@ func _ready() -> void:
 	menu.choose_shield("buckler")
 	menu.close()
 	main._exit_building()
+	main.go_to_farm()
 	player.facing = Vector2.RIGHT
 	player.global_position = Vector2(400, 300)
 
@@ -826,6 +830,82 @@ func _ready() -> void:
 	player.use_tool()
 	check(player.swing_time == 0.0, "no swing when the spot is already taken")
 	fences.dismantle(hammer_cell)
+
+	# Town: walk east off the farm road, look around, and back.
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	if player.riding():
+		player.get_off()
+	player.invulnerable = 999.0
+	main.go_to_farm()
+	player.global_position = Vector2(main.MAP_SIZE.x * main.TILE - 20, 210)
+	Input.action_press("move_right")
+	for i in 20:
+		await get_tree().physics_frame
+	Input.action_release("move_right")
+	check(main.location == "town" and player.area == "town" and player.global_position.y > main.TOWN_ORIGIN.y,
+		"walking east off the farm road leads to town")
+	check(main.camera.position.y >= main.TOWN_ORIGIN.y - main.HUD_TOP - 1, "the camera moves to the town")
+	for kind in main.TOWN_BUILDINGS:
+		check(con.buildings.has(kind) and con.buildings[kind].state == "built" and main.doors.has(kind),
+			"the town has a standing %s" % kind)
+	check(main.SHOP_DOOR.y > main.TOWN_ORIGIN.y and main.SMITHY_DOOR.y > main.TOWN_ORIGIN.y, "the seed shop and forge are in town")
+	var t_town := Game.minutes
+	main._advance_clock(10)
+	check(Game.minutes == t_town + 10, "the clock runs in town")
+
+	# The inn: rest for gold.
+	player.global_position = main.doors["inn"]
+	main._on_interact(Vector2i.ZERO)
+	check(main.location == "inn", "enter the inn at its door")
+	player.global_position = main.interiors["inn"].spot("bed")
+	Game.health = 3
+	Game.gold = 100
+	main._on_interact(Vector2i.ZERO)
+	check(Game.health == Game.max_health and Game.gold == 100 - main.INN_PRICE, "resting at the inn restores health for gold")
+	main._exit_building()
+	check(main.location == "town" and player.global_position.distance_to(main.doors["inn"] + Vector2(0, 22)) < 1.0,
+		"leaving the inn puts you back in town by its door")
+
+	# Bandits hack at town buildings until they're wrecked.
+	var cottage = con.buildings["cottage_west"]
+	var bandit = _spawn_thief(main, cottage.base + Vector2(0, 10), 3)
+	bandit.mode = "town"
+	bandit.speed = 60.0
+	player.global_position = main.TOWN_ORIGIN + Vector2(1100, 600)
+	for i in 90:
+		await get_tree().physics_frame
+	check(cottage.hp < cottage.max_hp, "a bandit hacks at the nearest town building")
+	bandit.remove_from_group("enemies")
+	bandit.queue_free()
+	cottage.damage(cottage.hp)
+	check(cottage.state == "ruined" and not main.doors.has("cottage_west"), "a wrecked cottage can't be entered")
+
+	# Rebuild it with the hammer: pay half its wood, hammer it up, get a reward.
+	Game.wood = 100
+	Game.gold = 0
+	cottage.hammer()
+	check(cottage.state == "site" and Game.wood == 100 - cottage.rebuild_cost(), "the first blow pays the rebuild wood")
+	for i in cottage.work_needed:
+		cottage.hammer()
+	check(cottage.state == "built" and main.doors.has("cottage_west"), "hammering rebuilds the cottage and reopens its door")
+	check(Game.gold == Game.STRUCTURES["cottage_west"]["reward"], "the town pays you for rebuilding")
+
+	# A town raid sends bandits into town; any left at night's end wreck a building.
+	Game.minutes = main.RAID_START - 10
+	main.town_raid_tonight = true
+	main.town_raid_warned = false
+	main.town_raid_started = false
+	main._advance_clock(10)
+	var bandits: Array = get_tree().get_nodes_in_group("enemies").filter(func(e): return e.mode == "town")
+	check(main.town_raid_started and bandits.size() >= 2, "a town raid sends bandits into town")
+	check(bandits.all(func(e): return e.global_position.y > main.TOWN_ORIGIN.y), "the bandits arrive in town")
+	var standing: int = con.buildings.values().filter(func(b): return b.is_town() and b.state == "built").size()
+	main._end_day("test")
+	var still: int = con.buildings.values().filter(func(b): return b.is_town() and b.state == "built").size()
+	check(still < standing, "bandits left in town overnight wreck buildings (%d -> %d)" % [standing, still])
+	check(main.location == "house", "you still wake up at home")
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)

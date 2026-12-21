@@ -1,5 +1,6 @@
 extends StaticBody2D
-## A building you construct with wood: the barn, the stable, or the farmhouse.
+## A building: the barn, the stable or the farmhouse you build with wood, or
+## one of the town's buildings (standing from the start, can be wrecked).
 ##
 ## States:
 ##   "site"    - a construction site: hammer it with the Build tool to finish it.
@@ -61,6 +62,10 @@ func _ready() -> void:
 	if kind == "house":
 		state = "built"
 		max_hp = 40
+	elif is_town():
+		state = "built"
+		max_hp = Game.STRUCTURES[kind]["hp"]
+		work_needed = Game.STRUCTURES[kind]["work"]
 	else:
 		max_hp = Game.STRUCTURES[kind]["hp"]
 		work_needed = Game.STRUCTURES[kind]["work"]
@@ -119,6 +124,11 @@ func covers(point: Vector2) -> bool:
 	return kind == "house" and wing_rect().size != Vector2.ZERO and wing_rect().grow(10).has_point(local)
 
 
+## A town building (standing from the start, can be wrecked by bandits).
+func is_town() -> bool:
+	return Game.STRUCTURES.has(kind) and Game.STRUCTURES[kind].get("town", false)
+
+
 func needs_work() -> bool:
 	return state == "site" or state == "ruined" or upgrading
 
@@ -158,6 +168,10 @@ func _finish() -> String:
 		text = "Your house is now a %s! Max health is %d." % [lvl["name"], Game.max_health]
 	else:
 		text = "The %s is %s!" % [display_name(), "rebuilt" if rebuilding else "finished"]
+		if is_town() and rebuilding:
+			var reward: int = Game.STRUCTURES[kind]["reward"]
+			Game.gold += reward
+			text += " The townsfolk thank you with %dG." % reward
 		state = "built"
 		rebuilding = false
 		hp = max_hp
@@ -193,7 +207,7 @@ func display_name() -> String:
 	return "house" if kind == "house" else Game.STRUCTURES[kind]["name"].to_lower()
 
 
-## Takes damage (from raiders). At 0 health a barn or stable is ruined.
+## Takes damage (from raiders). At 0 health a barn, stable or town building is ruined.
 func damage(amount: int) -> void:
 	if state != "built" or kind == "house":
 		return

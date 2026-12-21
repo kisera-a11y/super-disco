@@ -114,6 +114,18 @@ func place(kind: String, area: Rect2i) -> String:
 	return ""
 
 
+## Adds one of the town's buildings (already standing) at `base`.
+func add_town_building(kind: String, base: Vector2) -> Node:
+	var s := StructureScript.new()
+	s.kind = kind
+	s.base = base
+	s.completed.connect(_on_completed)
+	s.ruined.connect(_on_ruined)
+	world.add_child(s)
+	buildings[kind] = s
+	return s
+
+
 ## The building at world point `point` (the hammer's target), or null.
 func structure_at(point: Vector2) -> Node:
 	for s in get_tree().get_nodes_in_group("structures"):
@@ -165,7 +177,10 @@ func _on_completed(s: Node) -> void:
 
 
 func _on_ruined(s: Node) -> void:
-	Game.notify("Raiders wrecked your %s! Hammer it to rebuild." % s.display_name())
+	if s.is_town():
+		Game.notify("Bandits wrecked the %s! Hammer it with the Build tool to rebuild." % s.display_name())
+	else:
+		Game.notify("Raiders wrecked your %s! Hammer it to rebuild." % s.display_name())
 	door_changed.emit(s.kind, null)
 
 

@@ -26,11 +26,32 @@ godot --path .
 
 The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 
-- **Homestead** (top left, marked by stakes): your house, Ronan's forge, Tessa's seed shop and the first pond. Till anywhere open here.
-- **The lane** runs east past the buildings; **the road** turns south and on into the forest.
+- **Homestead** (top left, marked by stakes): your house, the shipping bin, the well and the first pond. Till anywhere open here.
+- **The lane** runs east past your house and leaves the farm at the east edge for **town**; **the road** turns south off it and on into the forest.
 - **Rocky rise** (north-east): plenty of boulders for the mallet.
 - **The forest** (south-east): dozens of trees for the axe.
 - **South meadow**: open land with a second pond, room for barns, stables and fences.
+
+## The town
+
+![The town](docs/town_map.png)
+
+Follow the lane east off the farm (there's a signpost at the edge) and the screen changes to the town. Walk off the town's west road to go home. A horse you're riding comes with you. The town is 40 x 28 tiles.
+
+- **Tessa's Seed Shop** and **Ronan's Forge** are here now, along the main street.
+- **The Inn:** rest in one of the beds (E) for 30G to restore your health. Handy before or during a fight.
+- **The Chapel**, **the Windmill** and **two cottages** can be visited. Nobody lives in them yet; townsfolk come later.
+- **Town raids:** from day 3, on some nights when the farm is left alone, a messenger warns you at 16:00 that bandits are coming. At 19:00 they arrive from the town's edges and hack at the nearest standing building (inn, chapel, windmill or cottages) until it's wrecked, then move on to the next. Drive them off with your weapons. Any still in town at the end of the night wreck one more building each on their way out. The shop and forge are never attacked.
+- **Rebuilding:** a wrecked building is darkened and can't be entered. Hammer it with the Build tool (6): the first blow pays half its wood, then keep hammering until it's back up. The town thanks you with gold.
+
+| Building | Rebuild wood | Hammer blows | Reward | Takes hits |
+| --- | --- | --- | --- | --- |
+| Cottage (x2) | 15 | 8 | 80G | 10 |
+| Inn | 25 | 12 | 150G | 16 |
+| Windmill | 25 | 12 | 150G | 16 |
+| Chapel | 30 | 14 | 180G | 20 |
+
+![Bandits at the inn, a wrecked cottage](docs/town_raid.png)
 
 ## How to play
 
@@ -38,7 +59,7 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 | --- | --- |
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
-| E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
+| E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay or at the inn |
 | 1–8 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet, Scythe |
 | Q | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
 | R | Switch between the weapons you own |
@@ -53,12 +74,12 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day.
-  - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
+  - **Seed Shop** (in town): Tessa sells seeds at the counter. Q switches the seed type.
   - **Barn** (once you build it): chickens live here. Rest in the hay once a day to restore your health, handy mid-raid.
   - **Stable** (once you build it): horses live here.
-  - **Ronan's Forge:** step up to the anvil to buy and equip weapons and shields (A/D switches tabs).
+  - **Ronan's Forge** (in town): step up to the anvil to buy and equip weapons and shields (A/D switches tabs).
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
-- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
+- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while thieves are on the farm or bandits are in town, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
 Seeds are sold by Tessa at the Seed Shop counter (E buys 1, R buys 5). Q
 switches between the seed types you have.
@@ -110,7 +131,7 @@ Pick Build (6) and press Q until you reach the building you want.
 
 - **Barn and stable:** stand where you want it and press Space. The building's footprint is laid out in front of you (green preview: it fits; red: it doesn't). Placing it pays the wood and leaves a **construction site**. Hammer the site with Space (Build tool) until it's finished; the progress bar shows how far along it is. Its door works once it's finished.
 - **Farmhouse:** with "house" selected, face your house and press Space to start the next expansion. Scaffolding goes up to the right of the house; hammer it to finish. The house stays usable meanwhile.
-- **Ruins:** raiders can wreck a barn or stable (darkened, no way in). Hammer it with the Build tool: the first blow pays half its wood, then hammer it back up. (Raiders don't attack buildings yet; this is ready for the town.)
+- **Ruins:** raiders can wreck a barn or stable (darkened, no way in). Hammer it with the Build tool: the first blow pays half its wood, then hammer it back up. (Raiders on the farm don't attack buildings yet; bandits in town do, see The town.)
 
 | Building | Wood | Hammer blows | |
 | --- | --- | --- | --- |

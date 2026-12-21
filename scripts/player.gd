@@ -67,6 +67,8 @@ var invulnerable := 0.0
 var walk_time := 0.0
 ## True while inside a building (raiders can't reach you there).
 var indoors := false
+## Which outdoor area the farmer is in: "farm" or "town".
+var area := "farm"
 ## While true (e.g. a shop menu is open) the farmer ignores input.
 var frozen := false
 ## True while the Block key is held with a shield equipped.

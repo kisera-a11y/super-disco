@@ -41,9 +41,11 @@ func _ready() -> void:
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
 	hint_label.text = "Space use  E act  1-8 tools  Q seed  R weapon  Shift block  F ride"
-	message_label = _make_label(Vector2(0, 40))
-	message_label.size = Vector2(960, 30)
+	message_label = _make_label(Vector2(30, 40))
+	message_label.size = Vector2(900, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Long messages (the morning summary) wrap onto a second line.
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Game.message.connect(show_message)
 	weapon_menu = WeaponMenuScript.new()
 	add_child(weapon_menu)

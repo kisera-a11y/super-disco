@@ -16,15 +16,33 @@ const HOUSE_BASE := Vector2(144, 196)
 const DOOR := Vector2(144, 174)
 const BIN_BASE := Vector2(52, 190)
 const BIN := Rect2(36, 162, 32, 26)
-const SHOP_BASE := Vector2(840, 200)
-const SHOP := Rect2(782, 50, 116, 128)
-const SHOP_DOOR := Vector2(836, 184)
-const SMITHY_BASE := Vector2(470, 196)
-const SMITHY := Rect2(424, 60, 94, 112)
-const SMITHY_DOOR := Vector2(484, 182)
 const INTERACT_RANGE := 44.0
-## Dirt roads: the lane past the buildings (out to the east fields) and the road south.
-const PATHS := [Rect2(110, 198, 1700, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24)]
+## Dirt roads: the lane past the house (east to the town road) and the road south.
+const PATHS := [Rect2(110, 198, 1810, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24)]
+## The farm's east edge opens onto the road to town between these heights.
+const FARM_EXIT := Vector2(170, 250)
+
+## The town: its own map, laid out below the farm in world space (the screen
+## changes when you walk off the farm's east road).
+const TOWN_ORIGIN := Vector2(0, 1700)
+const TOWN_SIZE := Vector2i(40, 28)
+## Town roads and the cobbled square, relative to TOWN_ORIGIN.
+const TOWN_PATHS := [Rect2(0, 404, 1280, 28), Rect2(628, 552, 24, 168), Rect2(96, 720, 1088, 24)]
+const TOWN_SQUARE := Rect2(560, 432, 160, 120)
+## The road comes in from the farm on the town's west edge, between these heights.
+const TOWN_GATE := Vector2(384, 452)
+## Bottom-centre of each town building that bandits can wreck, relative to TOWN_ORIGIN.
+const TOWN_BUILDINGS := {
+	"inn": Vector2(520, 400), "church": Vector2(800, 400), "windmill": Vector2(980, 400),
+	"cottage_west": Vector2(300, 716), "cottage_east": Vector2(980, 716),
+}
+const SHOP_BASE := TOWN_ORIGIN + Vector2(330, 400)
+const SHOP := Rect2(SHOP_BASE + Vector2(-58, -150), Vector2(116, 128))
+const SHOP_DOOR := SHOP_BASE + Vector2(-4, -16)
+const SMITHY_BASE := TOWN_ORIGIN + Vector2(150, 400)
+const SMITHY := Rect2(SMITHY_BASE + Vector2(-46, -136), Vector2(94, 112))
+const SMITHY_DOOR := SMITHY_BASE + Vector2(14, -14)
+const INN_PRICE := 30
 
 const RAID_WARNING := 16 * 60
 const RAID_START := 19 * 60
@@ -40,6 +58,7 @@ const QuarryScript := preload("res://scripts/quarry.gd")
 const ConstructionScript := preload("res://scripts/construction.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
+const COBBLE := preload("res://assets/sprites/cobble.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
 
 var farm: Node2D
@@ -57,6 +76,10 @@ var tick_timer := 0.0
 var raid_tonight := false
 var raid_warned := false
 var raid_started := false
+## Bandits attack the town some nights instead of the farm.
+var town_raid_tonight := false
+var town_raid_warned := false
+var town_raid_started := false
 ## Y-sorted layer holding everything that stands on the ground.
 var world: Node2D
 var camera: Camera2D
@@ -111,6 +134,9 @@ func _ready() -> void:
 	construction.setup(world, farm, fences, player, HOUSE_BASE)
 	construction.door_changed.connect(_on_door_changed)
 	player.construction = construction
+	for kind in TOWN_BUILDINGS:
+		var b: Node = construction.add_town_building(kind, TOWN_ORIGIN + TOWN_BUILDINGS[kind])
+		doors[kind] = b.door_position()
 
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -132,7 +158,7 @@ func _ready() -> void:
 	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN
 	_update_tint()
-	Game.notify.call_deferred("Day 1. Head outside, till soil, plant seeds and water daily. Sleep in your bed with E.")
+	Game.notify.call_deferred("Day 1. Till soil, plant and water daily. Shops are in town: follow the lane east. Sleep in bed with E.")
 
 
 func _setup_input() -> void:
@@ -174,14 +200,13 @@ func _build_world() -> void:
 	_add_wall(Rect2(0, 0, w, TILE))
 	_add_wall(Rect2(0, h - TILE, w, TILE))
 	_add_wall(Rect2(0, 0, TILE, h))
-	_add_wall(Rect2(w - TILE, 0, TILE, h))
+	# The east edge has a gap where the road leaves for town.
+	_add_wall(Rect2(w - TILE, 0, TILE, FARM_EXIT.x))
+	_add_wall(Rect2(w - TILE, FARM_EXIT.y, TILE, h - FARM_EXIT.y))
 
 	_place("crate", BIN_BASE, 1.3)
 	_add_wall(BIN)
 	_place("barrel", Vector2(546, 190))
-	_place("shop", SHOP_BASE)
-	_add_wall(SHOP)
-	_place("signboard", Vector2(712, 194))
 	_place("pond", Vector2(110, 590))
 	_add_wall(Rect2(30, 480, 160, 95))
 	_place("well", Vector2(390, 150))
@@ -193,8 +218,6 @@ func _build_world() -> void:
 		_place("flowers_a" if int(p.x) % 2 == 0 else "flowers_b", p)
 	for p in [Vector2(52, 300), Vector2(900, 260), Vector2(250, 560)]:
 		_place("bush", p)
-	_place("blacksmith", SMITHY_BASE)
-	_add_wall(SMITHY)
 	_place("flower_bush", Vector2(584, 188))
 	_place("tree_big", Vector2(640, 150))
 	_add_wall(Rect2(628, 132, 24, 18))
@@ -212,9 +235,12 @@ func _build_world() -> void:
 	while y < h:
 		if y < 460 or y > 600:
 			_place("tree_pine_small", Vector2(14, y))
-		_place("tree_pine_small" if (y / 44) % 3 == 0 else "tree_round", Vector2(w - 14, y))
+		if y < FARM_EXIT.x - 10 or y > FARM_EXIT.y + 70:
+			_place("tree_pine_small" if (y / 44) % 3 == 0 else "tree_round", Vector2(w - 14, y))
 		y += 44
 	_build_east_and_south()
+	_place("signboard", Vector2(1860, 196))
+	_build_town()
 
 
 ## The new land: east meadows and the rocky rise (north-east), the forest
@@ -234,6 +260,56 @@ func _build_east_and_south() -> void:
 		_place("bush" if int(p.x) % 2 == 0 else "bush_round", p)
 	_place("rocks", Vector2(1720, 140))
 	_add_wall(Rect2(1690, 122, 60, 18))
+
+
+## The town map: shops, the inn, chapel, windmill and cottages around a square.
+## (The buildings bandits can wreck are added in _ready, once construction exists.)
+func _build_town() -> void:
+	var o := TOWN_ORIGIN
+	var w := TOWN_SIZE.x * TILE
+	var h := TOWN_SIZE.y * TILE
+	_add_wall(Rect2(o.x, o.y, w, TILE))
+	_add_wall(Rect2(o.x, o.y + h - TILE, w, TILE))
+	_add_wall(Rect2(o.x + w - TILE, o.y, TILE, h))
+	_add_wall(Rect2(o.x, o.y, TILE, TOWN_GATE.x))
+	_add_wall(Rect2(o.x, o.y + TOWN_GATE.y, TILE, h - TOWN_GATE.y))
+	var x := 10
+	while x < w:
+		_place("tree_pine_small" if (x / 40) % 2 == 0 else "tree_round", o + Vector2(x, 34))
+		_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", o + Vector2(x + 10, h))
+		x += 42
+	var y := 80
+	while y < h:
+		if y < TOWN_GATE.x - 10 or y > TOWN_GATE.y + 60:
+			_place("tree_pine_small", o + Vector2(14, y))
+		_place("tree_pine_small" if (y / 44) % 3 == 0 else "tree_round", o + Vector2(w - 14, y))
+		y += 44
+
+	_place("shop", SHOP_BASE)
+	_add_wall(SHOP)
+	_place("blacksmith", SMITHY_BASE)
+	_add_wall(SMITHY)
+	_place("signboard", o + Vector2(60, 470))
+	_place("well", o + Vector2(640, 530))
+	_add_wall(Rect2(o + Vector2(620, 508), Vector2(40, 24)))
+	_place("signboard", o + Vector2(700, 470))
+	for lx in [240, 440, 600, 700, 880, 1080]:
+		_place("lamp", o + Vector2(lx, 468))
+	for p in [Vector2(410, 704), Vector2(860, 706), Vector2(1110, 400), Vector2(1160, 704), Vector2(200, 560)]:
+		_place("barrel" if int(p.x) % 3 == 0 else "crate", o + p)
+	var flowers := [Vector2(120, 600), Vector2(470, 600), Vector2(800, 600), Vector2(1100, 560),
+		Vector2(220, 820), Vector2(640, 820), Vector2(1050, 820), Vector2(1180, 200)]
+	for i in flowers.size():
+		_place(["flowers_a", "flowers_b", "flower_bush"][i % 3], o + flowers[i])
+	for p in [Vector2(1150, 300), Vector2(90, 760), Vector2(500, 830), Vector2(760, 830), Vector2(1200, 600)]:
+		_place("bush" if int(p.x) % 2 == 0 else "bush_round", o + p)
+	_place("tree_big", o + Vector2(1170, 520))
+	_add_wall(Rect2(o + Vector2(1158, 502), Vector2(24, 18)))
+	# Trees behind the north row and along the south edge (decoration only).
+	var trees := [Vector2(240, 190), Vector2(660, 150), Vector2(1080, 170), Vector2(1200, 120), Vector2(90, 150),
+		Vector2(420, 120), Vector2(170, 860), Vector2(400, 880), Vector2(860, 870), Vector2(1130, 860), Vector2(1220, 760)]
+	for i in trees.size():
+		_place(["tree_round", "tree_pine", "tree_small"][i % 3], o + trees[i])
 
 
 func _build_interiors() -> void:
@@ -302,7 +378,53 @@ func _build_interiors() -> void:
 			"spots": {"anvil": Vector2(75, 152)},
 			"npcs": [{"sprite": "smith", "at": Vector2(75, 112)}],
 		},
+		"inn": {
+			"title": "The Inn",
+			"texture": preload("res://assets/sprites/interior_inn.png"),
+			"inner": Rect2(10, 8, 116, 192),
+			"door": Rect2(52, 0, 38, 0),
+			"blockers": [
+				Rect2(10, 8, 116, 62), Rect2(36, 100, 64, 58), Rect2(10, 162, 36, 38),
+				Rect2(98, 162, 28, 38), Rect2(112, 92, 14, 46),
+			],
+			"spots": {"bed": Vector2(68, 76)},
+		},
+		"church": {
+			"title": "Chapel",
+			"texture": preload("res://assets/sprites/interior_church.png"),
+			"inner": Rect2(10, 15, 103, 185),
+			"door": Rect2(45, 0, 36, 0),
+			"blockers": [
+				Rect2(10, 15, 103, 82), Rect2(12, 108, 36, 22), Rect2(76, 108, 36, 22),
+				Rect2(12, 143, 36, 22), Rect2(76, 143, 36, 22),
+			],
+			"spots": {"altar": Vector2(61, 104)},
+		},
+		"windmill": {
+			"title": "Windmill",
+			"texture": preload("res://assets/sprites/interior_mill.png"),
+			"inner": Rect2(10, 8, 94, 182),
+			"door": Rect2(38, 0, 37, 0),
+			"blockers": [
+				Rect2(10, 8, 94, 50), Rect2(10, 58, 28, 38), Rect2(10, 100, 40, 36),
+				Rect2(76, 58, 28, 74), Rect2(64, 108, 26, 26), Rect2(10, 150, 30, 26),
+				Rect2(73, 150, 31, 26),
+			],
+			"spots": {"oven": Vector2(30, 64)},
+		},
 	}
+	for kind in ["cottage_west", "cottage_east"]:
+		configs[kind] = {
+			"title": Game.STRUCTURES[kind]["name"],
+			"texture": preload("res://assets/sprites/interior_cottage.png"),
+			"inner": Rect2(10, 8, 121, 170),
+			"door": Rect2(57, 0, 36, 0),
+			"blockers": [
+				Rect2(10, 8, 121, 26), Rect2(10, 8, 40, 62), Rect2(98, 8, 33, 42),
+				Rect2(52, 88, 54, 36), Rect2(110, 62, 21, 64), Rect2(10, 105, 20, 30),
+				Rect2(10, 150, 30, 28), Rect2(99, 150, 32, 28),
+			],
+		}
 	var i := 0
 	for key in configs:
 		var room := InteriorScript.new()
@@ -314,7 +436,11 @@ func _build_interiors() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if location == "outside":
+	if location == "outside" and player.global_position.x > MAP_SIZE.x * TILE - 12:
+		go_to_town()
+	elif location == "town" and player.global_position.x < TOWN_ORIGIN.x + 12:
+		go_to_farm()
+	if outdoors():
 		if Input.is_action_pressed("move_up"):
 			for key in doors:
 				if player.global_position.distance_to(doors[key]) < 18.0:
@@ -325,15 +451,48 @@ func _physics_process(_delta: float) -> void:
 	_follow_player(false)
 
 
-## Outdoors the camera follows the farmer, stopping at the edges of the map
-## (the HUD bars hang over the screen's top and bottom).
+## True on the farm or in town (not inside a building).
+func outdoors() -> bool:
+	return location == "outside" or location == "town"
+
+
+## Walks off the farm's east road into town (a horse you're riding comes too).
+func go_to_town() -> void:
+	location = "town"
+	player.area = "town"
+	player.global_position = TOWN_ORIGIN + Vector2(44, (TOWN_GATE.x + TOWN_GATE.y) / 2.0)
+	player.facing = Vector2.RIGHT
+	player.knockback = Vector2.ZERO
+	_follow_player(true)
+	camera.reset_smoothing()
+	Game.notify("Town")
+
+
+## Walks back down the west road to the farm.
+func go_to_farm() -> void:
+	location = "outside"
+	player.area = "farm"
+	player.global_position = Vector2(MAP_SIZE.x * TILE - 44, (FARM_EXIT.x + FARM_EXIT.y) / 2.0)
+	player.facing = Vector2.LEFT
+	player.knockback = Vector2.ZERO
+	_follow_player(true)
+	camera.reset_smoothing()
+	Game.notify("Your farm")
+
+
+## Outdoors the camera follows the farmer, stopping at the edges of the farm or
+## town map (the HUD bars hang over the screen's top and bottom).
 func _follow_player(snap: bool) -> void:
-	if location != "outside":
+	if not outdoors():
 		return
+	var top_left := Vector2.ZERO
 	var size := Vector2(MAP_SIZE) * TILE
+	if location == "town":
+		top_left = TOWN_ORIGIN
+		size = Vector2(TOWN_SIZE) * TILE
 	var want := player.global_position - VIEW / 2.0
-	want.x = clampf(want.x, 0.0, size.x - VIEW.x)
-	want.y = clampf(want.y, -HUD_TOP, size.y - VIEW.y + HUD_BOTTOM)
+	want.x = clampf(want.x, top_left.x, top_left.x + size.x - VIEW.x)
+	want.y = clampf(want.y, top_left.y - HUD_TOP, top_left.y + size.y - VIEW.y + HUD_BOTTOM)
 	camera.position = want if snap else camera.position.lerp(want, 0.2)
 
 func _enter(building: String, announce := true) -> void:
@@ -366,7 +525,8 @@ func _exit_building() -> void:
 	player.global_position = door + Vector2(0, 22)
 	player.facing = Vector2.DOWN
 	player.indoors = false
-	location = "outside"
+	location = "town" if door.y >= TOWN_ORIGIN.y else "outside"
+	player.area = "town" if location == "town" else "farm"
 	_follow_player(true)
 	_update_tint()
 
@@ -395,7 +555,7 @@ func _add_wall(rect: Rect2) -> void:
 
 func _process(delta: float) -> void:
 	# The overworld clock is paused while inside a building.
-	if location != "outside":
+	if not outdoors():
 		return
 	tick_timer += delta
 	while tick_timer >= SECONDS_PER_TICK:
@@ -411,6 +571,12 @@ func _advance_clock(mins: int) -> void:
 	if raid_tonight and not raid_started and Game.minutes >= RAID_START:
 		raid_started = true
 		_start_raid()
+	if town_raid_tonight and not town_raid_warned and Game.minutes >= RAID_WARNING:
+		town_raid_warned = true
+		Game.notify("A messenger runs up: bandits are heading for the town tonight! Defend it after dark.")
+	if town_raid_tonight and not town_raid_started and Game.minutes >= RAID_START:
+		town_raid_started = true
+		_start_town_raid()
 	_update_tint()
 	if Game.minutes >= Game.DAY_END:
 		_end_day("It's midnight... you collapsed from exhaustion.")
@@ -429,7 +595,7 @@ func _update_tint() -> void:
 		tint.color = day_col.lerp(dusk, (hour - 17.0) / 2.0)
 	else:
 		tint.color = dusk.lerp(night, clampf((hour - 18.5) / 1.5, 0.0, 1.0))
-	if location != "outside":
+	if not outdoors():
 		# Lamps are lit indoors.
 		tint.color = tint.color.lerp(Color(1.0, 0.95, 0.85), 0.7)
 
@@ -457,11 +623,37 @@ func _start_raid() -> void:
 	Game.notify("Hooded thieves are raiding the farm! Grab your sword (4)!")
 
 
+## Bandits come into town from the west road, the east side and the south.
+func _start_town_raid() -> void:
+	var count := mini(2 + Game.day / 4, 6)
+	var o := TOWN_ORIGIN
+	var w := TOWN_SIZE.x * TILE
+	var h := TOWN_SIZE.y * TILE
+	for i in count:
+		var pos: Vector2
+		match rng.randi_range(0, 2):
+			0:
+				pos = o + Vector2(TILE + 20, rng.randf_range(TOWN_GATE.x + 10, TOWN_GATE.y - 10))
+			1:
+				pos = o + Vector2(w - TILE - 30, rng.randf_range(430, 520))
+			_:
+				pos = o + Vector2(rng.randf_range(200, 1080), h - TILE - 30)
+		var bandit := EnemyScript.new()
+		bandit.mode = "town"
+		bandit.farm = farm
+		bandit.player = player
+		bandit.position = pos
+		bandit.speed = 55.0 + Game.day * 2.0
+		bandit.max_hp = 3 + int((Game.day - 1) / 4.0)
+		world.add_child(bandit)
+	Game.notify("Bandits are attacking the town! Go and drive them off before they wreck the houses!")
+
+
 func _on_interact(cell: Vector2i) -> void:
 	var pos := player.global_position
 	match location:
-		"outside":
-			if farm.is_ripe(cell):
+		"outside", "town":
+			if location == "outside" and farm.is_ripe(cell):
 				var crop: String = farm.harvest(cell)
 				Game.produce[crop] += 1
 				Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
@@ -470,12 +662,12 @@ func _on_interact(cell: Vector2i) -> void:
 				if pos.distance_to(doors[key]) < INTERACT_RANGE * 0.7:
 					_enter(key)
 					return
-			if pos.distance_to(BIN.get_center()) < INTERACT_RANGE + 6:
+			if location == "outside" and pos.distance_to(BIN.get_center()) < INTERACT_RANGE + 6:
 				_ship_produce()
 		"house":
 			if pos.distance_to(interiors["house"].spot("bed")) < INTERACT_RANGE + 16:
 				if get_tree().get_nodes_in_group("enemies").size() > 0:
-					Game.notify("You can't sleep while thieves are on the farm!")
+					Game.notify("You can't sleep while thieves are about!")
 				else:
 					_end_day("You slept soundly.")
 		"shop":
@@ -490,6 +682,17 @@ func _on_interact(cell: Vector2i) -> void:
 				open_weapon_menu()
 			else:
 				Game.notify("Ronan: \"Step up to the anvil if you want to see my wares.\"")
+		"inn":
+			if pos.distance_to(interiors["inn"].spot("bed")) < INTERACT_RANGE + 20:
+				_rest_at_inn()
+			else:
+				Game.notify("The inn smells of stew. The beds are along the back wall (%dG to rest)." % INN_PRICE)
+		"church":
+			Game.notify("The chapel is quiet. You sit a moment, and feel a little calmer.")
+		"windmill":
+			Game.notify("Flour dust hangs in the air, and the oven is still warm. Nobody's working today.")
+		"cottage_west", "cottage_east":
+			Game.notify("Nobody's home right now.")
 
 
 ## A barn or stable was finished (door: where it's entered) or wrecked (door: null).
@@ -631,7 +834,7 @@ func _refresh_animals() -> void:
 func toggle_ride() -> void:
 	if player.riding():
 		var horse: Dictionary = player.get_off()
-		if location == "outside":
+		if outdoors():
 			horse["outside"] = player.global_position
 			Game.notify("You get off %s. It grazes here until you come back (F)." % horse["name"])
 		else:
@@ -639,11 +842,11 @@ func toggle_ride() -> void:
 			Game.notify("You put %s back in its stall." % horse["name"])
 		_refresh_animals()
 		return
-	if location != "outside" and location != "stable":
+	if not outdoors() and location != "stable":
 		return
 	var best: Node = null
 	var best_d := 44.0
-	var nodes: Array = world.get_children() if location == "outside" else interiors["stable"].get_children()
+	var nodes: Array = world.get_children() if outdoors() else interiors["stable"].get_children()
 	for node in nodes:
 		if node.is_in_group("animals") and node.data["kind"] == "horse":
 			var d := player.global_position.distance_to(node.global_position)
@@ -688,6 +891,18 @@ func open_weapon_menu() -> void:
 	hud.weapon_menu.open()
 
 
+## Pay to rest in one of the inn's beds: health restored (the day goes on).
+func _rest_at_inn() -> void:
+	if Game.health >= Game.max_health:
+		Game.notify("You're not tired. Come back when you need a rest (%dG)." % INN_PRICE)
+	elif Game.gold < INN_PRICE:
+		Game.notify("A rest at the inn costs %dG (you have %dG)." % [INN_PRICE, Game.gold])
+	else:
+		Game.gold -= INN_PRICE
+		Game.health = Game.max_health
+		Game.notify("You rest in a soft inn bed. Health restored! (-%dG)" % INN_PRICE)
+
+
 func _rest_in_hay() -> void:
 	if rested_today:
 		Game.notify("You already had a rest in the hay today.")
@@ -719,13 +934,22 @@ func _on_player_died() -> void:
 
 func _end_day(reason: String) -> void:
 	# Raiders still around overnight each eat one crop before leaving.
+	# Bandits still in town each wreck a building on their way out.
 	var boars := get_tree().get_nodes_in_group("enemies")
 	var eaten := 0
+	var wrecked := 0
 	for boar in boars:
-		var cell: Variant = farm.nearest_crop(boar.global_position)
-		if cell != null:
-			farm.destroy_crop(cell)
-			eaten += 1
+		if boar.mode == "town":
+			var b: Node = boar.nearest_building(boar.global_position)
+			if b:
+				b.damage(b.hp)
+				wrecked += 1
+		else:
+			var cell: Variant = farm.nearest_crop(boar.global_position)
+			if cell != null:
+				farm.destroy_crop(cell)
+				eaten += 1
+		boar.remove_from_group("enemies")
 		boar.queue_free()
 
 	farm.advance_day()
@@ -749,6 +973,9 @@ func _end_day(reason: String) -> void:
 	raid_tonight = Game.day >= 2 and (Game.day % 3 == 0 or rng.randf() < 0.3)
 	raid_warned = false
 	raid_started = false
+	town_raid_tonight = Game.day >= 3 and not raid_tonight and rng.randf() < 0.35
+	town_raid_warned = false
+	town_raid_started = false
 	_update_tint()
 
 	var text := "%s Day %d." % [reason, Game.day]
@@ -756,6 +983,8 @@ func _end_day(reason: String) -> void:
 		text += " Shipping earned %dG." % earned
 	if eaten > 0:
 		text += " Thieves stole %d crop(s) overnight." % eaten
+	if wrecked > 0:
+		text += " Bandits wrecked %d building(s) in town overnight." % wrecked
 	if herd["made"] > 0:
 		text += " Your animals left %d egg(s)/milk to collect." % herd["made"]
 	if herd["hatched"] > 0:
@@ -781,3 +1010,7 @@ func _draw() -> void:
 	draw_texture_rect(GRASS, Rect2(Vector2.ZERO, size), true)
 	for path in PATHS:
 		draw_texture_rect(DIRT, path, true)
+	draw_texture_rect(GRASS, Rect2(TOWN_ORIGIN, Vector2(TOWN_SIZE) * TILE), true)
+	for path in TOWN_PATHS:
+		draw_texture_rect(DIRT, Rect2(TOWN_ORIGIN + path.position, path.size), true)
+	draw_texture_rect(COBBLE, Rect2(TOWN_ORIGIN + TOWN_SQUARE.position, TOWN_SQUARE.size), true)

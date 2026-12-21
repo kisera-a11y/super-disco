@@ -8,6 +8,7 @@ extends Node
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
+##      [SHOT_TOWN=1 (town square) | map (whole town) | raid (bandits, a wrecked cottage)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -133,8 +134,10 @@ func _ready() -> void:
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
-		var spot: String = {"house": "wake", "shop": "counter", "barn": "trough", "smithy": "anvil", "stable": "stalls"}[room]
-		main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
+		var spot: String = {"house": "wake", "shop": "counter", "barn": "trough", "smithy": "anvil", "stable": "stalls",
+			"inn": "bed", "church": "altar", "windmill": "oven"}.get(room, "")
+		if spot != "":
+			main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
 	if OS.get_environment("SHOT_WEAPON") != "":
 		Game.weapon = OS.get_environment("SHOT_WEAPON")
 	var facing_name := OS.get_environment("SHOT_FACING")
@@ -220,6 +223,33 @@ func _ready() -> void:
 		main.player.use_tool()
 		for i in 4:
 			await get_tree().physics_frame
+	var town_shot := OS.get_environment("SHOT_TOWN")
+	if town_shot != "":
+		main.go_to_town()
+		main.player.global_position = main.TOWN_ORIGIN + Vector2(600, 470)
+		main.player.facing = Vector2.DOWN
+		if town_shot == "raid":
+			main.construction.buildings["cottage_west"].damage(99)
+			var inn = main.construction.buildings["inn"]
+			inn.damage(5)
+			main.player.global_position = main.TOWN_ORIGIN + Vector2(470, 480)
+			main.player.facing = Vector2.RIGHT
+			for off in [Vector2(-20, 14), Vector2(26, 18)]:
+				var bandit = main.EnemyScript.new()
+				bandit.mode = "town"
+				bandit.farm = main.farm
+				bandit.player = main.player
+				bandit.speed = 0.0
+				bandit.position = inn.base + off
+				main.world.add_child(bandit)
+		for i in 4:
+			await get_tree().physics_frame
+		main._follow_player(true)
+		main.set_physics_process(false)
+		if town_shot == "map":
+			main.camera.zoom = Vector2(0.75, 0.75)
+			main.camera.position = main.TOWN_ORIGIN
+			main.hud.visible = false
 	if OS.get_environment("SHOT_MAP") != "":
 		# The whole farm at half size, without the HUD.
 		main.set_physics_process(false)
