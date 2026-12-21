@@ -7,7 +7,6 @@ signal door_changed(kind: String, door: Variant)
 
 const StructureScript := preload("res://scripts/structure.gd")
 const TILE := 32
-const BUILD_AREA := Rect2i(1, 1, 28, 18)
 
 var world: Node2D
 var farm: Node2D
@@ -68,7 +67,7 @@ func base_of(area: Rect2i) -> Vector2:
 func placement_problem(kind: String, area: Rect2i) -> String:
 	if buildings.has(kind):
 		return "You already have a %s." % Game.STRUCTURES[kind]["name"].to_lower()
-	if not BUILD_AREA.encloses(area):
+	if not Game.build_area().encloses(area):
 		return "Not enough room there."
 	for x in range(area.position.x, area.end.x):
 		for y in range(area.position.y, area.end.y):

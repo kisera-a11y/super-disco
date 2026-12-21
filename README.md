@@ -20,6 +20,18 @@ Open the folder in Godot 4.3+ and press **F5**, or from a terminal:
 godot --path .
 ```
 
+## The farm
+
+![The whole farm](docs/farm_map.png)
+
+The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
+
+- **Homestead** (top left): your house, Ronan's forge, Tessa's seed shop, the field and the first pond.
+- **The lane** runs east past the buildings; **the road** turns south and on into the forest.
+- **Rocky rise** (north-east): plenty of boulders for the mallet.
+- **The forest** (south-east): dozens of trees for the axe.
+- **South meadow**: open land with a second pond, room for barns, stables and fences.
+
 ## How to play
 
 | Key | Action |

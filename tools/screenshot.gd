@@ -5,7 +5,7 @@ extends Node
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
-##      [SHOT_RIDE=1 (riding a horse, another grazing)] \
+##      [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
@@ -189,6 +189,12 @@ func _ready() -> void:
 		main.player.use_tool()
 		for i in 4:
 			await get_tree().physics_frame
+	if OS.get_environment("SHOT_MAP") != "":
+		# The whole farm at half size, without the HUD.
+		main.set_physics_process(false)
+		main.camera.zoom = Vector2(0.5, 0.5)
+		main.camera.position = Vector2.ZERO
+		main.hud.visible = false
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

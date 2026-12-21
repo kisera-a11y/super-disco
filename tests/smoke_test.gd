@@ -738,6 +738,27 @@ func _ready() -> void:
 		and not stable_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed).is_empty(),
 		"overnight the horse goes back to its stall")
 
+	# --- The bigger farm -------------------------------------------------------
+	main._exit_building()
+	check(Game.MAP_SIZE == Vector2i(60, 40), "the farm is 60 x 40 tiles")
+	player.global_position = Vector2(1800, 1200)
+	main._follow_player(true)
+	check(main.camera.position == Vector2(960, 1280 - 640 + main.HUD_BOTTOM), "the camera follows to the far corner and stops at the edge")
+	player.global_position = Vector2(100, 100)
+	main._follow_player(true)
+	check(main.camera.position == Vector2(0, -main.HUD_TOP), "and back at the homestead")
+	player.global_position = Vector2(1300, 600)
+	for i in 60:
+		await get_tree().physics_frame
+	check(main.camera.position.distance_to(player.global_position - main.VIEW / 2.0) < 30.0, "the camera glides after the farmer")
+	check(woods.spots.size() > 60 and quarry.spots.size() > 20, "the new land has a forest and a rocky rise (%d tree spots, %d rock spots)"
+		% [woods.spots.size(), quarry.spots.size()])
+	var far_trees: Array = woods.trees.values().filter(func(t): return t.position.x > 1250 and t.position.y > 780)
+	check(far_trees.size() > 40, "the south-east forest is full of trees")
+	Game.wood = 10
+	check(fences.place(Vector2i(45, 22), "fence") == "", "you can build out in the new land")
+	check(fences.place(Vector2i(59, 22), "fence") != "", "but not in the tree line at the edge")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

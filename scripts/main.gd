@@ -2,7 +2,12 @@ extends Node2D
 ## Builds the homestead, runs the clock, handles buildings and nightly raids.
 
 const TILE := 32
-const MAP_SIZE := Vector2i(30, 20)
+const MAP_SIZE := Game.MAP_SIZE
+## Size of the screen; the camera follows the farmer around the bigger map.
+const VIEW := Vector2(960, 640)
+## Screen space the HUD's top and bottom bars cover.
+const HUD_TOP := 28.0
+const HUD_BOTTOM := 62.0
 ## Real seconds per 10 in-game minutes.
 const SECONDS_PER_TICK := 1.0
 
@@ -18,7 +23,8 @@ const SMITHY_BASE := Vector2(470, 196)
 const SMITHY := Rect2(424, 60, 94, 112)
 const SMITHY_DOOR := Vector2(484, 182)
 const INTERACT_RANGE := 44.0
-const PATH := Rect2(110, 198, 760, 24)
+## Dirt roads: the lane past the buildings (out to the east fields) and the road south.
+const PATHS := [Rect2(110, 198, 1700, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24)]
 
 const RAID_WARNING := 16 * 60
 const RAID_START := 19 * 60
@@ -198,15 +204,34 @@ func _build_world() -> void:
 		x += 40
 	x = 20
 	while x < w:
-		if x > 220:
-			_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, 640))
+		_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, h))
 		x += 44
 	var y := 80
 	while y < h:
-		if y < 460:
+		if y < 460 or y > 600:
 			_place("tree_pine_small", Vector2(14, y))
-		_place("tree_round", Vector2(w - 14, y))
+		_place("tree_pine_small" if (y / 44) % 3 == 0 else "tree_round", Vector2(w - 14, y))
 		y += 44
+	_build_east_and_south()
+
+
+## The new land: east meadows and the rocky rise (north-east), the forest
+## (south-east), and the south meadow with a second pond.
+func _build_east_and_south() -> void:
+	_place("pond", Vector2(560, 1030))
+	_add_wall(Rect2(480, 920, 160, 95))
+	_place("signboard", Vector2(1040, 250))
+	_place("lamp", Vector2(1030, 1150))
+	var flowers := [Vector2(1180, 300), Vector2(1450, 520), Vector2(1700, 610), Vector2(240, 760),
+		Vector2(420, 860), Vector2(820, 900), Vector2(300, 1100), Vector2(760, 1180), Vector2(1150, 700),
+		Vector2(1260, 1100), Vector2(1600, 260)]
+	for i in flowers.size():
+		_place(["flowers_a", "flowers_b", "flower_bush"][i % 3], flowers[i])
+	for p in [Vector2(1120, 560), Vector2(1560, 700), Vector2(160, 900), Vector2(900, 760),
+			Vector2(680, 1180), Vector2(1880, 700)]:
+		_place("bush" if int(p.x) % 2 == 0 else "bush_round", p)
+	_place("rocks", Vector2(1720, 140))
+	_add_wall(Rect2(1690, 122, 60, 18))
 
 
 func _build_interiors() -> void:
@@ -295,7 +320,19 @@ func _physics_process(_delta: float) -> void:
 					return
 	elif interiors[location].is_exiting(player.global_position):
 		_exit_building()
+	_follow_player(false)
 
+
+## Outdoors the camera follows the farmer, stopping at the edges of the map
+## (the HUD bars hang over the screen's top and bottom).
+func _follow_player(snap: bool) -> void:
+	if location != "outside":
+		return
+	var size := Vector2(MAP_SIZE) * TILE
+	var want := player.global_position - VIEW / 2.0
+	want.x = clampf(want.x, 0.0, size.x - VIEW.x)
+	want.y = clampf(want.y, -HUD_TOP, size.y - VIEW.y + HUD_BOTTOM)
+	camera.position = want if snap else camera.position.lerp(want, 0.2)
 
 func _enter(building: String, announce := true) -> void:
 	# Horses only go inside the stable: anywhere else, you leave yours at the door.
@@ -328,8 +365,7 @@ func _exit_building() -> void:
 	player.facing = Vector2.DOWN
 	player.indoors = false
 	location = "outside"
-	camera.position = Vector2.ZERO
-	camera.reset_smoothing()
+	_follow_player(true)
 	_update_tint()
 
 
@@ -406,9 +442,9 @@ func _start_raid() -> void:
 			0:
 				pos = Vector2(TILE + 20, rng.randf_range(250, 420))
 			1:
-				pos = Vector2(w - TILE - 20, rng.randf_range(250, 400))
+				pos = Vector2(minf(w - TILE - 20, 1250.0), rng.randf_range(250, 400))
 			_:
-				pos = Vector2(rng.randf_range(300, 780), h - TILE - 24)
+				pos = Vector2(rng.randf_range(300, 780), minf(h - TILE - 24, 860.0))
 		var boar := EnemyScript.new()
 		boar.farm = farm
 		boar.player = player
@@ -740,4 +776,5 @@ func _tree_spot_blocked(spot: Vector2) -> bool:
 func _draw() -> void:
 	var size := Vector2(MAP_SIZE) * TILE
 	draw_texture_rect(GRASS, Rect2(Vector2.ZERO, size), true)
-	draw_texture_rect(DIRT, PATH, true)
+	for path in PATHS:
+		draw_texture_rect(DIRT, path, true)

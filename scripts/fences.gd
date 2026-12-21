@@ -4,8 +4,6 @@ extends Node
 
 const FenceScript := preload("res://scripts/fence.gd")
 const TILE := 32
-## Tiles you can build on (inside the tree line).
-const BUILD_AREA := Rect2i(1, 1, 28, 18)
 
 var world: Node2D
 var farm: Node2D
@@ -34,7 +32,7 @@ func has_fence(cell: Vector2i) -> bool:
 
 ## Why a piece can't go on `cell`, or "" if it can.
 func placement_problem(cell: Vector2i, item: String) -> String:
-	if not BUILD_AREA.has_point(cell):
+	if not Game.build_area().has_point(cell):
 		return "You can't build there."
 	if fences.has(cell):
 		return "There's already something built there."

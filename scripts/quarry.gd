@@ -8,11 +8,19 @@ const SPOTS := [
 	Vector2(60, 372), Vector2(150, 446), Vector2(880, 346), Vector2(470, 598),
 	Vector2(250, 600), Vector2(640, 604), Vector2(205, 566), Vector2(910, 470),
 ]
+## The rocky rise in the north-east, and a few stones in the south meadow.
+const RISE := [
+	Vector2(1330, 330), Vector2(1430, 300), Vector2(1540, 340), Vector2(1650, 310), Vector2(1770, 350),
+	Vector2(1370, 420), Vector2(1490, 440), Vector2(1600, 410), Vector2(1720, 450), Vector2(1830, 420),
+	Vector2(1420, 520), Vector2(1550, 540), Vector2(1680, 530), Vector2(1800, 540),
+	Vector2(330, 940), Vector2(780, 1010), Vector2(420, 1170), Vector2(1150, 980),
+]
 ## Chance per empty spot per night that a new boulder surfaces.
 const RESURFACE_CHANCE := 0.15
 const REACH := 36.0
 
 var world: Node2D
+var spots: Array[Vector2] = []
 ## spot index -> rock node
 var rocks := {}
 var rng := RandomNumberGenerator.new()
@@ -21,13 +29,14 @@ var rng := RandomNumberGenerator.new()
 func setup(world_node: Node2D) -> void:
 	world = world_node
 	rng.randomize()
-	for i in SPOTS.size():
+	spots.assign(SPOTS + RISE)
+	for i in spots.size():
 		_spawn(i)
 
 
 func _spawn(i: int) -> Node:
 	var rock := RockScript.new()
-	rock.position = SPOTS[i]
+	rock.position = spots[i]
 	rock.cleared.connect(func(_r): rocks.erase(i))
 	world.add_child(rock)
 	rocks[i] = rock
@@ -49,6 +58,6 @@ func rock_in_reach(pos: Vector2, facing: Vector2) -> Node:
 
 ## Overnight, new boulders may surface in empty spots (if nothing's in the way).
 func new_day(blocked: Callable) -> void:
-	for i in SPOTS.size():
-		if not rocks.has(i) and rng.randf() < RESURFACE_CHANCE and not blocked.call(SPOTS[i]):
+	for i in spots.size():
+		if not rocks.has(i) and rng.randf() < RESURFACE_CHANCE and not blocked.call(spots[i]):
 			_spawn(i)

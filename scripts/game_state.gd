@@ -54,6 +54,15 @@ const SHIELDS := {
 const SHIELD_ORDER := ["buckler", "kite", "knight", "warden"]
 
 ## Things the Build tool can place. `hp` = hits a thief needs to break through.
+## The farm map, in 32px tiles. (Building interiors sit to the right of it, from x=2000.)
+const MAP_SIZE := Vector2i(60, 40)
+
+
+## Tiles you can build on: everything inside the tree line.
+func build_area() -> Rect2i:
+	return Rect2i(1, 1, MAP_SIZE.x - 2, MAP_SIZE.y - 2)
+
+
 ## `wood` / `stone`: what one piece costs. `tool`: what takes it down (for a refund).
 const BUILDABLES := {
 	"fence": {"name": "Fence", "wood": 2, "stone": 0, "hp": 4, "tool": "axe"},
