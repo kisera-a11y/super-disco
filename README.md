@@ -119,8 +119,8 @@ Pick Build (6) and press Q until you reach the building you want.
 | Farmhouse (house level 2) | 30 | 15 | Adds a wing; max health 12 |
 | Manor (house level 3) | 60 | 25 | Bigger wing; max health 14 |
 
-The house wing uses the blue cottage from the town sheet as placeholder art,
-and the hammer uses the axe sprite until there is hammer art. All numbers are
+The house wing uses the blue cottage from the town sheet as placeholder art.
+The Build tool's hammer is the same farm-sheet hammer as the mallet. All numbers are
 in `STRUCTURES` and `HOUSE_LEVELS` in `scripts/game_state.gd`.
 
 ![Ruined barn and house expansion](docs/buildings_ruin.png)

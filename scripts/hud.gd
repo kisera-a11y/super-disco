@@ -93,7 +93,15 @@ func _make_slot(pos: Vector2, key: String) -> Dictionary:
 	count.add_theme_constant_override("outline_size", 4)
 	count.add_theme_color_override("font_outline_color", Color.BLACK)
 	panel.add_child(count)
-	return {"panel": panel, "style": style, "icon": icon, "count": count}
+	# Small picture in the top-right corner (the piece the Build tool will make).
+	var badge := TextureRect.new()
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	badge.position = Vector2(SLOT - 25, 3)
+	badge.size = Vector2(23, 23)
+	panel.add_child(badge)
+	return {"panel": panel, "style": style, "icon": icon, "count": count, "badge": badge}
 
 
 func _make_label(pos: Vector2) -> Label:
@@ -160,7 +168,7 @@ func _update_hotbar() -> void:
 		load("res://assets/sprites/seeds_%s.png" % crop),
 		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
 		AXE_ICON,
-		_build_icon(Game.build_item),
+		MALLET_ICON,
 		MALLET_ICON,
 		SCYTHE_ICON,
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
@@ -173,6 +181,9 @@ func _update_hotbar() -> void:
 		slot["count"].text = ""
 	slots[2]["count"].text = "x%d" % Game.seeds[crop]
 	slots[5]["count"].text = Game.build_cost_short(Game.build_item)
+	slots[5]["badge"].texture = _build_icon(Game.build_item)
+	slots[5]["icon"].position = Vector2(3, 14)
+	slots[5]["icon"].size = Vector2(26, 26)
 
 	var names := ["Hoe: till soil", "Watering Can: water crops",
 		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],

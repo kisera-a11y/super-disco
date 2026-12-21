@@ -22,6 +22,7 @@ const PoseData := preload("res://scripts/pose_data.gd")
 const HOE_TEX := preload("res://assets/sprites/tool_hoe.png")
 const CAN_TEX := preload("res://assets/sprites/tool_can.png")
 const AXE_TEX := preload("res://assets/sprites/tool_axe.png")
+const HAMMER_TEX := preload("res://assets/sprites/tool_mallet.png")
 ## Placeholder art (drawn by tools/slice_sprites.py) until the real mallet arrives.
 const MALLET_TEX := preload("res://assets/sprites/tool_mallet.png")
 const SCYTHE_TEX := preload("res://assets/sprites/tool_scythe.png")
@@ -313,7 +314,7 @@ func build() -> void:
 	var cell := target_cell()
 	var site := _work_target()
 	if site:
-		_start_swing("chop", 0.3, AXE_TEX)  # placeholder until there's hammer art
+		_start_swing("chop", 0.3, HAMMER_TEX)
 		action_cooldown = 0.35
 		var said: String = site.hammer()
 		if said != "":
