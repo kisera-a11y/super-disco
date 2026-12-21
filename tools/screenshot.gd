@@ -5,7 +5,7 @@ extends Node
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
-##      [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
+##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
@@ -115,6 +115,21 @@ func _ready() -> void:
 		main.player.global_position = Vector2(520, 212)
 		main.player.get_on(steed)
 		main._refresh_animals()
+	var till_shot := OS.get_environment("SHOT_TILL") != ""
+	if till_shot:
+		for x in range(24, 29):
+			for y in range(9, 13):
+				var c := Vector2i(x, y)
+				if farm.till(c) and (x + y) % 3 != 0:
+					farm.plant(c, Game.CROP_ORDER[(x * 3 + y) % Game.CROP_ORDER.size()])
+					farm.tiles[c]["age"] = (x + y * 2) % 5
+		for x in range(2, 6):
+			for y in range(11, 14):
+				farm.till(Vector2i(x, y))
+		for x in range(16, 22):
+			farm.till(Vector2i(x, 14))
+		main.player.global_position = Vector2(860, 450)
+		main.player.facing = Vector2.UP
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
@@ -166,6 +181,11 @@ func _ready() -> void:
 		else:
 			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
+	elif till_shot:
+		main.player.tool = 0
+		main.player.use_tool()
+		for i in 5:
+			await get_tree().physics_frame
 	elif ride_shot:
 		main.player.ride_side = -1.0 if main.player.facing == Vector2.LEFT else 1.0
 		main.player.tool = 3

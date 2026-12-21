@@ -77,6 +77,7 @@ func _ready() -> void:
 	_setup_input()
 
 	farm = FarmScript.new()
+	farm.no_till = PATHS
 	add_child(farm)
 	_build_interiors()
 
@@ -770,7 +771,8 @@ func _end_day(reason: String) -> void:
 ## A sapling can't sprout under a fence or building, or on top of the farmer.
 func _tree_spot_blocked(spot: Vector2) -> bool:
 	var cell := Vector2i((spot - Vector2(0, 1)) / TILE)
-	return fences.has_fence(cell) or construction.structure_at(spot) != null or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
+	var tilled: bool = farm.tiles.has(cell) and farm.tiles[cell]["tilled"]
+	return tilled or fences.has_fence(cell) or construction.structure_at(spot) != null or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
 
 
 func _draw() -> void:

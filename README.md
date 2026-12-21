@@ -26,7 +26,7 @@ godot --path .
 
 The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 
-- **Homestead** (top left): your house, Ronan's forge, Tessa's seed shop, the field and the first pond.
+- **Homestead** (top left, marked by stakes): your house, Ronan's forge, Tessa's seed shop and the first pond. Till anywhere open here.
 - **The lane** runs east past the buildings; **the road** turns south and on into the forest.
 - **Rocky rise** (north-east): plenty of boulders for the mallet.
 - **The forest** (south-east): dozens of trees for the axe.
@@ -45,7 +45,10 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 | Shift / L (hold) | Raise your shield |
 | F | Get on a horse next to you, or get off |
 
-- **Farming:** till soil inside the fenced field with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
+- **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
+- **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil.
+
+![Plots dug around the homestead](docs/tilling.png)
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day.

@@ -270,7 +270,11 @@ func use_tool() -> void:
 			_start_swing("hoe", 0.3, HOE_TEX)
 			action_cooldown = 0.35
 			if not (fences and fences.has_fence(cell)):
-				farm.till(cell)
+				var problem: String = farm.till_problem(cell)
+				if problem != "":
+					Game.notify(problem)
+				else:
+					farm.till(cell)
 		Tool.WATER:
 			_start_swing("water", 0.4, CAN_TEX)
 			action_cooldown = 0.4

@@ -31,7 +31,14 @@ func _ready() -> void:
 	check(main.location == "outside" and not player.indoors, "walking through the door leaves the house")
 
 	check(farm.till(cell), "till field tile")
-	check(not farm.till(Vector2i(0, 0)), "cannot till outside field")
+	check(not farm.till(Vector2i(0, 0)), "cannot till the tree line")
+	check(farm.till(Vector2i(28, 10)), "you can till open ground anywhere in the homestead")
+	check(not farm.till(Vector2i(40, 25)), "but not out past the homestead")
+	check(not farm.till(Vector2i(12, 6)), "the hoe won't break up the road")
+	var tree_cell: Vector2i = farm.world_to_cell(main.woodland.trees[0].position - Vector2(0, 4))
+	check(not farm.till(tree_cell), "can't till under a tree")
+	check(not farm.till(farm.world_to_cell(main.HOUSE_BASE - Vector2(0, 60))), "can't till inside the house")
+	check(main._tree_spot_blocked(farm.cell_center(Vector2i(28, 10)) + Vector2(0, 10)), "trees and rocks don't sprout on tilled soil")
 	check(farm.plant(cell, "turnip"), "plant turnip")
 	for d in 3:
 		farm.water(cell)

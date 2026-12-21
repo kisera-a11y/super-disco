@@ -1,9 +1,10 @@
 extends Node2D
-## The farm field: a grid of soil tiles that can be tilled, watered and planted.
+## The farm plot: soil tiles that can be tilled, watered and planted. You can
+## till any open ground in the homestead, so the plot grows as you play.
 
 const TILE := 32
-## Field area in tile coordinates.
-const FIELD := Rect2i(7, 7, 16, 9)
+## The homestead (the first screen around the house), in tiles: where the hoe works.
+const HOMESTEAD := Rect2i(1, 1, 29, 19)
 const SOIL_DRY := preload("res://assets/sprites/soil_dry.png")
 const SOIL_WET := preload("res://assets/sprites/soil_wet.png")
 ## Watered soil and crops are drawn a bit darker.
@@ -16,6 +17,8 @@ var cursor_cell := Vector2i(-1, -1)
 ## "crop:stage" -> growth texture, loaded up front (textures first loaded
 ## mid-draw can render blank until the next redraw).
 var crop_textures := {}
+## Ground the hoe can't break, in pixels (the dirt roads). Set by main.
+var no_till: Array = []
 
 
 func _ready() -> void:
@@ -34,7 +37,29 @@ func cell_center(cell: Vector2i) -> Vector2:
 
 
 func in_field(cell: Vector2i) -> bool:
-	return FIELD.has_point(cell)
+	return HOMESTEAD.has_point(cell)
+
+
+## Why `cell` can't be tilled, or "" if it can (already tilled counts as fine).
+func till_problem(cell: Vector2i) -> String:
+	if not in_field(cell):
+		return "You can only till the homestead, the land around your house."
+	if tiles.has(cell) and tiles[cell]["tilled"]:
+		return ""
+	var r := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
+	for road in no_till:
+		if r.grow(-4).intersects(road):
+			return "The hoe won't break up the road."
+	# Anything solid on the tile: buildings, trees, rocks, fences, the pond, the well...
+	var query := PhysicsShapeQueryParameters2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(TILE - 8, TILE - 8)
+	query.shape = box
+	query.transform = Transform2D(0, r.get_center())
+	query.collision_mask = 1 | 8
+	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return "Something's in the way of the hoe."
+	return ""
 
 
 func _tile(cell: Vector2i) -> Dictionary:
@@ -44,7 +69,7 @@ func _tile(cell: Vector2i) -> Dictionary:
 
 
 func till(cell: Vector2i) -> bool:
-	if not in_field(cell):
+	if till_problem(cell) != "":
 		return false
 	var t := _tile(cell)
 	if t["tilled"]:
@@ -55,7 +80,7 @@ func till(cell: Vector2i) -> bool:
 
 
 func water(cell: Vector2i) -> bool:
-	if not in_field(cell):
+	if not tiles.has(cell):
 		return false
 	var t := _tile(cell)
 	if not t["tilled"] or t["watered"]:
@@ -66,7 +91,7 @@ func water(cell: Vector2i) -> bool:
 
 
 func plant(cell: Vector2i, crop: String) -> bool:
-	if not in_field(cell):
+	if not tiles.has(cell):
 		return false
 	var t := _tile(cell)
 	if not t["tilled"] or t["crop"] != "":
@@ -144,9 +169,12 @@ func set_cursor(cell: Vector2i) -> void:
 
 
 func _draw() -> void:
-	var field_rect := Rect2(Vector2(FIELD.position) * TILE, Vector2(FIELD.size) * TILE)
-	draw_rect(field_rect, Color(0.2, 0.35, 0.1, 0.25))
-	draw_rect(field_rect.grow(2), Color(0.45, 0.33, 0.2, 0.8), false, 3.0)
+	# Marker stakes along the homestead's edge, where the hoe stops working.
+	var home := Rect2(Vector2(HOMESTEAD.position) * TILE, Vector2(HOMESTEAD.size) * TILE)
+	for y in range(int(home.position.y) + 16, int(home.end.y), 64):
+		_draw_stake(Vector2(home.end.x, y))
+	for x in range(int(home.position.x) + 16, int(home.end.x), 64):
+		_draw_stake(Vector2(x, home.end.y))
 
 	for cell in tiles:
 		var t: Dictionary = tiles[cell]
@@ -162,6 +190,11 @@ func _draw() -> void:
 	if in_field(cursor_cell):
 		var cr := Rect2(Vector2(cursor_cell) * TILE, Vector2(TILE, TILE))
 		draw_rect(cr.grow(-1), Color(1, 1, 1, 0.8), false, 2.0)
+
+
+func _draw_stake(p: Vector2) -> void:
+	draw_line(p + Vector2(0, 5), p - Vector2(0, 7), Color(0.35, 0.22, 0.1), 3.0)
+	draw_line(p - Vector2(0, 7), p - Vector2(0, 10), Color(0.9, 0.85, 0.6), 3.0)
 
 
 ## Draws a crop's growth sprite (which includes its own soil) on its tile.
