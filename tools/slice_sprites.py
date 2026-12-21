@@ -157,6 +157,7 @@ FARM_SPRITES = {
     "tool_hoe": ("c", (13, 610, 96, 682), 28),
     "tool_can": ("c", (120, 609, 203, 684), 24),
     "tool_axe": ("c", (213, 607, 307, 691), 28),
+    "tool_scythe": ("b", (1468, 320, 1532, 372), 26),
     # Fences: rail section's posts land on the tile edges so neighbours join up.
     "fence_rail": ("c", (396, 235, 516, 315), 27),
     "fence_post": ("c", (327, 235, 363, 315), 27),

@@ -786,6 +786,28 @@ func _ready() -> void:
 	check(fences.place(Vector2i(45, 22), "fence") == "", "you can build out in the new land")
 	check(fences.place(Vector2i(59, 22), "fence") != "", "but not in the tree line at the edge")
 
+	# Scythe: cut down unwanted young crops, harvest ripe ones
+	var reap_cell := Vector2i(12, 14)
+	farm.tiles.erase(reap_cell)
+	check(farm.till(reap_cell) and farm.plant(reap_cell, "carrot"), "plant a carrot to scythe")
+	player.global_position = farm.cell_center(reap_cell) - Vector2(0, 26)
+	player.facing = Vector2.DOWN
+	check(player.target_cell() == reap_cell, "facing the young carrot")
+	var carrots_held: int = Game.produce["carrot"]
+	player.tool = player.Tool.SCYTHE
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(not farm.has_crop(reap_cell) and farm.tiles.has(reap_cell), "the scythe cuts down the young crop and leaves the soil tilled")
+	check(Game.produce["carrot"] == carrots_held, "a young crop gives nothing")
+	farm.plant(reap_cell, "carrot")
+	farm.tiles[reap_cell]["age"] = Game.CROPS["carrot"]["days"]
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(not farm.has_crop(reap_cell) and Game.produce["carrot"] == carrots_held + 1, "the scythe harvests a ripe crop into the basket")
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(farm.tiles.has(reap_cell), "swinging at bare soil does nothing")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

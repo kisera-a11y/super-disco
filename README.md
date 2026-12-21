@@ -39,7 +39,7 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
-| 1–7 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet |
+| 1–8 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet, Scythe |
 | Q | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
@@ -47,6 +47,7 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
 - **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).
+- **Clearing unwanted crops:** pick the **Scythe** (8) and swing at a growing crop to cut it down. The crop is lost but the soil stays tilled, ready to replant. A ripe crop is harvested into your basket instead, just like pressing E.
 
 ![Plots dug around the homestead](docs/tilling.png)
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.

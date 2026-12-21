@@ -150,6 +150,7 @@ func _setup_input() -> void:
 		"tool_5": [KEY_5],
 		"tool_6": [KEY_6],
 		"tool_7": [KEY_7],
+		"tool_8": [KEY_8],
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],

@@ -151,7 +151,18 @@ func _ready() -> void:
 		main.player.hurt(1, main.player.global_position + main.player.facing * 20)
 		await get_tree().physics_frame
 	elif OS.get_environment("SHOT_TOOL") != "":
-		main.player.tool = {"hoe": 0, "water": 1, "axe": 4}[OS.get_environment("SHOT_TOOL")]
+		main.player.tool = {"hoe": 0, "water": 1, "axe": 4, "scythe": 7}[OS.get_environment("SHOT_TOOL")]
+		if main.player.tool == 7:
+			var c0 := Vector2i(8, 11)
+			for dx in 4:
+				for dy in 3:
+					var c := c0 + Vector2i(dx, dy)
+					main.farm.till(c)
+					main.farm.plant(c, "corn")
+					main.farm.tiles[c]["age"] = 3
+			main.player.global_position = main.farm.cell_center(c0 + Vector2i(1, 0)) - Vector2(0, 26)
+			main.player.facing = Vector2.DOWN
+			main.farm.destroy_crop(c0 + Vector2i(2, 0))
 		if main.player.tool == 4:
 			main.player.global_position = main.woodland.trees[2].global_position - main.player.facing * 22
 		main.player.use_tool()

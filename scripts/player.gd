@@ -6,9 +6,9 @@ signal died
 ## F pressed: get on a horse nearby, or off the one you're riding.
 signal ride_requested
 
-enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET }
-const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet"]
-const TOOL_COUNT := 7
+enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET, SCYTHE }
+const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet", "Scythe"]
+const TOOL_COUNT := 8
 
 const SPEED := 140.0
 ## Movement speed multiplier while holding a shield up.
@@ -24,6 +24,7 @@ const CAN_TEX := preload("res://assets/sprites/tool_can.png")
 const AXE_TEX := preload("res://assets/sprites/tool_axe.png")
 ## Placeholder art (drawn by tools/slice_sprites.py) until the real mallet arrives.
 const MALLET_TEX := preload("res://assets/sprites/tool_mallet.png")
+const SCYTHE_TEX := preload("res://assets/sprites/tool_scythe.png")
 ## Action poses (from the weapon mockups); see tools/slice_sprites.py.
 const POSE_TEX := {
 	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
@@ -292,6 +293,8 @@ func use_tool() -> void:
 			chop()
 		Tool.MALLET:
 			smash()
+		Tool.SCYTHE:
+			reap()
 		Tool.BUILD:
 			build()
 
@@ -392,6 +395,24 @@ func smash() -> void:
 		Game.stone += gained
 		var what: String = {"big": "The boulder cracks apart!", "mid": "The rock splits!", "small": "Cleared the rubble."}[was]
 		Game.notify("%s +%d stone (%d)" % [what, gained, Game.stone])
+
+
+## Swings the scythe at the crop ahead: a ripe crop goes into the basket,
+## a growing one is cut down and lost. The soil stays tilled for replanting.
+func reap() -> void:
+	_start_swing("chop", 0.3, SCYTHE_TEX)
+	action_cooldown = 0.35
+	var cell := target_cell()
+	if farm == null or not farm.has_crop(cell):
+		return
+	var crop: String = farm.tiles[cell]["crop"]
+	if farm.is_ripe(cell):
+		farm.harvest(cell)
+		Game.produce[crop] += 1
+		Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
+	else:
+		farm.destroy_crop(cell)
+		Game.notify("Cut down the young %s. The soil is ready to replant." % Game.crop_name(crop))
 
 
 ## Attacks with the equipped weapon in the facing direction.
