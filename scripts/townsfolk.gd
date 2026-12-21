@@ -197,6 +197,30 @@ func gift_line(id: String, reaction: String) -> String:
 	return Data.LINES[id][reaction]
 
 
+## The heart event ready to play where the farmer is (`location`: "town" or
+## an interior key), or {}. Each person's events play in order; one a day.
+func heart_event_for(location: String, player_pos: Vector2) -> Dictionary:
+	if Game.heart_event_today or raid_on():
+		return {}
+	var next := {}  # person -> their first event not yet seen
+	for ev in Data.HEART_EVENTS:
+		if not ev["id"] in Game.heart_events_done and not next.has(ev["person"]):
+			next[ev["person"]] = ev
+	for person in next:
+		var ev: Dictionary = next[person]
+		if Game.hearts(person) < ev["hearts"] or ev["where"] != location:
+			continue
+		if Game.minutes < ev["from"] or Game.minutes >= ev["to"]:
+			continue
+		var npc: Node2D = people[person]
+		if npc.area != location or npc.walking():
+			continue
+		if location == "town" and npc.global_position.distance_to(player_pos) > 220.0:
+			continue
+		return ev
+	return {}
+
+
 ## After a raid is beaten off, everyone in town is grateful.
 func thank_defender() -> void:
 	for id in people:

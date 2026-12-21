@@ -139,3 +139,137 @@ const LINES := {
 		"dislike": "Strawberries? What am I, a bird?",
 	},
 }
+
+## Heart events: short scenes that play once, when you reach `hearts` with
+## someone and meet them in the right place and time. Only one a day.
+##   where: "town", or an interior key ("inn", "shop", "church", ...). They
+##          must be there too (in town, close by).
+##   from / to: the time window (minutes).
+##   lines: [speaker, text]. Speaker is a person's id, or "you".
+##   choice: the question at the end: [label, their reply, friendship points].
+##   reward (optional): gold, heal, seeds {crop: n}, weapon id, shield id.
+const HEART_EVENTS := [
+	{"id": "lila_2", "person": "lila", "hearts": 2, "where": "town", "from": 8 * 60, "to": 13 * 60,
+		"lines": [
+			["lila", "Oh, it's you! Come look. This is moonleaf. My grandmother grew it, and I've been trying for two seasons."],
+			["lila", "It sprouts, then it just... sulks. Look at it. It's sulking."],
+			["you", "It does look a bit sorry for itself."],
+			["lila", "You're a farmer. What would you do?"]],
+		"choice": [
+			["Give it more water", "More water? I'll try it. Though I think I've nearly drowned it twice already.", 30],
+			["Move it into the sun", "Into the sun... it does sit in the cottage's shadow all morning. That might be it!", 50],
+			["Give it time", "Patience. That's what Ardan says about everything. Maybe he's right, for once.", 40]]},
+	{"id": "lila_5", "person": "lila", "hearts": 5, "where": "inn", "from": 18 * 60, "to": 21 * 60,
+		"lines": [
+			["lila", "Sit with me? The stew's good tonight."],
+			["lila", "I wasn't born here, you know. I came over the mountain road three winters ago, with one bag and a pot of moonleaf."],
+			["you", "Why this town?"],
+			["lila", "Ardan found me at the crossroads, half frozen. He never asked why I was running. I've never told anyone."],
+			["lila", "...Not yet, anyway."]],
+		"choice": [
+			["You don't have to tell me", "Thank you. That means more than you know.", 60],
+			["I'm here if you want to talk", "I know. I think that's why I'm telling you this much.", 60],
+			["Running from what?", "Some other night. Please.", 10]]},
+	{"id": "lila_8", "person": "lila", "hearts": 8, "where": "town", "from": 15 * 60, "to": 18 * 60,
+		"lines": [
+			["lila", "Look at the light on the windmill. I come here every day just for this."],
+			["lila", "My moonleaf finally flowered. I wanted you to have the first cuttings... and these. Strawberry runners, from my own pots."],
+			["you", "Lila, these are wonderful."],
+			["lila", "This town feels like home now. You're a big part of why."]],
+		"choice": [
+			["It feels like home to me too", "Then let's keep it that way. Together.", 80],
+			["I'll plant them right away", "Ha! Of course you will. Farmer to the bone.", 50]],
+		"reward": {"seeds": {"strawberry": 6}}},
+
+	{"id": "ardan_2", "person": "ardan", "hearts": 2, "where": "church", "from": 13 * 60, "to": 17 * 60,
+		"lines": [
+			["ardan", "Sit. The chapel is a good place to think, and you look like someone with a lot on your mind."],
+			["ardan", "Tell me. When the bandits come, why do you fight? Most farmers would bar the door."],
+			["you", "..."]],
+		"choice": [
+			["To protect what's mine", "Honest. Hold on to that, but remember the town is yours too, now.", 30],
+			["To protect the town", "Good. A blade that serves others stays sharp longer.", 50],
+			["Because someone has to", "Hm. That's what I said, once. Be careful it doesn't become all you are.", 40]]},
+	{"id": "ardan_5", "person": "ardan", "hearts": 5, "where": "town", "from": 17 * 60, "to": 19 * 60,
+		"lines": [
+			["ardan", "This windmill. Forty years ago, a war came through this valley. We held the line right here, at its door."],
+			["ardan", "Ronan was barely more than a boy. He carried water to the wounded all night."],
+			["you", "You fought here?"],
+			["ardan", "I did many things, long ago. Come. You look worn out. Let an old man share a little of what he learned."]],
+		"choice": [
+			["Teach me", "Breathe slow. Stand steady. Let the anger pass through you, not stay in you. There. Better?", 50],
+			["Tell me about the war", "Another time. Some stories need the right night.", 30]],
+		"reward": {"heal": true}},
+	{"id": "ardan_8", "person": "ardan", "hearts": 8, "where": "church", "from": 9 * 60, "to": 21 * 60,
+		"lines": [
+			["ardan", "I have kept this behind the altar for forty years. I swore I would never carry it again."],
+			["ardan", "It is a knight's shield. It was mine, before I chose a quieter life."],
+			["ardan", "The bandits grow bolder, and you are the one who stands between them and this town. Take it."],
+			["you", "Ardan... I don't know what to say."]],
+		"choice": [
+			["I'll carry it with honour", "I know you will. That is why I chose you.", 80],
+			["Who were you, Ardan?", "Someone who made mistakes. In time, I will tell you all of it. I promise.", 60]],
+		"reward": {"shield": "knight"}},
+
+	{"id": "tessa_2", "person": "tessa", "hearts": 2, "where": "shop", "from": 6 * 60, "to": 18 * 60,
+		"lines": [
+			["tessa", "Oh good, hands! Hold this. No, the other end. NO, the other OTHER end!"],
+			["tessa", "It's my seed sorter. It sorts seeds. When it isn't eating them."],
+			["you", "It's making a grinding noise."],
+			["tessa", "It does that. What do you reckon, farmer? You've got good instincts."]],
+		"choice": [
+			["Check the gears", "The gears! There's a turnip seed jammed in the - got it! You're a genius!", 50],
+			["Give it a good thump", "*THUNK* ...It's working?! Huh. Dad always said that worked too.", 40],
+			["Maybe sort them by hand?", "By HAND? Like an animal? Ha! Fine, fine, maybe just this once.", 20]]},
+	{"id": "tessa_5", "person": "tessa", "hearts": 5, "where": "inn", "from": 18 * 60, "to": 21 * 60,
+		"lines": [
+			["tessa", "See these goggles? My dad made them. He was the town's tinker before me."],
+			["tessa", "He could fix anything. Clocks, pumps, the windmill gears. Everyone said I'd never fill his boots."],
+			["you", "From what I've seen, you're doing fine."],
+			["tessa", "...Yeah? Huh. Here, take these. Corn seeds, the good ones I save for myself."]],
+		"choice": [
+			["He'd be proud of you", "You think so? ...Thanks. Really.", 70],
+			["Tell me about him", "He hummed while he worked. Always the same song. I still hum it, I can't help it.", 50]],
+		"reward": {"seeds": {"corn": 5}}},
+	{"id": "tessa_8", "person": "tessa", "hearts": 8, "where": "shop", "from": 6 * 60, "to": 18 * 60,
+		"lines": [
+			["tessa", "Close your eyes! ...Okay, open them! TA-DA!"],
+			["tessa", "A seed kit! Every seed I stock, in one box, sorted by my (fixed!) seed sorter."],
+			["you", "This must've taken you ages."],
+			["tessa", "Every night for a week. You're the best friend a tinker could ask for, you know that?"]],
+		"choice": [
+			["You're my best friend too", "Stop it, I'll get oil on my face from crying. Ha!", 80],
+			["I'll grow something amazing", "You'd better! I want first pick at harvest!", 50]],
+		"reward": {"seeds": {"turnip": 3, "carrot": 3, "potato": 3, "strawberry": 3, "tomato": 3, "corn": 3, "cabbage": 3}}},
+
+	{"id": "ronan_2", "person": "ronan", "hearts": 2, "where": "smithy", "from": 6 * 60, "to": 18 * 60,
+		"lines": [
+			["ronan", "Hold up. Show me how you grip that sword."],
+			["ronan", "Hmph. Too tight. You'll tire out in a long fight. Loose fingers, firm wrist."],
+			["you", "Like this?"],
+			["ronan", "Better. Who taught you to fight, anyway?"]],
+		"choice": [
+			["Nobody. I taught myself", "Shows. But you've got the nerve for it. That can't be taught.", 40],
+			["I'm learning as I go", "Then learn this: the fight's won before it starts. Footwork.", 50],
+			["Are you offering?", "Ha! Maybe. Don't push your luck.", 30]]},
+	{"id": "ronan_5", "person": "ronan", "hearts": 5, "where": "inn", "from": 18 * 60, "to": 21 * 60,
+		"lines": [
+			["ronan", "You keep looking at the scar. Go on, ask."],
+			["you", "How'd you get it?"],
+			["ronan", "The war. I was a kid hauling water at the windmill. A raider came over the wall. Ardan stepped in front of me."],
+			["ronan", "He took the worst of it. I got this. Owe that old man my life."],
+			["ronan", "Don't tell him I said so."]],
+		"choice": [
+			["Your secret's safe", "Good. Now drink up before it goes warm.", 60],
+			["He'd want to know", "He knows. We just don't say it. That's how it works with us.", 50]]},
+	{"id": "ronan_8", "person": "ronan", "hearts": 8, "where": "smithy", "from": 6 * 60, "to": 18 * 60,
+		"lines": [
+			["ronan", "Here. Don't make a fuss."],
+			["ronan", "Folded steel, balanced to your grip. I measured it while you weren't looking."],
+			["you", "Ronan, this is incredible."],
+			["ronan", "You've earned it. Every time those bandits come, you're out there. That counts for something."]],
+		"choice": [
+			["Thank you, my friend", "...Friend. Yeah. I suppose that's what we are.", 80],
+			["I'll keep it sharp", "You'd better. I'll check.", 50]],
+		"reward": {"weapon": "steel_sword"}},
+]

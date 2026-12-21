@@ -1082,6 +1082,72 @@ func _ready() -> void:
 	check(main.town_raid_cleared and Game.friendship["ardan"] == f_before + Game.FRIEND_DEFENDED,
 		"driving off the bandits makes the whole town grateful")
 
+	# Heart events.
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	await get_tree().physics_frame
+	for tb in con.buildings.values():
+		if tb.is_town() and tb.state != "built":
+			tb.state = "built"
+			tb.refresh()
+			main.doors[tb.kind] = tb.door_position()
+	main.hud.dialogue.close()
+	player.frozen = false
+	Game.heart_events_done.clear()
+	Game.heart_event_today = false
+	Game.friendship = {"lila": 150, "ardan": 0, "tessa": 0, "ronan": 0}
+	if not main.outdoors():
+		main._exit_building()
+	main.go_to_town()
+	Game.minutes = 9 * 60
+	folk.place_everyone()
+	player.global_position = lila.global_position + Vector2(-40, -10)
+	check(folk.heart_event_for("town", player.global_position).is_empty(), "no heart event before 2 hearts")
+	Game.friendship["lila"] = 200
+	var ev: Dictionary = folk.heart_event_for("town", player.global_position)
+	check(ev.get("id", "") == "lila_2", "at 2 hearts, Lila's first heart event is ready in the morning")
+	player.global_position = lila.global_position + Vector2(400, 0)
+	check(folk.heart_event_for("town", player.global_position).is_empty(), "but only when you're near her")
+	player.global_position = lila.global_position + Vector2(-40, -10)
+	main._advance_clock(0)
+	var box = main.hud.dialogue
+	check(box.visible and player.frozen and box.text_label.text == ev["lines"][0][1], "walking by starts the scene")
+	var pages := 1
+	while box.options.size() == 1 and box.options[0]["label"] == "Next":
+		box.choose(0)
+		pages += 1
+	check(pages == ev["lines"].size() and box.options.size() == ev["choice"].size(), "the scene steps through its lines to a choice")
+	check(Game.heart_events_done.is_empty(), "nothing's recorded until you choose")
+	var f0: int = Game.friendship["lila"]
+	_pick_option(main, "Move it into the sun")
+	check(box.text_label.text == ev["choice"][1][1] and Game.friendship["lila"] == f0 + 50, "your choice sets her reply and friendship")
+	check("lila_2" in Game.heart_events_done and Game.heart_event_today, "the event is recorded")
+	box.close()
+	check(not player.frozen, "you can move again after the scene")
+	check(folk.heart_event_for("town", player.global_position).is_empty(), "it doesn't repeat (and only one a day)")
+
+	# An event indoors, with a reward: Ronan's at 8 hearts at the forge.
+	Game.heart_event_today = false
+	Game.heart_events_done.append_array(["ronan_2", "ronan_5"])
+	Game.friendship["ronan"] = 800
+	Game.owned_weapons = ["rusty_sword"]
+	Game.weapon = "rusty_sword"
+	Game.minutes = 10 * 60
+	folk.place_everyone()
+	main._enter("smithy")
+	check(box.visible and box.name_label.text == "Ronan", "entering the forge at 8 hearts starts Ronan's scene")
+	while box.options.size() == 1 and box.options[0]["label"] == "Next":
+		box.choose(0)
+	box.choose(0)
+	check("steel_sword" in Game.owned_weapons and Game.weapon == "steel_sword", "Ronan's gift: a steel sword, equipped")
+	check("received" in box.text_label.text, "the reward is shown")
+	box.close()
+	main._exit_building()
+	Game.heart_event_today = false
+	var you_page: Dictionary = main._speaker_page("you", "lila", "Hi", [])
+	check(you_page["name"] == "You" and you_page["hearts"] == -1, "your own lines show your portrait, without hearts")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

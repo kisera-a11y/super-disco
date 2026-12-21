@@ -69,7 +69,7 @@ func show_page(page: Dictionary) -> void:
 	name_label.text = page["name"]
 	var h: int = page["hearts"]
 	hearts_label.position.x = 180 + name_label.get_minimum_size().x + 14
-	hearts_label.text = "♥".repeat(h) + "♡".repeat(10 - h)
+	hearts_label.text = "♥".repeat(h) + "♡".repeat(10 - h) if h >= 0 else ""
 	text_label.text = page["text"]
 	options = page["options"]
 	selected = 0

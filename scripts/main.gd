@@ -488,6 +488,7 @@ func go_to_town() -> void:
 	_follow_player(true)
 	camera.reset_smoothing()
 	Game.notify("Town")
+	_check_heart_event()
 
 
 ## Walks back down the west road to the farm.
@@ -538,6 +539,7 @@ func _enter(building: String, announce := true) -> void:
 	camera.position = room.position
 	camera.reset_smoothing()
 	_update_tint()
+	_check_heart_event()
 
 
 func _exit_building() -> void:
@@ -618,6 +620,8 @@ func _advance_clock(mins: int) -> void:
 	if not town_raid.is_empty() and not town_raid_started and Game.minutes >= RAID_START:
 		town_raid_started = true
 		_start_town_raid()
+	if location == "town":
+		_check_heart_event()
 	if town_raid_started and not town_raid_cleared and not townsfolk.raid_on():
 		town_raid_cleared = true
 		townsfolk.thank_defender()
@@ -1030,6 +1034,89 @@ func give_gift(id: String, item: String) -> void:
 		[{"label": "Goodbye", "action": hud.dialogue.close}]))
 
 
+## Starts a heart event if one is ready here (and nothing else is on screen).
+func _check_heart_event() -> void:
+	if hud.dialogue.visible or hud.seed_menu.visible or hud.weapon_menu.visible or hud.livestock_menu.visible:
+		return
+	var ev: Dictionary = townsfolk.heart_event_for(location, player.global_position)
+	if not ev.is_empty():
+		play_heart_event(ev)
+
+
+## Plays a heart event: its lines one page at a time, then the choice, then
+## their reply (and any reward).
+func play_heart_event(ev: Dictionary) -> void:
+	Game.heart_event_today = true
+	player.frozen = true
+	townsfolk.people[ev["person"]].face(player.global_position)
+	Game.notify("%s ♥ %d" % [TownsfolkData.PEOPLE[ev["person"]]["name"], ev["hearts"]])
+	_heart_page(ev, 0)
+
+
+func _heart_page(ev: Dictionary, i: int) -> void:
+	var lines: Array = ev["lines"]
+	var speaker: String = lines[i][0]
+	var opts: Array = []
+	if i < lines.size() - 1:
+		opts.append({"label": "Next", "action": _heart_page.bind(ev, i + 1)})
+	else:
+		for c in ev["choice"]:
+			opts.append({"label": c[0], "action": _heart_choice.bind(ev, c)})
+	hud.dialogue.show_page(_speaker_page(speaker, ev["person"], lines[i][1], opts))
+
+
+func _heart_choice(ev: Dictionary, choice: Array) -> void:
+	var person: String = ev["person"]
+	Game.heart_events_done.append(ev["id"])
+	Game.add_friendship(person, choice[2])
+	var text: String = choice[1]
+	if ev.has("reward"):
+		text += "\n\n" + _give_reward(ev["reward"])
+	hud.dialogue.show_page(_speaker_page(person, person, text, [{"label": "Goodbye", "action": hud.dialogue.close}]))
+
+
+func _speaker_page(speaker: String, person: String, text: String, opts: Array) -> Dictionary:
+	if speaker == "you":
+		return {"name": "You", "portrait": load("res://assets/sprites/portrait_player.png"), "hearts": -1,
+			"text": text, "options": opts}
+	return _page(speaker if speaker != "" else person, text, opts)
+
+
+## Hands over a heart event's reward. Returns what you got, for the chat box.
+func _give_reward(reward: Dictionary) -> String:
+	var got: Array[String] = []
+	if reward.has("gold"):
+		Game.gold += reward["gold"]
+		got.append("%dG" % reward["gold"])
+	if reward.get("heal", false):
+		Game.health = Game.max_health
+		got.append("your health restored")
+	if reward.has("seeds"):
+		for crop in reward["seeds"]:
+			Game.seeds[crop] += reward["seeds"][crop]
+		got.append("seeds (" + ", ".join(reward["seeds"].keys().map(
+			func(c): return "%d %s" % [reward["seeds"][c], Game.crop_name(c)])) + ")")
+	if reward.has("weapon"):
+		var w: String = reward["weapon"]
+		if w in Game.owned_weapons:
+			Game.gold += 300
+			got.append("300G (you already had a %s)" % Game.WEAPONS[w]["name"])
+		else:
+			Game.owned_weapons.append(w)
+			Game.weapon = w
+			got.append("a %s (equipped)" % Game.WEAPONS[w]["name"])
+	if reward.has("shield"):
+		var sh: String = reward["shield"]
+		if sh in Game.owned_shields:
+			Game.gold += 500
+			got.append("500G (you already had a %s)" % Game.SHIELDS[sh]["name"])
+		else:
+			Game.owned_shields.append(sh)
+			Game.shield = sh
+			got.append("a %s (equipped)" % Game.SHIELDS[sh]["name"])
+	return "You received " + ", ".join(got) + "!"
+
+
 ## Pay to rest in one of the inn's beds: health restored (the day goes on).
 func _rest_at_inn() -> void:
 	if Game.health >= Game.max_health:
@@ -1107,6 +1194,7 @@ func _end_day(reason: String) -> void:
 	rested_today = false
 	Game.talked_today.clear()
 	Game.gifted_today.clear()
+	Game.heart_event_today = false
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN

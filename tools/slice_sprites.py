@@ -83,6 +83,7 @@ SPRITES = {
     "npc_ronan_side": ("characters", (402, 828, 484, 942), 50),
     "npc_ronan_walk": ("characters", (520, 831, 594, 942), 48),
     # Dialogue portraits (the painted busts, without their name banners).
+    "portrait_player": ("characters", (17, 6, 272, 285), 150),
     "portrait_lila": ("characters", (772, 13, 1041, 285), 150),
     "portrait_ardan": ("characters", (11, 368, 274, 605), 150),
     "portrait_tessa": ("characters", (789, 367, 1041, 605), 150),

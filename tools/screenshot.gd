@@ -8,7 +8,7 @@ extends Node
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
-##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points] | map (whole town) | raid (bandits, a wrecked cottage)] \
+##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points [SHOT_HEART=lila_2 SHOT_PAGE=n]] | map (whole town) | raid (bandits, a wrecked cottage)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -255,7 +255,14 @@ func _ready() -> void:
 			if OS.get_environment("SHOT_FRIEND") != "":
 				Game.friendship[talk_to] = int(OS.get_environment("SHOT_FRIEND"))
 				Game.met.append(talk_to)
-			main.talk(talk_to)
+			var heart_ev := OS.get_environment("SHOT_HEART")
+			if heart_ev != "":
+				for ev in main.TownsfolkData.HEART_EVENTS:
+					if ev["id"] == heart_ev:
+						main.play_heart_event(ev)
+						main._heart_page(ev, int(OS.get_environment("SHOT_PAGE")))
+			else:
+				main.talk(talk_to)
 		for i in 4:
 			await get_tree().physics_frame
 		main._follow_player(true)

@@ -232,6 +232,9 @@ var friendship := {}
 var talked_today: Array[String] = []
 var gifted_today: Array[String] = []
 var met: Array[String] = []
+## Heart events seen, and whether one has played today (one a day at most).
+var heart_events_done: Array[String] = []
+var heart_event_today := false
 
 
 func notify(text: String) -> void:

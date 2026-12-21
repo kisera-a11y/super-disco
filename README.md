@@ -82,7 +82,19 @@ They walk the town's roads between places and go in and out of buildings through
 | Ronan | Potato | Eggs, corn, milk | Strawberry |
 
 - **Raids:** when bandits come into town, everyone outdoors hurries home. If someone's home is wrecked, they stay at the inn until you rebuild it.
-- **Editing:** schedules, places, likes and every line of dialogue are plain data in `scripts/townsfolk_data.gd`. The dialogue is placeholder writing for now, ready to be replaced as the story takes shape.
+- **Heart events:** at 2, 5 and 8 hearts, each person has a short scene with you. It plays when you meet them in the right place at the right time, at most one scene a day, in order. Each ends with a choice that changes how much friendship you gain, and some give a gift.
+
+| Who | 2 hearts | 5 hearts | 8 hearts |
+| --- | --- | --- | --- |
+| Lila | Her sulking moonleaf (town, 8:00-13:00) | Why she came to town (inn, evening) | Sunset at the windmill, gives 6 strawberry seeds (town, 15:00-18:00) |
+| Ardan | Why do you fight? (chapel, afternoon) | The battle at the windmill, restores your health (town, 17:00-19:00) | His old Knight's Shield (chapel, daytime) |
+| Tessa | The jammed seed sorter (shop, open hours) | Her dad's goggles, gives 5 corn seeds (inn, evening) | A seed kit: 3 of every seed (shop, open hours) |
+| Ronan | How to grip a sword (forge, open hours) | The story of his scar (inn, evening) | A Steel Sword made for you (forge, open hours) |
+
+  Leaving a scene early (Esc) means it plays again another day. If you already own the weapon or shield, you get gold instead.
+
+![A heart event](docs/heart_event.png)
+- **Editing:** schedules, places, likes, heart events and every line of dialogue are plain data in `scripts/townsfolk_data.gd`. The dialogue is placeholder writing for now, ready to be replaced as the story takes shape.
 
 ## How to play
 
