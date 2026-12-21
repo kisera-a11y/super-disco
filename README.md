@@ -8,6 +8,10 @@ Built with **Godot 4.3** (GL Compatibility renderer).
 ![Day](docs/screenshot_day.png)
 ![Night raid](docs/screenshot_night.png)
 
+| Home | Seed Shop | Barn |
+| --- | --- | --- |
+| ![Home](docs/interior_house.png) | ![Seed Shop](docs/interior_shop.png) | ![Barn](docs/interior_barn.png) |
+
 ## Running
 
 Open the folder in Godot 4.3+ and press **F5**, or from a terminal:
@@ -22,14 +26,18 @@ godot --path .
 | --- | --- |
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
-| E / K | Interact: harvest a ripe crop, sleep at the house door, use the shipping bin, buy seeds at the shop |
+| E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
 | 1–4 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Sword |
 | Q | Change seed type (Turnip, Potato, Corn) |
 
 - **Farming:** till soil inside the fenced field, plant seeds, and water them every day. Watered crops grow one stage overnight.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
-- **Days:** a day runs 6:00 to 24:00 (about 2 real minutes). Sleep at your door to end the day early; staying up past midnight makes you collapse.
-- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Three sword hits drive one off and earn a bounty. You can't sleep while they're on the farm. Get knocked out and you lose 20% of your gold.
+- **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
+  - **Home:** you wake up here. Sleep in your bed to end the day.
+  - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
+  - **Barn:** rest in the hay once a day to restore your health, handy mid-raid.
+- **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock keeps running indoors. Staying up past midnight makes you collapse.
+- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Three sword hits drive one off and earn a bounty. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
 | Crop | Seed | Sells for | Days to grow |
 | --- | --- | --- | --- |
@@ -46,6 +54,7 @@ scripts/game_state.gd   autoload "Game": calendar, gold, inventory, crop data
 scripts/farm.gd         field grid: till / water / plant / harvest
 scripts/player.gd       farmer movement, tools, sword
 scripts/enemy.gd        hooded thief AI
+scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets
@@ -58,7 +67,9 @@ tests/smoke_test.tscn   headless logic test
 
 Sprites are cut out of the sheets in `art/source/` by `tools/slice_sprites.py`
 (it needs Pillow, NumPy and SciPy). To add a sprite, add its bounding box on the
-sheet and target height to `SPRITES` in that script, then run:
+sheet and target height to `SPRITES` in that script (rooms go in `INTERIORS`;
+their furniture collision boxes live in `_build_interiors()` in `scripts/main.gd`,
+in the room image's pixel coordinates), then run:
 
 ```sh
 python3 tools/slice_sprites.py

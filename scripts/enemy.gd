@@ -53,16 +53,19 @@ func _physics_process(delta: float) -> void:
 		steal_timer = 0.0
 
 	var goal: Vector2 = player.global_position if target_cell == null else farm.cell_center(target_cell)
+	if target_cell == null and player.indoors:
+		goal = global_position  # Nothing to steal and nobody to chase: lurk.
 	var to_goal := goal - global_position
 	if to_goal.length() > 1.0:
 		heading = to_goal.normalized()
 
 	var moving := true
-	if target_cell != null and to_goal.length() < 10.0:
+	if to_goal.length() < 10.0:
 		moving = false
 		velocity = knockback
-		steal_timer += delta
-		if steal_timer >= STEAL_TIME:
+		if target_cell != null:
+			steal_timer += delta
+		if target_cell != null and steal_timer >= STEAL_TIME:
 			farm.destroy_crop(target_cell)
 			Game.notify("A thief stole one of your crops!")
 			target_cell = null
@@ -72,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		velocity = heading * speed + knockback
 	move_and_slide()
 
-	if global_position.distance_to(player.global_position) < 20.0:
+	if not player.indoors and global_position.distance_to(player.global_position) < 20.0:
 		player.hurt(1, global_position)
 	_update_sprite(moving)
 	queue_redraw()

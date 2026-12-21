@@ -1,6 +1,7 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
-## Run: godot --path . res://tools/screenshot.tscn
+## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn] \
+##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
 	var main: Node2D = load("res://scenes/main.tscn").instantiate()
@@ -20,6 +21,7 @@ func _ready() -> void:
 		farm.till(Vector2i(x, 13))
 	Game.minutes = int(OS.get_environment("SHOT_MINUTES")) if OS.get_environment("SHOT_MINUTES") != "" else 10 * 60
 	main._update_tint()
+	main._exit_building()
 	main.player.global_position = Vector2(400, 300)
 	main.player.facing = Vector2.RIGHT
 	main.player.tool = 3
@@ -27,9 +29,15 @@ func _ready() -> void:
 		main._start_raid()
 		for e in get_tree().get_nodes_in_group("enemies"):
 			e.global_position = Vector2(480 + randf() * 200, 280 + randf() * 140)
+	var room := OS.get_environment("SHOT_ROOM")
+	if room != "":
+		main._enter(room)
+		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay"}[room]
+		main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
 	for i in 30:
 		await get_tree().process_frame
-	main.player.use_tool()
+	if room == "":
+		main.player.use_tool()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

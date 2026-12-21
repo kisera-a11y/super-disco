@@ -14,7 +14,8 @@ const BIN_BASE := Vector2(250, 170)
 const BIN := Rect2(234, 142, 32, 26)
 const SHOP_BASE := Vector2(840, 200)
 const SHOP := Rect2(782, 50, 116, 128)
-const SHOP_COUNTER := Vector2(840, 196)
+const SHOP_DOOR := Vector2(836, 184)
+const BARN_DOOR := Vector2(880, 586)
 const INTERACT_RANGE := 44.0
 const PATH := Rect2(110, 198, 760, 24)
 
@@ -25,6 +26,7 @@ const FarmScript := preload("res://scripts/farm.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const InteriorScript := preload("res://scripts/interior.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
 
@@ -38,6 +40,14 @@ var raid_warned := false
 var raid_started := false
 ## Y-sorted layer holding everything that stands on the ground.
 var world: Node2D
+var camera: Camera2D
+## Building interiors by name; each lives off to the side of the farm map.
+var interiors := {}
+## Outdoor door position of each building.
+var doors := {"house": DOOR, "shop": SHOP_DOOR, "barn": BARN_DOOR}
+## "outside" or the name of the building the player is in.
+var location := "outside"
+var rested_today := false
 var rng := RandomNumberGenerator.new()
 
 
@@ -48,6 +58,7 @@ func _ready() -> void:
 
 	farm = FarmScript.new()
 	add_child(farm)
+	_build_interiors()
 
 	world = Node2D.new()
 	world.y_sort_enabled = true
@@ -61,6 +72,11 @@ func _ready() -> void:
 	player.died.connect(_on_player_died)
 	world.add_child(player)
 
+	camera = Camera2D.new()
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(camera)
+	camera.make_current()
+
 	tint = CanvasModulate.new()
 	add_child(tint)
 
@@ -68,8 +84,11 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 
+	_enter("house", false)
+	player.global_position = interiors["house"].spot("wake")
+	player.facing = Vector2.DOWN
 	_update_tint()
-	Game.notify.call_deferred("Day 1. Till soil, plant seeds, water daily. Sleep at the house door with E.")
+	Game.notify.call_deferred("Day 1. Head outside, till soil, plant seeds and water daily. Sleep in your bed with E.")
 
 
 func _setup_input() -> void:
@@ -113,8 +132,6 @@ func _build_world() -> void:
 	_place("barrel", BIN_BASE + Vector2(28, 0))
 	_place("shop", SHOP_BASE)
 	_add_wall(SHOP)
-	_place("shopkeeper", Vector2(760, 192))
-	_add_wall(Rect2(750, 178, 20, 14))
 	_place("signboard", Vector2(712, 194))
 	_place("barn", Vector2(880, 600))
 	_add_wall(Rect2(824, 450, 112, 130))
@@ -151,6 +168,88 @@ func _build_world() -> void:
 		if y < 420:
 			_place("tree_round", Vector2(w - 14, y))
 		y += 44
+
+
+func _build_interiors() -> void:
+	var configs := {
+		"house": {
+			"title": "Home",
+			"texture": preload("res://assets/sprites/interior_house.png"),
+			"inner": Rect2(12, 14, 121, 148),
+			"door": Rect2(49, 0, 36, 0),
+			"blockers": [
+				Rect2(31, 14, 50, 52), Rect2(12, 14, 15, 145), Rect2(112, 48, 21, 112),
+				Rect2(84, 14, 49, 32), Rect2(41, 98, 52, 46), Rect2(103, 135, 30, 27),
+			],
+			"spots": {"bed": Vector2(56, 72), "wake": Vector2(56, 84)},
+		},
+		"shop": {
+			"title": "Seed Shop",
+			"texture": preload("res://assets/sprites/interior_shop.png"),
+			"inner": Rect2(13, 12, 122, 180),
+			"door": Rect2(64, 0, 24, 0),
+			"blockers": [
+				Rect2(13, 12, 72, 75), Rect2(84, 12, 51, 50), Rect2(84, 80, 32, 36),
+				Rect2(13, 95, 18, 97), Rect2(115, 115, 20, 77), Rect2(66, 132, 32, 30),
+			],
+			"spots": {"counter": Vector2(50, 96)},
+			"npcs": [{"sprite": "shopkeeper", "at": Vector2(98, 76)}],
+		},
+		"barn": {
+			"title": "Barn",
+			"texture": preload("res://assets/sprites/interior_barn.png"),
+			"inner": Rect2(11, 12, 118, 186),
+			"door": Rect2(52, 0, 30, 0),
+			"blockers": [
+				Rect2(11, 12, 118, 26), Rect2(15, 38, 58, 42), Rect2(112, 38, 17, 72),
+				Rect2(78, 113, 51, 32), Rect2(11, 140, 25, 58), Rect2(85, 166, 44, 32),
+			],
+			"spots": {"hay": Vector2(44, 86)},
+		},
+	}
+	var i := 0
+	for key in configs:
+		var room := InteriorScript.new()
+		room.position = Vector2(2000 + i * 1200, 0)
+		add_child(room)
+		room.build(configs[key])
+		interiors[key] = room
+		i += 1
+
+
+func _physics_process(_delta: float) -> void:
+	if location == "outside":
+		if Input.is_action_pressed("move_up"):
+			for key in doors:
+				if player.global_position.distance_to(doors[key]) < 18.0:
+					_enter(key)
+					return
+	elif interiors[location].is_exiting(player.global_position):
+		_exit_building()
+
+
+func _enter(building: String, announce := true) -> void:
+	location = building
+	var room = interiors[building]
+	if announce:
+		Game.notify(room.title)
+	player.global_position = room.entry_point()
+	player.facing = Vector2.UP
+	player.knockback = Vector2.ZERO
+	player.indoors = true
+	camera.position = room.position
+	camera.reset_smoothing()
+	_update_tint()
+
+
+func _exit_building() -> void:
+	player.global_position = doors[location] + Vector2(0, 22)
+	player.facing = Vector2.DOWN
+	player.indoors = false
+	location = "outside"
+	camera.position = Vector2.ZERO
+	camera.reset_smoothing()
+	_update_tint()
 
 
 ## Adds a sprite whose bottom-centre sits at `base` (so y-sorting uses its feet).
@@ -192,7 +291,7 @@ func _advance_clock(mins: int) -> void:
 		_start_raid()
 	_update_tint()
 	if Game.minutes >= Game.DAY_END:
-		_end_day("It's 2 AM... you collapsed from exhaustion.")
+		_end_day("It's midnight... you collapsed from exhaustion.")
 
 
 func _update_tint() -> void:
@@ -208,6 +307,9 @@ func _update_tint() -> void:
 		tint.color = day_col.lerp(dusk, (hour - 17.0) / 2.0)
 	else:
 		tint.color = dusk.lerp(night, clampf((hour - 18.5) / 1.5, 0.0, 1.0))
+	if location != "outside":
+		# Lamps are lit indoors.
+		tint.color = tint.color.lerp(Color(1.0, 0.95, 0.85), 0.7)
 
 
 func _start_raid() -> void:
@@ -233,21 +335,45 @@ func _start_raid() -> void:
 
 
 func _on_interact(cell: Vector2i) -> void:
-	if farm.is_ripe(cell):
-		var crop: String = farm.harvest(cell)
-		Game.produce[crop] += 1
-		Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
-		return
 	var pos := player.global_position
-	if pos.distance_to(DOOR) < INTERACT_RANGE:
-		if get_tree().get_nodes_in_group("enemies").size() > 0:
-			Game.notify("You can't sleep while thieves are on the farm!")
-		else:
-			_end_day("You slept soundly.")
-	elif pos.distance_to(BIN.get_center()) < INTERACT_RANGE + 6:
-		_ship_produce()
-	elif pos.distance_to(SHOP_COUNTER) < INTERACT_RANGE:
-		_buy_seed()
+	match location:
+		"outside":
+			if farm.is_ripe(cell):
+				var crop: String = farm.harvest(cell)
+				Game.produce[crop] += 1
+				Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
+				return
+			for key in doors:
+				if pos.distance_to(doors[key]) < INTERACT_RANGE * 0.7:
+					_enter(key)
+					return
+			if pos.distance_to(BIN.get_center()) < INTERACT_RANGE + 6:
+				_ship_produce()
+		"house":
+			if pos.distance_to(interiors["house"].spot("bed")) < INTERACT_RANGE + 16:
+				if get_tree().get_nodes_in_group("enemies").size() > 0:
+					Game.notify("You can't sleep while thieves are on the farm!")
+				else:
+					_end_day("You slept soundly.")
+		"shop":
+			if pos.distance_to(interiors["shop"].spot("counter")) < INTERACT_RANGE + 16:
+				_buy_seed()
+			else:
+				Game.notify("Tessa: \"Come up to the counter if you want seeds! Q picks the type.\"")
+		"barn":
+			if pos.distance_to(interiors["barn"].spot("hay")) < INTERACT_RANGE + 20:
+				_rest_in_hay()
+
+
+func _rest_in_hay() -> void:
+	if rested_today:
+		Game.notify("You already had a rest in the hay today.")
+	elif Game.health >= Game.max_health:
+		Game.notify("The hay looks comfy. Come back when you need a breather.")
+	else:
+		rested_today = true
+		Game.health = Game.max_health
+		Game.notify("You rest in the soft hay. Health restored!")
 
 
 func _ship_produce() -> void:
@@ -298,7 +424,9 @@ func _end_day(reason: String) -> void:
 	Game.gold += earned
 	Game.shipped_value = 0
 	tick_timer = 0.0
-	player.position = DOOR + Vector2(0, 16)
+	rested_today = false
+	_enter("house", false)
+	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN
 
 	raid_tonight = Game.day >= 2 and (Game.day % 3 == 0 or rng.randf() < 0.3)

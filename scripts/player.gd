@@ -32,6 +32,8 @@ var action_cooldown := 0.0
 var swing_time := 0.0
 var invulnerable := 0.0
 var walk_time := 0.0
+## True while inside a building (raiders can't reach you there).
+var indoors := false
 var sprite: Sprite2D
 
 

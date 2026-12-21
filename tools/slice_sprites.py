@@ -72,6 +72,16 @@ TEXTURES = {
 }
 
 
+# Building interiors: plain crops at native size (scaled up in-game). Collision
+# boxes in scripts/main.gd are given in these images' pixel coordinates, so
+# changing a box here means updating them too.
+INTERIORS = {
+    "interior_house": ("town", (17, 380, 163, 563)),
+    "interior_shop": ("town", (501, 350, 645, 564)),
+    "interior_barn": ("town", (1246, 346, 1385, 561)),
+}
+
+
 def bg_color(a):
     dark = a[a.sum(2) < 150]
     return np.median(dark.reshape(-1, 3), axis=0)
@@ -105,7 +115,9 @@ def main():
     for name, (sheet, box) in TEXTURES.items():
         tex = sheets[sheet].crop(box).convert("RGB")
         tex.resize((tex.width // 2, tex.height // 2), Image.LANCZOS).save(f"{OUT}/{name}.png")
-    print(f"wrote {len(SPRITES) + len(TEXTURES)} images to {OUT}/")
+    for name, (sheet, box) in INTERIORS.items():
+        sheets[sheet].crop(box).convert("RGB").save(f"{OUT}/{name}.png")
+    print(f"wrote {len(SPRITES) + len(TEXTURES) + len(INTERIORS)} images to {OUT}/")
 
 
 if __name__ == "__main__":
