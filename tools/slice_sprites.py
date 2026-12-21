@@ -88,6 +88,7 @@ SPRITES = {
     "portrait_ardan": ("characters", (11, 368, 274, 605), 150),
     "portrait_tessa": ("characters", (789, 367, 1041, 605), 150),
     "portrait_ronan": ("characters", (10, 678, 273, 940), 150),
+    "portrait_shade": ("characters", (776, 678, 1041, 940), 150),
     # Weapons, upright (blade/tip pointing up). Held in hand and shown in menus.
     "weapon_rusty_sword": ("weapons", (28, 133, 77, 290), 30),
     "weapon_steel_sword": ("weapons", (134, 127, 177, 291), 32),

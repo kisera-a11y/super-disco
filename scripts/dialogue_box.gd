@@ -66,9 +66,14 @@ func show_page(page: Dictionary) -> void:
 		opened_frame = Engine.get_process_frames()
 	visible = true
 	portrait.texture = page["portrait"]
+	# Without a portrait (the narrator), the text moves over and gets wider.
+	var left := 180.0 if page["portrait"] != null else 40.0
+	name_label.position.x = left
+	text_label.position.x = left
+	text_label.size.x = 680.0 - left
 	name_label.text = page["name"]
 	var h: int = page["hearts"]
-	hearts_label.position.x = 180 + name_label.get_minimum_size().x + 14
+	hearts_label.position.x = left + name_label.get_minimum_size().x + 14
 	hearts_label.text = "♥".repeat(h) + "♡".repeat(10 - h) if h >= 0 else ""
 	text_label.text = page["text"]
 	options = page["options"]

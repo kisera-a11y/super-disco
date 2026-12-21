@@ -19,6 +19,10 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	main.set_process(false)  # freeze the clock
+	# Story scenes would pop up all through these tests; the story section
+	# near the end clears this and plays them on purpose.
+	for b in main.StoryData.BEATS:
+		Game.story_done[b["id"]] = 1
 	var farm = main.farm
 	var player = main.player
 	var cell := Vector2i(10, 10)
@@ -915,7 +919,7 @@ func _ready() -> void:
 	check(Game.TOWN_RAIDS[0]["id"] in Game.events_done and not main.trigger_town_raid(Game.TOWN_RAIDS[0]),
 		"each town raid event only happens once")
 
-	# Town raids only come from the event table: none on ordinary days.
+	# Town raids only come from the story (events with day 0) or their event day.
 	Game.events_done.clear()
 	var event_days := Game.TOWN_RAIDS.map(func(e): return e["day"])
 	var surprise := false
@@ -930,7 +934,8 @@ func _ready() -> void:
 				surprise = true
 			Game.events_done.append(main.town_raid["id"])
 		main.raid_tonight = false
-	check(not surprise and on_cue == Game.TOWN_RAIDS.size(), "town raids happen only on their event days (%d of %d)" % [on_cue, Game.TOWN_RAIDS.size()])
+	var dated: int = event_days.filter(func(d): return d > 0 and d <= 16).size()
+	check(not surprise and on_cue == dated, "town raids never come on their own, only on cue (%d of %d)" % [on_cue, dated])
 
 	# A raid with targets goes for those buildings first.
 	var gang: Dictionary = Game.TOWN_RAIDS[1]
@@ -1148,6 +1153,122 @@ func _ready() -> void:
 	var you_page: Dictionary = main._speaker_page("you", "lila", "Hi", [])
 	check(you_page["name"] == "You" and you_page["hearts"] == -1, "your own lines show your portrait, without hearts")
 
+	# Story beats.
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	await get_tree().physics_frame
+	box.close()
+	Game.story_done.clear()
+	Game.flags.clear()
+	Game.objective = ""
+	Game.shipped_total = 0
+	Game.events_done.clear()
+	Game.raids_beaten.clear()
+	Game.last_town_raid_day = 0
+	Game.heart_event_today = true  # keep heart events out of the way
+	main.town_raid = {}
+	main.town_raid_started = false
+	main.town_raid_cleared = false
+	Game.minutes = 8 * 60
+	main.townsfolk.place_everyone()
+	var story = main.story
+	main._enter("house", false)
+	check(not box.visible and story.ready_beat("house", player.global_position).is_empty(),
+		"no story beat plays before its conditions are met")
+	main._exit_building()
+	main.go_to_town()
+	check(box.visible and box.name_label.text == "Ardan", "the story starts the first time you reach town")
+	_finish_scene(box)
+	check(Game.story_done.has("welcome") and "ship" in Game.objective, "the welcome beat sets your first goal")
+	# The HUD redraws in its _process, after the process_frame signal.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main.hud.objective_label.text.begins_with("Goal: "), "the goal shows under the top bar")
+	main.go_to_farm()
+	check(not box.visible, "a beat plays only once")
+
+	main._enter("house", false)
+	check(not box.visible, "the next beat waits for your first shipment")
+	main._exit_building()
+	Game.shipped_total = 40
+	main._enter("house", false)
+	check(box.visible and box.name_label.text == "", "after shipping, a note waits at home (narrator, no portrait)")
+	_finish_scene(box)
+	check("chapel" in Game.objective, "the goal moves on to the chapel")
+	main._exit_building()
+
+	Game.minutes = 18 * 60
+	main.townsfolk.place_everyone()
+	main._enter("church", false)
+	check(not box.visible, "beats wait for their time window")
+	main._exit_building()
+	box.close()
+	Game.minutes = 7 * 60
+	main.townsfolk.place_everyone()
+	var ardan_f := Game.friendship.get("ardan", 0) as int
+	main._enter("church", false)
+	check(box.visible and box.name_label.text == "Ardan", "Ardan's warning plays in the chapel while he's there")
+	_finish_scene(box)
+	check(main.town_raid.get("id", "") == "bandit_scouts", "a story beat sets off a town raid")
+	check(Game.friendship["ardan"] == ardan_f + 30, "a choice's effects apply (+30 with Ardan)")
+	check("Defend" in Game.objective, "and the goal says to defend the town")
+	main._exit_building()
+	box.close()
+
+	Game.minutes = main.RAID_START - 10
+	main._advance_clock(10)
+	check(main.townsfolk.raid_on() and story.ready_beat("town", player.global_position).is_empty(),
+		"beats wait while bandits are in town")
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	await get_tree().physics_frame
+	main._advance_clock(10)
+	check("bandit_scouts" in Game.raids_beaten, "beating the raid is recorded")
+	box.close()
+	main.go_to_farm()
+	main.go_to_town()
+	var shade_spoke := false
+	check(box.visible, "the aftermath plays when you're back in town")
+	while box.visible and box.options.size() == 1 and box.options[0]["label"] == "Next":
+		if box.name_label.text == "Shade":
+			shade_spoke = true
+		box.choose(0)
+	_finish_scene(box)
+	check(shade_spoke and "shade_known" in Game.flags, "Shade's letter shows Shade's portrait and sets a flag")
+
+	Game.minutes = 7 * 60
+	main.townsfolk.place_everyone()
+	main.go_to_farm()
+	main._enter("church", false)
+	check(not box.visible, "the gang waits 5 days after the scouts")
+	main._exit_building()
+	box.close()
+	Game.day += 5
+	main.townsfolk.place_everyone()
+	main._enter("church", false)
+	check(box.visible, "5 days on, Ardan warns of the gang")
+	while box.options.size() == 1 and box.options[0]["label"] == "Next":
+		box.choose(0)
+	_pick_option(main, "\"Who is Shade?\"")
+	check("asked_about_shade" in Game.flags and main.town_raid.get("id", "") == "bandit_gang",
+		"the second choice sets its own flag, and the gang is coming")
+	box.close()
+	main._exit_building()
+	main.town_raid = {}
+
+	# Conditions on their own.
+	var pos: Vector2 = player.global_position
+	check(not story.conditions_met({"season": "winter"}, "town", pos) and story.conditions_met({"season": Game.season()}, "town", pos), "season condition")
+	check(not story.conditions_met({"hearts": {"lila": 11}}, "town", pos), "hearts condition")
+	check(not story.conditions_met({"not_flags": ["shade_known"]}, "town", pos) and story.conditions_met({"flags": ["shade_known"]}, "town", pos), "flag conditions")
+	check(not story.conditions_met({"day_min": Game.day + 1}, "town", pos), "day_min condition")
+	var story_gold := Game.gold
+	main.apply_story_effects({"gold": 50, "objective": ""})
+	check(Game.gold == story_gold + 50 and Game.objective == "", "effects give rewards and can clear the goal")
+	Game.heart_event_today = false
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
@@ -1164,6 +1285,15 @@ func _spawn_thief(main: Node, pos: Vector2, hp: int) -> Node:
 
 
 ## Picks the dialogue option with this label.
+## Steps through a scene's "Next" pages, picks the first choice, and closes it.
+func _finish_scene(box: Node) -> void:
+	for i in 30:
+		if not box.visible:
+			return
+		box.choose(0)
+	box.close()
+
+
 func _pick_option(main: Node, label: String) -> void:
 	var box = main.hud.dialogue
 	for i in box.options.size():

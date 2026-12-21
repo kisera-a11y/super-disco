@@ -27,6 +27,8 @@ var dialogue: Control
 ## Hotbar slots (one per tool, then the shield): {panel, style, icon, count}.
 var slots: Array[Dictionary] = []
 var hint_label: Label
+## The current story goal, under the top bar.
+var objective_label: Label
 
 
 func _ready() -> void:
@@ -43,7 +45,10 @@ func _ready() -> void:
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
 	hint_label.text = "Space use  E act  1-8 tools  Q seed  R weapon  Shift block  F ride"
-	message_label = _make_label(Vector2(30, 40))
+	objective_label = _make_label(Vector2(8, 30))
+	objective_label.add_theme_font_size_override("font_size", 14)
+	objective_label.modulate = Color(1.0, 0.92, 0.6)
+	message_label = _make_label(Vector2(30, 52))
 	message_label.size = Vector2(900, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Long messages (the morning summary) wrap onto a second line.
@@ -136,6 +141,7 @@ func _process(delta: float) -> void:
 	if raiders > 0:
 		top += "   RAIDERS: %d" % raiders
 	top_label.text = top
+	objective_label.text = ("Goal: " + Game.objective) if Game.objective != "" else ""
 
 	_update_hotbar()
 

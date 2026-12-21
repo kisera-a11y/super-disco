@@ -41,7 +41,7 @@ Follow the lane east off the farm (there's a signpost at the edge) and the scree
 - **Tessa's Seed Shop** and **Ronan's Forge** are here now, along the main street.
 - **The Inn:** rest in one of the beds (E) for 30G to restore your health. Handy before or during a fight.
 - **The Chapel**, **the Windmill** and **two cottages** can be visited. Nobody lives in them yet; townsfolk come later.
-- **Town raids** are scripted events, never random. Each one in `TOWN_RAIDS` (`scripts/game_state.gd`) has a day, how many bandits come, which buildings they go for first, and its own warning and arrival lines; story code can also set one off with `main.trigger_town_raid(event)`. Each happens once, and the farm isn't raided the same night. For now there are two placeholder events: bandit scouts on day 5, and a gang after the inn and windmill on day 12.
+- **Town raids** are scripted events, never random. Each one in `TOWN_RAIDS` (`scripts/game_state.gd`) has a day (0 = only when the story sets it off), how many bandits come, which buildings they go for first, and its own warning and arrival lines. Story beats set them off with the `town_raid` effect, and other code can call `main.trigger_town_raid(event)`. Each happens once, and the farm isn't raided the same night. The two placeholder events (bandit scouts, and a gang after the inn and windmill) are both set off by the sample story.
 - **During a raid:** you're warned at 16:00. At 19:00 the bandits arrive from the town's edges and hack at their target (or the nearest standing building: inn, chapel, windmill or cottages) until it's wrecked, then move on to the next. Drive them off with your weapons. Any still in town at the end of the night wreck one more building each on their way out. The shop and forge are never attacked.
 - **Rebuilding:** a wrecked building is darkened and can't be entered. Hammer it with the Build tool (6): the first blow pays half its wood, then keep hammering until it's back up. The town thanks you with gold.
 
@@ -95,6 +95,28 @@ They walk the town's roads between places and go in and out of buildings through
 
 ![A heart event](docs/heart_event.png)
 - **Editing:** schedules, places, likes, heart events and every line of dialogue are plain data in `scripts/townsfolk_data.gd`. The dialogue is placeholder writing for now, ready to be replaced as the story takes shape.
+
+## Story
+
+The main story is a list of **story beats** in `scripts/story_data.gd`. Each beat is a short scene in the dialogue box that plays once, the first time all its conditions are met. Beats are checked when you go into or out of a building, travel between the farm and town, wake up, and every ten in-game minutes outdoors. A story beat that's ready plays before any heart event.
+
+- **Conditions** (all optional): earlier beats played (`after`), place (`where`), time window (`from`/`to`), `day_min`, days since another beat (`days_after`), `season`, `hearts` with someone, total gold earned from shipping (`shipped_min`), a town raid beaten or over (`raid_over`), story `flags` / `not_flags`, and someone who must be there (`present`). Beats wait while bandits are in town unless they say `during_raid`.
+- **Scene:** lines from any townsperson, from you, from Shade, or from a narrator (no portrait), then an optional choice. Each answer has its own reply and effects.
+- **Effects:** set the **goal** shown under the top bar, set story flags, start a town raid tonight, change friendship, and rewards (gold, healing, seeds, a weapon or a shield).
+- **Leaving early:** pressing Esc partway through a scene doesn't count it; it plays again next time.
+
+![A story beat](docs/story.png)
+
+The sample story is placeholder writing:
+
+| Beat | When | What happens |
+| --- | --- | --- |
+| welcome | first time in town | Ardan greets you. Goal: ship some crops |
+| first_shipment | at home, after your first shipment pays out | A note from Ardan. Goal: visit him at the chapel |
+| ardan_warning | chapel, 6:00-16:00, Ardan there | He warns of bandits: the **scouts raid** comes that night |
+| scouts_after | in town, once the scouts raid is over | A letter signed by **Shade**. Goal: get stronger |
+| gang_coming | chapel, 5+ days later, Ardan there | The **gang raid** comes that night, after the inn and windmill |
+| gang_after | in town, once the gang is beaten, Ardan nearby | Ardan knew Shade, long ago. 300G. "To be continued..." |
 
 ## How to play
 
@@ -321,6 +343,8 @@ scripts/pose_data.gd    generated: action pose sizes and hand / shield anchor po
 scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
 scripts/townsfolk.gd    townsfolk: schedules, walking routes, raids, picking lines
 scripts/townsfolk_data.gd  townsfolk places, schedules, likes and dialogue (edit me)
+scripts/story_data.gd      the main story's beats: conditions, scenes, effects (edit me)
+scripts/story.gd           picks which story beat is ready to play
 scripts/npc.gd          one townsperson (walking, doors, sprites)
 scripts/dialogue_box.gd chat box: portrait, hearts, line, choices
 scripts/arrow.gd        bow projectile

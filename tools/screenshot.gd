@@ -16,6 +16,11 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	main.set_process(false)
+	# Story scenes stay out of the way unless SHOT_STORY asks for one.
+	var story_shot := OS.get_environment("SHOT_STORY")
+	for b in main.StoryData.BEATS:
+		if b["id"] != story_shot:
+			Game.story_done[b["id"]] = 1
 	var farm = main.farm
 	for x in range(8, 16):
 		for y in range(8, 11):
@@ -260,9 +265,17 @@ func _ready() -> void:
 				for ev in main.TownsfolkData.HEART_EVENTS:
 					if ev["id"] == heart_ev:
 						main.play_heart_event(ev)
-						main._heart_page(ev, int(OS.get_environment("SHOT_PAGE")))
+						for p in int(OS.get_environment("SHOT_PAGE")):
+							main.hud.dialogue.choose(0)
 			else:
 				main.talk(talk_to)
+		if story_shot != "":
+			# SHOT_STORY=<beat id>: play that beat, SHOT_PAGE pages in;
+			# SHOT_GOAL shows a goal under the top bar.
+			Game.objective = OS.get_environment("SHOT_GOAL")
+			main.play_story_beat(main.story.beat(story_shot))
+			for p in int(OS.get_environment("SHOT_PAGE")):
+				main.hud.dialogue.choose(0)
 		for i in 4:
 			await get_tree().physics_frame
 		main._follow_player(true)

@@ -60,6 +60,8 @@ const QuarryScript := preload("res://scripts/quarry.gd")
 const ConstructionScript := preload("res://scripts/construction.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const TownsfolkScript := preload("res://scripts/townsfolk.gd")
+const StoryScript := preload("res://scripts/story.gd")
+const StoryData := preload("res://scripts/story_data.gd")
 const TownsfolkData := preload("res://scripts/townsfolk_data.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const COBBLE := preload("res://assets/sprites/cobble.png")
@@ -87,6 +89,7 @@ var town_raid_started := false
 ## Set once the bandits of tonight's raid have all been driven off.
 var town_raid_cleared := false
 var townsfolk: Node
+var story: Node
 ## Y-sorted layer holding everything that stands on the ground.
 var world: Node2D
 var camera: Camera2D
@@ -159,6 +162,9 @@ func _ready() -> void:
 	townsfolk = TownsfolkScript.new()
 	add_child(townsfolk)
 	townsfolk.setup(self)
+	story = StoryScript.new()
+	add_child(story)
+	story.setup(self)
 
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -488,7 +494,7 @@ func go_to_town() -> void:
 	_follow_player(true)
 	camera.reset_smoothing()
 	Game.notify("Town")
-	_check_heart_event()
+	_check_scenes()
 
 
 ## Walks back down the west road to the farm.
@@ -501,6 +507,7 @@ func go_to_farm() -> void:
 	_follow_player(true)
 	camera.reset_smoothing()
 	Game.notify("Your farm")
+	_check_scenes()
 
 
 ## Outdoors the camera follows the farmer, stopping at the edges of the farm or
@@ -539,7 +546,7 @@ func _enter(building: String, announce := true) -> void:
 	camera.position = room.position
 	camera.reset_smoothing()
 	_update_tint()
-	_check_heart_event()
+	_check_scenes()
 
 
 func _exit_building() -> void:
@@ -553,6 +560,7 @@ func _exit_building() -> void:
 	player.area = "town" if location == "town" else "farm"
 	_follow_player(true)
 	_update_tint()
+	_check_scenes()
 
 
 ## Adds a sprite whose bottom-centre sits at `base` (so y-sorting uses its feet).
@@ -620,10 +628,12 @@ func _advance_clock(mins: int) -> void:
 	if not town_raid.is_empty() and not town_raid_started and Game.minutes >= RAID_START:
 		town_raid_started = true
 		_start_town_raid()
-	if location == "town":
-		_check_heart_event()
+	if outdoors():
+		_check_scenes()
 	if town_raid_started and not town_raid_cleared and not townsfolk.raid_on():
 		town_raid_cleared = true
+		if town_raid.has("id"):
+			Game.raids_beaten.append(town_raid["id"])
 		townsfolk.thank_defender()
 		Game.notify("The bandits are gone! The town is safe, and the townsfolk are grateful.")
 	_update_tint()
@@ -693,7 +703,7 @@ func trigger_town_raid(event: Dictionary) -> bool:
 ## The town raid event scheduled for `day`, or {}.
 func _town_raid_on(day: int) -> Dictionary:
 	for event in Game.TOWN_RAIDS:
-		if event["day"] == day and not event["id"] in Game.events_done:
+		if event["day"] > 0 and event["day"] == day and not event["id"] in Game.events_done:
 			return event
 	return {}
 
@@ -1035,8 +1045,13 @@ func give_gift(id: String, item: String) -> void:
 
 
 ## Starts a heart event if one is ready here (and nothing else is on screen).
-func _check_heart_event() -> void:
+func _check_scenes() -> void:
 	if hud.dialogue.visible or hud.seed_menu.visible or hud.weapon_menu.visible or hud.livestock_menu.visible:
+		return
+	# The main story comes first; heart events wait for a quieter moment.
+	var beat: Dictionary = story.ready_beat(location, player.global_position)
+	if not beat.is_empty():
+		play_story_beat(beat)
 		return
 	var ev: Dictionary = townsfolk.heart_event_for(location, player.global_position)
 	if not ev.is_empty():
@@ -1047,39 +1062,118 @@ func _check_heart_event() -> void:
 ## their reply (and any reward).
 func play_heart_event(ev: Dictionary) -> void:
 	Game.heart_event_today = true
-	player.frozen = true
-	townsfolk.people[ev["person"]].face(player.global_position)
 	Game.notify("%s ♥ %d" % [TownsfolkData.PEOPLE[ev["person"]]["name"], ev["hearts"]])
-	_heart_page(ev, 0)
+	play_scene({"lines": ev["lines"], "choice": ev["choice"], "person": ev["person"],
+		"reply_by": ev["person"], "finish": _finish_heart_event.bind(ev)})
 
 
-func _heart_page(ev: Dictionary, i: int) -> void:
-	var lines: Array = ev["lines"]
-	var speaker: String = lines[i][0]
-	var opts: Array = []
-	if i < lines.size() - 1:
-		opts.append({"label": "Next", "action": _heart_page.bind(ev, i + 1)})
-	else:
-		for c in ev["choice"]:
-			opts.append({"label": c[0], "action": _heart_choice.bind(ev, c)})
-	hud.dialogue.show_page(_speaker_page(speaker, ev["person"], lines[i][1], opts))
-
-
-func _heart_choice(ev: Dictionary, choice: Array) -> void:
-	var person: String = ev["person"]
+func _finish_heart_event(choice: Array, ev: Dictionary) -> String:
 	Game.heart_events_done.append(ev["id"])
-	Game.add_friendship(person, choice[2])
+	Game.add_friendship(ev["person"], choice[2])
 	var text: String = choice[1]
 	if ev.has("reward"):
 		text += "\n\n" + _give_reward(ev["reward"])
-	hud.dialogue.show_page(_speaker_page(person, person, text, [{"label": "Goodbye", "action": hud.dialogue.close}]))
+	return text
+
+
+## Plays a story beat from story_data.gd. It counts as played once the scene
+## ends (leaving with Esc halfway lets it play again later).
+func play_story_beat(beat: Dictionary) -> void:
+	var reply_by: String = beat.get("reply_by", "")
+	if reply_by == "":
+		for line in beat["lines"]:
+			if line[0] != "you":
+				reply_by = line[0]
+	var person: String = beat.get("when", {}).get("present", "")
+	play_scene({"lines": beat["lines"], "choice": beat.get("choice", []), "person": person,
+		"reply_by": reply_by, "finish": _finish_story_beat.bind(beat)})
+
+
+func _finish_story_beat(choice: Array, beat: Dictionary) -> String:
+	Game.story_done[beat["id"]] = Game.day
+	var text: String = choice[1] if not choice.is_empty() else ""
+	var results: Array[String] = []
+	for effects in [beat.get("effects", {}), choice[2] if not choice.is_empty() else {}]:
+		var r := apply_story_effects(effects)
+		if r != "":
+			results.append(r)
+	if not results.is_empty():
+		text += ("\n\n" if text != "" else "") + "\n".join(results)
+	return text
+
+
+## Applies a story beat's effects. Returns a line describing what changed
+## for the player ("" if nothing worth showing).
+func apply_story_effects(effects: Dictionary) -> String:
+	var shown: Array[String] = []
+	for f in effects.get("flags", []):
+		if not f in Game.flags:
+			Game.flags.append(f)
+	for person in effects.get("friendship", {}):
+		Game.add_friendship(person, effects["friendship"][person])
+	if effects.has("town_raid"):
+		var event := Game.town_raid_event(effects["town_raid"])
+		if not event.is_empty():
+			trigger_town_raid(event)
+	var reward := {}
+	for key in ["gold", "heal", "seeds", "weapon", "shield"]:
+		if effects.has(key):
+			reward[key] = effects[key]
+	if not reward.is_empty():
+		shown.append(_give_reward(reward))
+	if effects.has("objective"):
+		Game.objective = effects["objective"]
+		if Game.objective != "":
+			shown.append("New goal: " + Game.objective)
+	return "\n".join(shown)
+
+
+## Plays a scene: lines one page at a time (E for the next), then an optional
+## choice. scene: {lines, choice, person (who turns to face you), reply_by,
+## finish: Callable(choice: Array) -> String (text for the last page)}.
+func play_scene(scene: Dictionary) -> void:
+	player.frozen = true
+	var person: String = scene.get("person", "")
+	if person != "":
+		townsfolk.people[person].face(player.global_position)
+	_scene_page(scene, 0)
+
+
+func _scene_page(scene: Dictionary, i: int) -> void:
+	var lines: Array = scene["lines"]
+	var opts: Array = []
+	if i < lines.size() - 1:
+		opts.append({"label": "Next", "action": _scene_page.bind(scene, i + 1)})
+	elif not scene.get("choice", []).is_empty():
+		for c in scene["choice"]:
+			opts.append({"label": c[0], "action": _scene_end.bind(scene, c)})
+	else:
+		opts.append({"label": "Next", "action": _scene_end.bind(scene, [])})
+	hud.dialogue.show_page(_speaker_page(lines[i][0], scene.get("person", ""), lines[i][1], opts))
+
+
+func _scene_end(scene: Dictionary, choice: Array) -> void:
+	var finish: Callable = scene["finish"]
+	var text: String = finish.call(choice)
+	if text == "":
+		hud.dialogue.close()
+		return
+	var speaker: String = scene.get("reply_by", "") if not choice.is_empty() else "narrator"
+	hud.dialogue.show_page(_speaker_page(speaker if speaker != "" else "narrator", "", text,
+		[{"label": "Goodbye" if not choice.is_empty() else "Close", "action": hud.dialogue.close}]))
 
 
 func _speaker_page(speaker: String, person: String, text: String, opts: Array) -> Dictionary:
+	if speaker == "":
+		speaker = person
 	if speaker == "you":
 		return {"name": "You", "portrait": load("res://assets/sprites/portrait_player.png"), "hearts": -1,
 			"text": text, "options": opts}
-	return _page(speaker if speaker != "" else person, text, opts)
+	if StoryData.SPEAKERS.has(speaker):
+		var sp: Dictionary = StoryData.SPEAKERS[speaker]
+		var tex: Texture2D = load(sp["portrait"]) if sp["portrait"] != "" else null
+		return {"name": sp["name"], "portrait": tex, "hearts": -1, "text": text, "options": opts}
+	return _page(speaker, text, opts)
 
 
 ## Hands over a heart event's reward. Returns what you got, for the chat box.
@@ -1189,6 +1283,7 @@ func _end_day(reason: String) -> void:
 	Game.health = Game.max_health
 	var earned := Game.shipped_value
 	Game.gold += earned
+	Game.shipped_total += earned
 	Game.shipped_value = 0
 	tick_timer = 0.0
 	rested_today = false
