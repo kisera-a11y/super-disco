@@ -158,6 +158,7 @@ FARM_SPRITES = {
     "tool_can": ("c", (120, 609, 203, 684), 24),
     "tool_axe": ("c", (213, 607, 307, 691), 28),
     "tool_scythe": ("b", (1468, 320, 1532, 372), 26),
+    "tool_mallet": ("b", (1406, 389, 1458, 444), 28),
     # Fences: rail section's posts land on the tile edges so neighbours join up.
     "fence_rail": ("c", (396, 235, 516, 315), 27),
     "fence_post": ("c", (327, 235, 363, 315), 27),
@@ -308,23 +309,13 @@ def write_poses(sheets, bgs):
 def write_placeholders():
     """Stand-in art drawn here until the real sprites arrive."""
     from PIL import ImageDraw
-    # Mallet: wooden handle with a grey stone-breaking head, drawn diagonally
-    # like the other tools (head at the top right).
-    img = Image.new("RGBA", (28, 28), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.line([(4, 25), (17, 12)], fill=(60, 35, 15, 255), width=5)
-    d.line([(4, 25), (17, 12)], fill=(150, 95, 50, 255), width=3)
-    head = [(12, 8), (20, 0), (27, 7), (19, 15)]
-    d.polygon(head, fill=(120, 120, 130, 255), outline=(40, 40, 48, 255))
-    d.line([(14, 8), (20, 2)], fill=(185, 185, 195, 255), width=2)
-    img.save(f"{OUT}/tool_mallet.png")
     # Stone icon for the HUD: a couple of grey stones.
     img = Image.new("RGBA", (20, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.ellipse((1, 4, 12, 15), fill=(130, 130, 140, 255), outline=(45, 45, 55, 255))
     d.ellipse((8, 1, 19, 12), fill=(160, 160, 170, 255), outline=(45, 45, 55, 255))
     img.save(f"{OUT}/stone_icon.png")
-    return 2
+    return 1
 
 
 if __name__ == "__main__":

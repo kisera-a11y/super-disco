@@ -100,7 +100,7 @@ switches between the seed types you have.
 - **Breaking rocks:** pick the Mallet (7) and face a rock. Rocks break in three stages: a big boulder (3 blows, 2 stone), a medium rock (2 blows, 2 stone) and rubble (1 blow, 1 stone): **5 stone** per boulder. Stone shows in the top bar.
 - **New rocks:** each night an empty rock spot has a 15% chance of a new boulder surfacing.
 - **Stone walls:** with the Build tool, press Q until "Stone Wall" and build it like a fence. Walls join up with each other and with fences.
-- The mallet is placeholder art (drawn by `tools/slice_sprites.py`) until the real sprite arrives; the rocks and walls are from the farm sheet.
+- The mallet is the hammer from the farm sheet, and the rocks and walls are from the farm sheet too.
 
 ## Buildings
 
