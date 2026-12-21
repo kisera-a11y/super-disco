@@ -1,6 +1,7 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
-## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn] \
+## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy]
+##      [SHOT_MENU=1] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -32,12 +33,25 @@ func _ready() -> void:
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
-		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay"}[room]
+		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay", "smithy": "anvil"}[room]
 		main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
+	if OS.get_environment("SHOT_WEAPON") != "":
+		Game.weapon = OS.get_environment("SHOT_WEAPON")
+	var facing_name := OS.get_environment("SHOT_FACING")
+	if facing_name != "":
+		main.player.facing = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP, "down": Vector2.DOWN}[facing_name]
 	for i in 30:
 		await get_tree().process_frame
-	if room == "":
+	if OS.get_environment("SHOT_MENU") != "":
+		Game.gold = 650
+		Game.owned_weapons.append("dagger")
+		main.open_weapon_menu()
+		main.hud.weapon_menu.selected = 3
+		main.hud.weapon_menu._refresh()
+	elif room == "":
 		main.player.use_tool()
+		for i in 4:
+			await get_tree().physics_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

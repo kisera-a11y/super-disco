@@ -3,7 +3,6 @@ extends CharacterBody2D
 ## left, it goes after the farmer instead.
 
 const STEAL_TIME := 2.0
-const BOUNTY := 15
 const WALK_FPS := 6.0
 
 const TEX := {
@@ -18,6 +17,7 @@ const TEX := {
 
 var farm: Node2D
 var player: Node2D
+var max_hp := 3
 var hp := 3
 var speed := 60.0
 var target_cell: Variant = null
@@ -30,6 +30,7 @@ var sprite: Sprite2D
 
 
 func _ready() -> void:
+	hp = max_hp
 	add_to_group("enemies")
 	collision_layer = 4
 	collision_mask = 1
@@ -96,14 +97,15 @@ func _update_sprite(moving: bool) -> void:
 	sprite.modulate = Color(2.0, 0.6, 0.6) if flash > 0.0 else Color.WHITE
 
 
-func hit(damage: int, direction: Vector2) -> void:
+func hit(damage: int, direction: Vector2, knock := 380.0) -> void:
 	hp -= damage
 	flash = 0.15
-	knockback = direction * 380
+	knockback = direction * knock
 	steal_timer = 0.0
 	if hp <= 0:
-		Game.gold += BOUNTY
-		Game.notify("Drove off a thief! +%dG" % BOUNTY)
+		var bounty := 10 + 5 * max_hp
+		Game.gold += bounty
+		Game.notify("Drove off a thief! +%dG" % bounty)
 		queue_free()
 
 
@@ -113,5 +115,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if steal_timer > 0.0:
 		draw_arc(Vector2(0, -44), 6, -PI / 2, -PI / 2 + TAU * steal_timer / STEAL_TIME, 14, Color(1, 0.3, 0.3), 3.0)
-	for i in hp:
-		draw_rect(Rect2(-9 + i * 7, -38, 5, 3), Color(0.9, 0.2, 0.2))
+	# Health bar.
+	draw_rect(Rect2(-12, -40, 24, 4), Color(0.1, 0.05, 0.05, 0.8))
+	draw_rect(Rect2(-12, -40, 24.0 * hp / max_hp, 4), Color(0.9, 0.2, 0.2))

@@ -114,18 +114,94 @@ func _ready() -> void:
 	check(Game.day == day_now, "can't sleep during a raid")
 	main._exit_building()
 
-	# Sword defeats a raider.
+	# --- Weapons -------------------------------------------------------------
 	for e in get_tree().get_nodes_in_group("enemies"):
-		e.queue_free()
-	main._start_raid()
-	var thief = get_tree().get_nodes_in_group("enemies")[0]
+		e.free()
+	player.invulnerable = 1000.0  # keep the farmer standing during weapon tests
+	player.tool = player.Tool.SWORD
 	player.facing = Vector2.RIGHT
-	for i in 3:
-		thief.hp = mini(thief.hp, 3 - i)
-		player.global_position = thief.global_position - Vector2(20, 0)
-		player.use_tool()
+	player.global_position = Vector2(400, 300)
+
+	# Forge: enter, can't afford, then buy and equip.
+	main._enter("smithy")
+	check(main.location == "smithy", "enter Ronan's forge")
+	player.global_position = main.interiors["smithy"].spot("anvil")
+	main._on_interact(Vector2i.ZERO)
+	var menu = main.hud.weapon_menu
+	check(menu.visible and player.frozen, "anvil opens the weapon menu and freezes the farmer")
+	Game.gold = 100
+	menu.choose("greatsword")
+	check("greatsword" not in Game.owned_weapons and Game.gold == 100, "can't buy without enough gold")
+	Game.gold = 5000
+	for id in ["dagger", "steel_sword", "spear", "bow", "axe", "greatsword"]:
+		menu.choose(id)
+	check(Game.owned_weapons.size() == 7 and Game.gold == 5000 - 3550, "buy every weapon")
+	menu.choose("rusty_sword")
+	check(Game.weapon == "rusty_sword", "equip an owned weapon")
+	menu.close()
+	check(not menu.visible and not player.frozen, "closing the menu unfreezes the farmer")
+	main._exit_building()
+	player.facing = Vector2.RIGHT
+	player.global_position = Vector2(400, 300)
+	Game.cycle_weapon()
+	check(Game.weapon == "dagger", "R cycles to the next owned weapon")
+
+	# Each weapon deals its damage to a thief within reach.
+	for id in Game.WEAPON_ORDER:
+		if id == "bow":
+			continue
+		Game.weapon = id
+		var w: Dictionary = Game.WEAPONS[id]
+		var thief = _spawn_thief(main, player.global_position + Vector2(w["reach"] - 6.0, 0), 20)
+		player.attack()
+		check(thief.hp == 20 - w["damage"], "%s hits for %d" % [w["name"], w["damage"]])
+		thief.free()
+
+	# Reach matters: the spear hits a thief the rusty sword can't.
+	var far = _spawn_thief(main, player.global_position + Vector2(56, 0), 20)
+	Game.weapon = "rusty_sword"
+	player.attack()
+	check(far.hp == 20, "rusty sword can't reach 56px")
+	Game.weapon = "spear"
+	player.attack()
+	check(far.hp == 18, "spear reaches 56px")
+	far.free()
+
+	# Swords don't hit behind you.
+	var behind = _spawn_thief(main, player.global_position - Vector2(30, 0), 20)
+	Game.weapon = "steel_sword"
+	player.attack()
+	check(behind.hp == 20, "sword doesn't hit behind")
+	behind.free()
+
+	# Bow: the arrow flies and hits a distant thief.
+	Game.weapon = "bow"
+	var target = _spawn_thief(main, player.global_position + Vector2(200, 0), 20)
+	target.speed = 0.0
+	player.attack()
+	for i in 40:
+		await get_tree().physics_frame
+	check(target.hp == 19, "arrow hits a thief 200px away")
+	target.free()
+
+	# A thief knocked to 0 HP is driven off with a bounty.
+	Game.weapon = "greatsword"
+	var weak = _spawn_thief(main, player.global_position + Vector2(30, 0), 4)
+	var gold_now: int = Game.gold
+	player.attack()
 	await get_tree().process_frame
-	check(not is_instance_valid(thief), "sword defeats thief")
+	check(not is_instance_valid(weak) and Game.gold > gold_now, "greatsword drives off a thief for a bounty")
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
+
+
+func _spawn_thief(main: Node, pos: Vector2, hp: int) -> Node:
+	var thief = main.EnemyScript.new()
+	thief.farm = main.farm
+	thief.player = main.player
+	thief.max_hp = hp
+	thief.speed = 0.0
+	thief.position = pos
+	main.world.add_child(thief)
+	return thief

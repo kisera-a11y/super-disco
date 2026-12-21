@@ -2,12 +2,14 @@ extends CanvasLayer
 ## On-screen status: clock, gold, health, tools, seeds and messages.
 
 const PlayerScript := preload("res://scripts/player.gd")
+const WeaponMenuScript := preload("res://scripts/weapon_menu.gd")
 
 var player: Node
 var top_label: Label
 var bottom_label: Label
 var message_label: Label
 var message_time := 0.0
+var weapon_menu: Control
 
 
 func _ready() -> void:
@@ -19,6 +21,8 @@ func _ready() -> void:
 	message_label.size = Vector2(960, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.message.connect(show_message)
+	weapon_menu = WeaponMenuScript.new()
+	add_child(weapon_menu)
 
 
 func _make_panel(rect: Rect2) -> void:
@@ -55,11 +59,13 @@ func _process(delta: float) -> void:
 	var tools := []
 	for i in PlayerScript.TOOL_NAMES.size():
 		var name: String = PlayerScript.TOOL_NAMES[i]
+		if i == PlayerScript.Tool.SWORD:
+			name = Game.weapon_data()["name"]
 		if i == PlayerScript.Tool.SEEDS:
 			name = "%s Seeds x%d" % [Game.crop_name(Game.selected_crop), Game.seeds[Game.selected_crop]]
 		tools.append(("[%d %s]" if i == player.tool else " %d %s ") % [i + 1, name])
 	bottom_label.text = "  ".join(tools) + "     Basket: %d   Bin: %dG" % [Game.produce_count(), Game.shipped_value]
-	bottom_label.text += "\nMove WASD/Arrows  Use Space/J  Interact E/K  Tools 1-4/Tab  Seed type Q"
+	bottom_label.text += "\nMove WASD/Arrows  Use Space/J  Interact E/K  Tools 1-4/Tab  Seed type Q  Weapon R"
 
 	message_time = maxf(message_time - delta, 0.0)
 	message_label.modulate.a = clampf(message_time, 0.0, 1.0)

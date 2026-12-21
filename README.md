@@ -8,9 +8,9 @@ Built with **Godot 4.3** (GL Compatibility renderer).
 ![Day](docs/screenshot_day.png)
 ![Night raid](docs/screenshot_night.png)
 
-| Home | Seed Shop | Barn |
-| --- | --- | --- |
-| ![Home](docs/interior_house.png) | ![Seed Shop](docs/interior_shop.png) | ![Barn](docs/interior_barn.png) |
+| Home | Seed Shop | Barn | Forge |
+| --- | --- | --- | --- |
+| ![Home](docs/interior_house.png) | ![Seed Shop](docs/interior_shop.png) | ![Barn](docs/interior_barn.png) | ![Forge](docs/interior_smithy.png) |
 
 ## Running
 
@@ -27,8 +27,9 @@ godot --path .
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
-| 1–4 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Sword |
+| 1–4 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon |
 | Q | Change seed type (Turnip, Potato, Corn) |
+| R | Switch between the weapons you own |
 
 - **Farming:** till soil inside the fenced field, plant seeds, and water them every day. Watered crops grow one stage overnight.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
@@ -36,14 +37,34 @@ godot --path .
   - **Home:** you wake up here. Sleep in your bed to end the day.
   - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
   - **Barn:** rest in the hay once a day to restore your health, handy mid-raid.
+  - **Ronan's Forge:** step up to the anvil to buy and equip weapons.
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
-- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Three sword hits drive one off and earn a bounty. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
+- **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
 | Crop | Seed | Sells for | Days to grow |
 | --- | --- | --- | --- |
 | Turnip | 20G | 60G | 3 |
 | Potato | 35G | 110G | 5 |
 | Corn | 60G | 220G | 8 |
+
+## Weapons
+
+Bought at Ronan's Forge. Swords and axes swing in an arc in front of you, the
+spear thrusts straight ahead, and the bow fires arrows.
+
+| Weapon | Price | Damage | Speed | Notes |
+| --- | --- | --- | --- | --- |
+| Rusty Sword | starter | 1 | Fast | |
+| Dagger | 150G | 1 | Very fast | Short reach |
+| Steel Sword | 400G | 2 | Fast | |
+| Spear | 500G | 2 | Medium | Long, narrow reach |
+| Bow | 600G | 1 | Medium | Arrows fly ~320px |
+| Battle Axe | 700G | 3 | Slow | Big knockback |
+| Greatsword | 1200G | 4 | Slow | Wide, long sweep |
+
+Stats live in `WEAPONS` in `scripts/game_state.gd`.
+
+![Forge](docs/forge_menu.png)
 
 ## Project layout
 
@@ -55,6 +76,8 @@ scripts/farm.gd         field grid: till / water / plant / harvest
 scripts/player.gd       farmer movement, tools, sword
 scripts/enemy.gd        hooded thief AI
 scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
+scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons)
+scripts/arrow.gd        bow projectile
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets

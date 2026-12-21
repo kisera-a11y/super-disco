@@ -24,7 +24,6 @@ SPRITES = {
     "player_walk_side1": ("characters", (400, 164, 476, 267), 50),
     "player_walk_side2": ("characters", (508, 165, 589, 267), 50),
     "player_walk_side3": ("characters", (617, 165, 701, 267), 50),
-    "player_attack": ("characters", (313, 269, 442, 367), 50),
     # Hooded raider (Shade)
     "raider_down": ("characters", (1064, 698, 1158, 816), 48),
     "raider_up": ("characters", (1174, 700, 1265, 816), 48),
@@ -58,8 +57,17 @@ SPRITES = {
     "well": ("town", (1456, 621, 1526, 725), 64),
     "lamp": ("town", (1388, 635, 1443, 731), 56),
     "signboard": ("town", (1345, 733, 1390, 792), 34),
-    # Weapons (HUD icons)
-    "icon_sword": ("weapons", (20, 300, 80, 380), 30),
+    "blacksmith": ("town", (654, 41, 806, 301), 175),
+    # Blacksmith NPC (Ronan)
+    "smith": ("characters", (299, 695, 380, 816), 50),
+    # Weapons, upright (blade/tip pointing up). Held in hand and shown in menus.
+    "weapon_rusty_sword": ("weapons", (28, 133, 77, 290), 30),
+    "weapon_steel_sword": ("weapons", (134, 127, 177, 291), 32),
+    "weapon_dagger": ("weapons", (698, 450, 737, 572), 20),
+    "weapon_spear": ("weapons", (996, 135, 1026, 298), 46),
+    "weapon_axe": ("weapons", (657, 141, 729, 297), 32),
+    "weapon_greatsword": ("weapons", (513, 106, 559, 294), 40),
+    "weapon_bow": ("weapons", (19, 442, 70, 574), 30),
 }
 
 # Ground textures: plain crops (no background removal), tiled with mirroring in-game.
@@ -79,6 +87,7 @@ INTERIORS = {
     "interior_house": ("town", (17, 380, 163, 563)),
     "interior_shop": ("town", (501, 350, 645, 564)),
     "interior_barn": ("town", (1246, 346, 1385, 561)),
+    "interior_smithy": ("town", (655, 345, 805, 570)),
 }
 
 

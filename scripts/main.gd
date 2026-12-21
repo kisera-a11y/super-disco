@@ -16,6 +16,9 @@ const SHOP_BASE := Vector2(840, 200)
 const SHOP := Rect2(782, 50, 116, 128)
 const SHOP_DOOR := Vector2(836, 184)
 const BARN_DOOR := Vector2(880, 586)
+const SMITHY_BASE := Vector2(470, 196)
+const SMITHY := Rect2(424, 60, 94, 112)
+const SMITHY_DOOR := Vector2(484, 182)
 const INTERACT_RANGE := 44.0
 const PATH := Rect2(110, 198, 760, 24)
 
@@ -44,7 +47,7 @@ var camera: Camera2D
 ## Building interiors by name; each lives off to the side of the farm map.
 var interiors := {}
 ## Outdoor door position of each building.
-var doors := {"house": DOOR, "shop": SHOP_DOOR, "barn": BARN_DOOR}
+var doors := {"house": DOOR, "shop": SHOP_DOOR, "barn": BARN_DOOR, "smithy": SMITHY_DOOR}
 ## "outside" or the name of the building the player is in.
 var location := "outside"
 var rested_today := false
@@ -83,6 +86,7 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.player = player
 	add_child(hud)
+	hud.weapon_menu.closed.connect(func(): player.frozen = false)
 
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
@@ -105,6 +109,7 @@ func _setup_input() -> void:
 		"tool_4": [KEY_4],
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
+		"cycle_weapon": [KEY_R],
 	}
 	for action in bindings:
 		if InputMap.has_action(action):
@@ -147,9 +152,11 @@ func _build_world() -> void:
 		_place("flowers_a" if int(p.x) % 2 == 0 else "flowers_b", p)
 	for p in [Vector2(52, 300), Vector2(900, 260), Vector2(250, 560)]:
 		_place("bush", p)
-	_place("flower_bush", Vector2(400, 150))
-	_place("tree_big", Vector2(560, 150))
-	_add_wall(Rect2(548, 132, 24, 18))
+	_place("blacksmith", SMITHY_BASE)
+	_add_wall(SMITHY)
+	_place("flower_bush", Vector2(396, 150))
+	_place("tree_big", Vector2(640, 150))
+	_add_wall(Rect2(628, 132, 24, 18))
 
 	# Decorative tree border (skips spots covered by the pond and barn).
 	var x := 10
@@ -205,6 +212,19 @@ func _build_interiors() -> void:
 				Rect2(78, 113, 51, 32), Rect2(11, 140, 25, 58), Rect2(85, 166, 44, 32),
 			],
 			"spots": {"hay": Vector2(44, 86)},
+		},
+		"smithy": {
+			"title": "Ronan's Forge",
+			"texture": preload("res://assets/sprites/interior_smithy.png"),
+			"inner": Rect2(20, 20, 115, 178),
+			"door": Rect2(55, 0, 37, 0),
+			"blockers": [
+				Rect2(20, 20, 42, 73), Rect2(87, 20, 48, 73), Rect2(20, 93, 18, 27),
+				Rect2(110, 80, 25, 53), Rect2(50, 115, 50, 28), Rect2(20, 143, 20, 55),
+				Rect2(100, 143, 35, 55),
+			],
+			"spots": {"anvil": Vector2(75, 152)},
+			"npcs": [{"sprite": "smith", "at": Vector2(75, 112)}],
 		},
 	}
 	var i := 0
@@ -333,6 +353,7 @@ func _start_raid() -> void:
 		boar.player = player
 		boar.position = pos
 		boar.speed = 55.0 + Game.day * 2.0
+		boar.max_hp = 3 + int((Game.day - 1) / 4.0)  # tougher thieves as the weeks go by
 		world.add_child(boar)
 	Game.notify("Hooded thieves are raiding the farm! Grab your sword (4)!")
 
@@ -366,6 +387,16 @@ func _on_interact(cell: Vector2i) -> void:
 		"barn":
 			if pos.distance_to(interiors["barn"].spot("hay")) < INTERACT_RANGE + 20:
 				_rest_in_hay()
+		"smithy":
+			if pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
+				open_weapon_menu()
+			else:
+				Game.notify("Ronan: \"Step up to the anvil if you want to see my wares.\"")
+
+
+func open_weapon_menu() -> void:
+	player.frozen = true
+	hud.weapon_menu.open()
 
 
 func _rest_in_hay() -> void:

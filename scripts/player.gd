@@ -5,11 +5,13 @@ signal interact_requested(cell: Vector2i)
 signal died
 
 enum Tool { HOE, WATER, SEEDS, SWORD }
-const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Sword"]
+const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon"]
 
 const SPEED := 140.0
-const SWORD_RANGE := 32.0
 const WALK_FPS := 8.0
+const ArrowScript := preload("res://scripts/arrow.gd")
+## Where the weapon is held, relative to the player's feet.
+const HAND := Vector2(0, -12)
 
 const TEX := {
 	"down": preload("res://assets/sprites/player_down.png"),
@@ -21,7 +23,6 @@ const TEX := {
 		preload("res://assets/sprites/player_walk_side2.png"),
 		preload("res://assets/sprites/player_walk_side3.png"),
 	],
-	"attack": preload("res://assets/sprites/player_attack.png"),
 }
 
 var farm: Node2D
@@ -30,11 +31,17 @@ var facing := Vector2.DOWN
 var knockback := Vector2.ZERO
 var action_cooldown := 0.0
 var swing_time := 0.0
+var swing_total := 0.2
+var swing_kind := "slash"
+var swing_arc := 1.0
 var invulnerable := 0.0
 var walk_time := 0.0
 ## True while inside a building (raiders can't reach you there).
 var indoors := false
+## While true (e.g. a shop menu is open) the farmer ignores input.
+var frozen := false
 var sprite: Sprite2D
+var weapon_sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -49,11 +56,16 @@ func _ready() -> void:
 	add_child(shape)
 	sprite = Sprite2D.new()
 	add_child(sprite)
+	weapon_sprite = Sprite2D.new()
+	weapon_sprite.visible = false
+	add_child(weapon_sprite)
 	_update_sprite(false)
 
 
 func _physics_process(delta: float) -> void:
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir := Vector2.ZERO
+	if not frozen:
+		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if dir != Vector2.ZERO:
 		if absf(dir.x) > absf(dir.y):
 			facing = Vector2(signf(dir.x), 0)
@@ -67,6 +79,18 @@ func _physics_process(delta: float) -> void:
 	swing_time = maxf(swing_time - delta, 0.0)
 	invulnerable = maxf(invulnerable - delta, 0.0)
 
+	if not frozen:
+		_handle_actions()
+
+	if farm:
+		farm.set_cursor(target_cell())
+	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
+	_update_sprite(dir != Vector2.ZERO)
+	_update_weapon()
+	queue_redraw()
+
+
+func _handle_actions() -> void:
 	for i in 4:
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
 			tool = i as Tool
@@ -74,25 +98,21 @@ func _physics_process(delta: float) -> void:
 		tool = ((tool + 1) % 4) as Tool
 	if Input.is_action_just_pressed("cycle_seed"):
 		Game.cycle_crop()
+	if Input.is_action_just_pressed("cycle_weapon"):
+		Game.cycle_weapon()
+		tool = Tool.SWORD
+		Game.notify("Equipped: %s" % Game.weapon_data()["name"])
 	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0:
 		use_tool()
 	if Input.is_action_just_pressed("interact"):
 		interact_requested.emit(target_cell())
-
-	if farm:
-		farm.set_cursor(target_cell())
-	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
-	_update_sprite(dir != Vector2.ZERO)
-	queue_redraw()
 
 
 func _update_sprite(moving: bool) -> void:
 	var frame := int(walk_time * WALK_FPS)
 	var tex: Texture2D
 	var bob := 0.0
-	if swing_time > 0.0:
-		tex = TEX["attack"]
-	elif facing.x != 0:
+	if facing.x != 0:
 		tex = TEX["walk_side"][frame % 3] if moving else TEX["side"]
 	elif facing == Vector2.UP:
 		tex = TEX["up"]
@@ -125,11 +145,63 @@ func use_tool() -> void:
 			elif farm.plant(cell, crop):
 				Game.seeds[crop] -= 1
 		Tool.SWORD:
-			swing_time = 0.2
-			var hit_point := global_position + facing * 20
-			for enemy in get_tree().get_nodes_in_group("enemies"):
-				if enemy.global_position.distance_to(hit_point) < SWORD_RANGE:
-					enemy.hit(1, facing)
+			attack()
+
+
+## Attacks with the equipped weapon in the facing direction.
+func attack() -> void:
+	var w := Game.weapon_data()
+	action_cooldown = w["cooldown"]
+	swing_kind = w["kind"]
+	swing_arc = w["arc"]
+	swing_total = clampf(w["cooldown"] * 0.7, 0.1, 0.35)
+	swing_time = swing_total
+	weapon_sprite.texture = load("res://assets/sprites/weapon_%s.png" % Game.weapon)
+	if swing_kind == "bow":
+		var arrow := ArrowScript.new()
+		arrow.direction = facing
+		arrow.max_distance = w["reach"]
+		arrow.damage = w["damage"]
+		arrow.knockback = w["knockback"]
+		arrow.position = position + facing * 14
+		get_parent().add_child(arrow)
+		return
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		var to: Vector2 = enemy.global_position - global_position
+		if to.length() > w["reach"] + 8.0:
+			continue
+		# Anything right on top of you always gets hit; otherwise it must be in the cone.
+		if to.length() < 14.0 or absf(angle_difference(facing.angle(), to.angle())) <= w["arc"] + 0.25:
+			enemy.hit(w["damage"], facing, w["knockback"])
+
+
+## Positions the held weapon for the current swing.
+func _update_weapon() -> void:
+	weapon_sprite.visible = swing_time > 0.0 and sprite.visible
+	if not weapon_sprite.visible:
+		return
+	var t := 1.0 - swing_time / swing_total  # 0 -> 1 over the swing
+	var aim := facing.angle()
+	var h := weapon_sprite.texture.get_height()
+	# Sprites point up; rotate so the tip points along `angle`, pivoting at the grip.
+	weapon_sprite.offset = Vector2(0, -h / 2.0 + 4)
+	weapon_sprite.flip_h = false
+	match swing_kind:
+		"slash":
+			var side := -1.0 if facing.x < 0 else 1.0
+			weapon_sprite.rotation = aim + PI / 2 + lerpf(-swing_arc, swing_arc, t) * side
+			weapon_sprite.position = HAND + facing * 4
+		"thrust":
+			weapon_sprite.rotation = aim + PI / 2
+			weapon_sprite.position = HAND + facing * (sin(t * PI) * 18.0 - 6.0)
+		"bow":
+			# The sprite's curve faces left; flip so it bows away from the farmer.
+			weapon_sprite.offset = Vector2.ZERO
+			weapon_sprite.flip_h = true
+			weapon_sprite.rotation = aim
+			weapon_sprite.position = HAND + facing * 10
+	# Behind the farmer when swinging away from the camera.
+	move_child(weapon_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
 
 
 func hurt(amount: int, from: Vector2) -> void:
@@ -147,8 +219,12 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 12), 0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.25))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	if swing_time > 0.0:
+	if swing_time > 0.0 and swing_kind == "slash":
+		# Swoosh trail that follows the blade.
+		var t := 1.0 - swing_time / swing_total
 		var a := facing.angle()
-		var c := Vector2(0, -6) + facing * 6
-		draw_arc(c, 26, a - 1.2, a + 1.2, 16, Color(0.75, 0.9, 1.0, 0.9), 5.0)
-		draw_arc(c, 21, a - 0.9, a + 0.9, 12, Color(1, 1, 1, 0.8), 2.0)
+		var side := -1.0 if facing.x < 0 else 1.0
+		var from := a - swing_arc * side
+		var to := a + lerpf(-swing_arc, swing_arc, t) * side
+		var r: float = Game.weapon_data()["reach"] - 6.0
+		draw_arc(HAND, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)

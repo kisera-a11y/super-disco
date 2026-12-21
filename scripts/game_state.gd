@@ -10,6 +10,27 @@ const CROPS := {
 }
 const CROP_ORDER := ["turnip", "potato", "corn"]
 
+## Weapons sold at Ronan's forge. kind: "slash" (arc swing), "thrust" (narrow,
+## long reach) or "bow" (fires arrows; reach is the arrow's range).
+## arc is the half-angle of the hit cone in radians.
+const WEAPONS := {
+	"rusty_sword": {"name": "Rusty Sword", "price": 0, "kind": "slash", "damage": 1, "cooldown": 0.32,
+		"reach": 36.0, "arc": 1.1, "knockback": 340.0, "desc": "Your trusty old blade."},
+	"dagger": {"name": "Dagger", "price": 150, "kind": "slash", "damage": 1, "cooldown": 0.14,
+		"reach": 30.0, "arc": 0.8, "knockback": 220.0, "desc": "Short reach, but lightning fast."},
+	"steel_sword": {"name": "Steel Sword", "price": 400, "kind": "slash", "damage": 2, "cooldown": 0.3,
+		"reach": 38.0, "arc": 1.1, "knockback": 360.0, "desc": "A solid, reliable all-rounder."},
+	"spear": {"name": "Spear", "price": 500, "kind": "thrust", "damage": 2, "cooldown": 0.42,
+		"reach": 60.0, "arc": 0.4, "knockback": 420.0, "desc": "Long reach, straight ahead. Keep thieves at bay."},
+	"bow": {"name": "Bow", "price": 600, "kind": "bow", "damage": 1, "cooldown": 0.45,
+		"reach": 320.0, "arc": 0.0, "knockback": 200.0, "desc": "Shoots arrows. Pick off thieves from afar."},
+	"axe": {"name": "Battle Axe", "price": 700, "kind": "slash", "damage": 3, "cooldown": 0.5,
+		"reach": 36.0, "arc": 1.2, "knockback": 520.0, "desc": "Heavy blows that send thieves flying."},
+	"greatsword": {"name": "Greatsword", "price": 1200, "kind": "slash", "damage": 4, "cooldown": 0.65,
+		"reach": 48.0, "arc": 1.5, "knockback": 480.0, "desc": "Huge, slow, devastating sweeps."},
+}
+const WEAPON_ORDER := ["rusty_sword", "dagger", "steel_sword", "spear", "bow", "axe", "greatsword"]
+
 const DAY_START := 6 * 60
 const DAY_END := 24 * 60
 
@@ -21,6 +42,8 @@ var health := 10
 var selected_crop := "turnip"
 var seeds := {"turnip": 6, "potato": 0, "corn": 0}
 var produce := {"turnip": 0, "potato": 0, "corn": 0}
+var weapon := "rusty_sword"
+var owned_weapons := ["rusty_sword"]
 ## Value of goods put in the shipping bin today; paid out the next morning.
 var shipped_value := 0
 
@@ -48,3 +71,22 @@ func produce_count() -> int:
 	for c in produce:
 		total += produce[c]
 	return total
+
+
+func weapon_data() -> Dictionary:
+	return WEAPONS[weapon]
+
+
+func cycle_weapon() -> void:
+	var owned := WEAPON_ORDER.filter(func(w): return w in owned_weapons)
+	weapon = owned[(owned.find(weapon) + 1) % owned.size()]
+
+
+static func speed_label(cooldown: float) -> String:
+	if cooldown < 0.2:
+		return "Very fast"
+	if cooldown < 0.35:
+		return "Fast"
+	if cooldown < 0.5:
+		return "Medium"
+	return "Slow"
