@@ -36,8 +36,8 @@ func placement_problem(cell: Vector2i, item: String) -> String:
 		return "You can't build there."
 	if fences.has(cell):
 		return "There's already something built there."
-	if farm.tiles.has(cell) and farm.tiles[cell]["tilled"]:
-		return "You can't build on tilled soil."
+	if farm.has_crop(cell):
+		return "Something's growing there. Harvest it first."
 	var piece: Dictionary = Game.BUILDABLES[item]
 	if Game.wood < piece["wood"]:
 		return "You need %d wood for a %s (you have %d). Chop some trees!" % [
@@ -64,6 +64,8 @@ func place(cell: Vector2i, item: String) -> String:
 		return problem
 	Game.wood -= Game.BUILDABLES[item]["wood"]
 	Game.stone -= Game.BUILDABLES[item]["stone"]
+	# Building on tilled soil packs it down: it's grass again when the piece goes.
+	farm.flatten(cell)
 	var fence := FenceScript.new()
 	fence.kind = item
 	fence.player = player

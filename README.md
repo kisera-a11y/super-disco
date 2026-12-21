@@ -80,7 +80,7 @@ switches between the seed types you have.
 
 - **Chopping:** pick the Axe (5) and face a tree. Four blows fell it for **4 wood** and leave a stump; two more dig the stump out for **1 wood**. Wood shows in the top bar.
 - **Regrowth:** each night, an empty tree spot has a 35% chance to sprout a sapling, which grows into a full tree after 2 days. Chopping a sapling clears it and gives no wood.
-- **Building:** pick Build (6), press Q to choose a piece, and press Space to build it on the tile you face. A green preview means it fits; red means it doesn't (and Space tells you why). You can build anywhere on the farm except on tilled soil, buildings, trees, rocks, or on top of someone.
+- **Building:** pick Build (6), press Q to choose a piece, and press Space to build it on the tile you face. A green preview means it fits; red means it doesn't (and Space tells you why). You can build anywhere on the farm except on crops, buildings, trees, rocks, or on top of someone. Building on empty tilled soil packs it down: when the piece or building is taken down or destroyed, grass is left behind, not tilled soil.
 
 | Piece | Cost | Toughness | |
 | --- | --- | --- | --- |

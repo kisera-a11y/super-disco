@@ -414,7 +414,14 @@ func _ready() -> void:
 	check(fences.place(b, "gate") == "" and Game.wood == 6, "a gate costs 4 wood")
 	check(fences.fences[a].link_right and fences.fences[b].link_left, "neighbouring pieces join up")
 	check(fences.place(a, "fence") != "", "can't build on top of another piece")
-	check(fences.place(cell, "fence") != "", "can't build on tilled soil")
+	var soil := Vector2i(11, 15)
+	farm.till(soil)
+	farm.plant(soil, "turnip")
+	check(fences.place(soil, "fence").begins_with("Something's growing"), "can't build over a crop")
+	farm.destroy_crop(soil)
+	check(fences.place(soil, "fence") == "" and not farm.tiles.has(soil), "building on empty tilled soil packs it down")
+	fences.dismantle(soil)
+	check(not fences.has_fence(soil) and not farm.tiles.has(soil), "taking the fence down leaves grass, not tilled soil")
 	player.global_position = farm.cell_center(Vector2i(12, 15))
 	await get_tree().physics_frame
 	check(fences.place(Vector2i(12, 15), "fence") == "Something's in the way.", "can't build on top of the farmer")
@@ -476,10 +483,12 @@ func _ready() -> void:
 	check(con.place("barn", lot).begins_with("A barn needs"), "a barn needs 40 wood")
 	Game.wood = 100
 	farm.till(Vector2i(9, 9))
-	check(con.place("barn", Rect2i(8, 8, 4, 5)) == "You can't build on tilled soil.",
-		"can't build a barn on tilled soil")
+	farm.plant(Vector2i(9, 9), "turnip")
+	check(con.place("barn", Rect2i(8, 8, 4, 5)).begins_with("Crops are growing"), "can't build a barn over crops")
+	farm.till(Vector2i(25, 15))
 	check(con.place("barn", Rect2i(12, 13, 4, 5)) != "", "can't build a barn over fences")
 	check(con.place("barn", lot) == "" and Game.wood == 60, "placing a barn site costs 40 wood")
+	check(not farm.tiles.has(Vector2i(25, 15)), "the barn site packs down tilled soil under it")
 	var barn: Node = con.buildings["barn"]
 	check(barn.state == "site" and not main.doors.has("barn"), "the barn starts as a construction site")
 	check(con.place("barn", Rect2i(2, 13, 4, 5)).begins_with("You already"), "only one barn for now")

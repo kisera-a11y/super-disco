@@ -74,8 +74,8 @@ func placement_problem(kind: String, area: Rect2i) -> String:
 			var c := Vector2i(x, y)
 			if fences.has_fence(c):
 				return "Take down the fences there first."
-			if farm.tiles.has(c) and farm.tiles[c]["tilled"]:
-				return "You can't build on tilled soil."
+			if farm.has_crop(c):
+				return "Crops are growing there. Harvest them first."
 	if Game.wood < Game.STRUCTURES[kind]["wood"]:
 		return "A %s needs %d wood (you have %d). Chop more trees!" % [
 			Game.STRUCTURES[kind]["name"].to_lower(), Game.STRUCTURES[kind]["wood"], Game.wood]
@@ -103,6 +103,7 @@ func place(kind: String, area: Rect2i) -> String:
 	if problem != "":
 		return problem
 	Game.wood -= Game.STRUCTURES[kind]["wood"]
+	_flatten(Rect2(Vector2(area.position) * TILE, Vector2(area.size) * TILE))
 	var s := StructureScript.new()
 	s.kind = kind
 	s.base = base_of(area)
@@ -129,7 +130,33 @@ func start_house_upgrade() -> String:
 		var wing := Rect2(house.base + Vector2(72.0, -h * 0.88), Vector2(w, h * 0.66))
 		if _blocked(wing, [house.get_rid()]):
 			return "Clear the space to the right of your house first."
+		if _crops_in(wing):
+			return "Crops are growing where the new wing goes. Harvest them first."
+		var said: String = house.start_upgrade()
+		if house.upgrading:
+			_flatten(wing)
+		return said
 	return house.start_upgrade()
+
+
+## Tiles a pixel rect touches (shrunk a little, so a neighbour's edge doesn't count).
+func _cells_in(rect: Rect2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var r := rect.grow(-2)
+	for x in range(floori(r.position.x / TILE), floori(r.end.x / TILE) + 1):
+		for y in range(floori(r.position.y / TILE), floori(r.end.y / TILE) + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+func _crops_in(rect: Rect2) -> bool:
+	return _cells_in(rect).any(func(c): return farm.has_crop(c))
+
+
+## Building over tilled soil packs it down: it's grass again if the building goes.
+func _flatten(rect: Rect2) -> void:
+	for c in _cells_in(rect):
+		farm.flatten(c)
 
 
 func _on_completed(s: Node) -> void:
