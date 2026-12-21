@@ -5,6 +5,9 @@ const PlayerScript := preload("res://scripts/player.gd")
 const WeaponMenuScript := preload("res://scripts/weapon_menu.gd")
 const SeedMenuScript := preload("res://scripts/seed_menu.gd")
 const SLOT := 48.0
+const AXE_ICON := preload("res://assets/sprites/tool_axe.png")
+const FENCE_ICON := preload("res://assets/sprites/fence_rail.png")
+const GATE_ICON := preload("res://assets/sprites/gate_closed.png")
 const HOTBAR := Vector2(8, 585)
 
 var player: Node
@@ -23,14 +26,14 @@ func _ready() -> void:
 	_make_panel(Rect2(0, 0, 960, 28))
 	_make_panel(Rect2(0, 640 - 62, 960, 62))
 	top_label = _make_label(Vector2(8, 4))
-	for i in 5:
-		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 4 else 0)
-		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 4 else str(i + 1)))
-	bottom_label = _make_label(Vector2(300, 584))
-	hint_label = _make_label(Vector2(300, 610))
+	for i in 7:
+		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 6 else 0)
+		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 6 else str(i + 1)))
+	bottom_label = _make_label(Vector2(400, 584))
+	hint_label = _make_label(Vector2(400, 610))
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
-	hint_label.text = "WASD move  Space use  E interact  1-4/Tab tools  Q seed  R weapon  Shift block"
+	hint_label.text = "WASD move  Space use  E interact  1-6/Tab tools  Q seed/piece  R weapon  Shift block"
 	message_label = _make_label(Vector2(0, 40))
 	message_label.size = Vector2(960, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -103,6 +106,7 @@ func _process(delta: float) -> void:
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
 	var top := "Day %d   %s   %dG   %s" % [Game.day, Game.clock_text(), Game.gold, hearts]
+	top += "   Wood: %d" % Game.wood
 	top += "   Basket: %d   Bin: %dG" % [Game.produce_count(), Game.shipped_value]
 	if raiders > 0:
 		top += "   RAIDERS: %d" % raiders
@@ -121,17 +125,23 @@ func _update_hotbar() -> void:
 		load("res://assets/sprites/tool_can.png"),
 		load("res://assets/sprites/seeds_%s.png" % crop),
 		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
+		AXE_ICON,
+		FENCE_ICON if Game.build_item == "fence" else GATE_ICON,
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
 	]
 	for i in slots.size():
 		var slot: Dictionary = slots[i]
 		slot["icon"].texture = icons[i]
-		var active: bool = i == player.tool or (i == 4 and player.blocking)
+		var active: bool = i == player.tool or (i == 6 and player.blocking)
 		slot["style"].border_color = Color(1.0, 0.8, 0.35) if active else Color(0.35, 0.3, 0.25)
 		slot["count"].text = ""
 	slots[2]["count"].text = "x%d" % Game.seeds[crop]
+	var piece: Dictionary = Game.BUILDABLES[Game.build_item]
+	slots[5]["count"].text = "%dw" % piece["wood"]
 
 	var names := ["Hoe: till soil", "Watering Can: water crops",
 		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
-		Game.weapon_data()["name"] + "  (R: switch)"]
+		Game.weapon_data()["name"] + "  (R: switch)",
+		"Axe: chop trees and stumps, take down fences",
+		"Build %s (%d wood, have %d)  (Q: fence/gate)" % [piece["name"], piece["wood"], Game.wood]]
 	bottom_label.text = names[player.tool]

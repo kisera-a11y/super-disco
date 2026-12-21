@@ -4,6 +4,8 @@ extends CharacterBody2D
 
 const STEAL_TIME := 2.0
 const WALK_FPS := 6.0
+## Seconds per blow when hacking at a fence in the way.
+const HACK_TIME := 0.9
 
 const TEX := {
 	"down": preload("res://assets/sprites/raider_down.png"),
@@ -22,6 +24,7 @@ var hp := 3
 var speed := 60.0
 var target_cell: Variant = null
 var steal_timer := 0.0
+var hack_timer := 0.0
 var knockback := Vector2.ZERO
 var flash := 0.0
 var heading := Vector2.DOWN
@@ -33,7 +36,7 @@ func _ready() -> void:
 	hp = max_hp
 	add_to_group("enemies")
 	collision_layer = 4
-	collision_mask = 1
+	collision_mask = 1 | 8  # walls/fences and gates
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 9
@@ -75,11 +78,25 @@ func _physics_process(delta: float) -> void:
 		steal_timer = 0.0
 		velocity = heading * speed + knockback
 	move_and_slide()
+	_hack_fences(delta)
 
 	if not player.indoors and global_position.distance_to(player.global_position) < 20.0:
 		player.hurt(1, global_position, self)
 	_update_sprite(moving)
 	queue_redraw()
+
+
+## If a fence or gate is in the way, chop at it until it breaks.
+func _hack_fences(delta: float) -> void:
+	for i in get_slide_collision_count():
+		var other := get_slide_collision(i).get_collider()
+		if other and other.is_in_group("fences"):
+			hack_timer += delta
+			if hack_timer >= HACK_TIME:
+				hack_timer = 0.0
+				other.damage(1)
+			return
+	hack_timer = 0.0
 
 
 func _update_sprite(moving: bool) -> void:

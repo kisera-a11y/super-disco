@@ -27,8 +27,8 @@ godot --path .
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
-| 1–4 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon |
-| Q | Change seed type (Turnip, Potato, Corn) |
+| 1–6 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build |
+| Q | Change seed type; with the Build tool, switch between fence and gate |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
 
@@ -56,6 +56,26 @@ switches between the seed types you have.
 | Cabbage | 80G | 270G | 9 |
 
 ![Seed shop](docs/seed_shop.png)
+
+## Wood, fences and gates
+
+![Fences and gates](docs/fences.png)
+
+- **Chopping:** pick the Axe (5) and face a tree. Four blows fell it for **4 wood** and leave a stump; two more dig the stump out for **1 wood**. Wood shows in the top bar.
+- **Regrowth:** each night, an empty tree spot has a 35% chance to sprout a sapling, which grows into a full tree after 2 days. Chopping a sapling clears it and gives no wood.
+- **Building:** pick Build (6), press Q to choose a piece, and press Space to build it on the tile you face. A green preview means it fits; red means it doesn't (and Space tells you why). You can build anywhere on the farm except on tilled soil, buildings, trees, rocks, or on top of someone.
+
+| Piece | Wood | Toughness | |
+| --- | --- | --- | --- |
+| Fence | 2 | 4 blows | Blocks everyone |
+| Gate | 4 | 6 blows | Opens for you, stays shut for thieves |
+
+- **Joining up:** neighbouring pieces link into a continuous fence, side to side and up and down.
+- **Thieves:** a thief that walks into a fence or gate stops and hacks at it, one blow about every second, until it breaks. Damaged pieces show a health bar. A broken piece is gone and its wood is lost.
+- **Taking down:** hit your own fence or gate with the axe to remove it and get all its wood back.
+- Wood is also meant for constructing buildings later.
+
+![Axe poses](docs/axe_poses.png)
 
 ## Weapons
 
@@ -124,6 +144,10 @@ scripts/interior.gd     building interiors: room art, walls, furniture, interact
 scripts/pose_data.gd    generated: action pose sizes and hand / shield anchor points
 scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
 scripts/arrow.gd        bow projectile
+scripts/fences.gd       placed fences and gates: building, preview, removal, linking
+scripts/fence.gd        one fence or gate piece (gate opens for the farmer)
+scripts/woodland.gd     choppable trees: spots, chopping reach, nightly regrowth
+scripts/tree.gd         one tree: sapling, tree, stump
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets (farm_sheet_* have real transparency)

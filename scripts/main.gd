@@ -30,10 +30,15 @@ const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const InteriorScript := preload("res://scripts/interior.gd")
+const FencesScript := preload("res://scripts/fences.gd")
+const WoodlandScript := preload("res://scripts/woodland.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
 
 var farm: Node2D
+## Placed fences/gates, and the choppable trees.
+var fences: Node
+var woodland: Node
 var player: CharacterBody2D
 var hud: CanvasLayer
 var tint: CanvasModulate
@@ -75,6 +80,15 @@ func _ready() -> void:
 	player.died.connect(_on_player_died)
 	world.add_child(player)
 
+	woodland = WoodlandScript.new()
+	add_child(woodland)
+	woodland.setup(world)
+	fences = FencesScript.new()
+	add_child(fences)
+	fences.setup(world, farm, player)
+	player.fences = fences
+	player.woodland = woodland
+
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(camera)
@@ -108,6 +122,8 @@ func _setup_input() -> void:
 		"tool_2": [KEY_2],
 		"tool_3": [KEY_3],
 		"tool_4": [KEY_4],
+		"tool_5": [KEY_5],
+		"tool_6": [KEY_6],
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
@@ -149,7 +165,6 @@ func _build_world() -> void:
 	_place("lamp", Vector2(100, 214))
 	_place("rocks", Vector2(560, 596))
 	_add_wall(Rect2(530, 578, 60, 18))
-	_place("stump", Vector2(420, 586))
 	for p in [Vector2(56, 236), Vector2(270, 250), Vector2(470, 560), Vector2(700, 580), Vector2(780, 300)]:
 		_place("flowers_a" if int(p.x) % 2 == 0 else "flowers_b", p)
 	for p in [Vector2(52, 300), Vector2(900, 260), Vector2(250, 560)]:
@@ -447,6 +462,7 @@ func _end_day(reason: String) -> void:
 		boar.queue_free()
 
 	farm.advance_day()
+	woodland.new_day(_tree_spot_blocked)
 	Game.day += 1
 	Game.minutes = Game.DAY_START
 	Game.health = Game.max_health
@@ -470,6 +486,12 @@ func _end_day(reason: String) -> void:
 	if eaten > 0:
 		text += " Thieves stole %d crop(s) overnight." % eaten
 	Game.notify(text)
+
+
+## A sapling can't sprout under a fence or on top of the farmer.
+func _tree_spot_blocked(spot: Vector2) -> bool:
+	var cell := Vector2i((spot - Vector2(0, 1)) / TILE)
+	return fences.has_fence(cell) or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
 
 
 func _draw() -> void:

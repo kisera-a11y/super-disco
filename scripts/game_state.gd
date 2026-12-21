@@ -53,6 +53,15 @@ const SHIELDS := {
 }
 const SHIELD_ORDER := ["buckler", "kite", "knight", "warden"]
 
+## Things the Build tool can place. `hp` = hits a thief needs to break through.
+const BUILDABLES := {
+	"fence": {"name": "Fence", "wood": 2, "hp": 4},
+	"gate": {"name": "Gate", "wood": 4, "hp": 6},
+}
+## Wood from felling a tree and from digging out its stump.
+const TREE_WOOD := 4
+const STUMP_WOOD := 1
+
 const DAY_START := 6 * 60
 const DAY_END := 24 * 60
 
@@ -69,6 +78,10 @@ var owned_weapons := ["rusty_sword"]
 ## Equipped shield id, or "" for none.
 var shield := ""
 var owned_shields := []
+## Wood from chopping trees; spent on fences and gates (and buildings later).
+var wood := 10
+## What the Build tool places: "fence" or "gate".
+var build_item := "fence"
 ## Value of goods put in the shipping bin today; paid out the next morning.
 var shipped_value := 0
 
@@ -137,3 +150,7 @@ static func speed_label(cooldown: float) -> String:
 	if cooldown < 0.5:
 		return "Medium"
 	return "Slow"
+
+
+func cycle_build_item() -> void:
+	build_item = "gate" if build_item == "fence" else "fence"

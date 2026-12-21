@@ -360,6 +360,92 @@ func _ready() -> void:
 	check(player.swing_kind == "water" and player.weapon_sprite.texture == player.CAN_TEX
 		and farm.tiles[player.target_cell()]["watered"], "watering can pours in hand and waters the tile")
 
+	# --- Wood, chopping and fences -----------------------------------------
+	var woods = main.woodland
+	var fences = main.fences
+	player.swing_time = 0.0
+	player.tool = player.Tool.AXE
+	var tree: Node = woods.trees[0]
+	player.global_position = tree.global_position + Vector2(0, 20)
+	player.facing = Vector2.UP
+	Game.wood = 0
+	for i in 4:
+		player.chop()
+	check(Game.wood == Game.TREE_WOOD and tree.stage == "stump", "four axe blows fell a tree for 4 wood, leaving a stump")
+	player.chop()
+	player.chop()
+	check(Game.wood == Game.TREE_WOOD + Game.STUMP_WOOD and not woods.trees.has(0), "digging out the stump gives 1 more wood")
+	var sprouted := false
+	for i in 40:
+		woods.new_day(func(_p): return false)
+		if woods.trees.has(0):
+			sprouted = true
+			break
+	check(sprouted and woods.trees[0].stage == "sapling", "a sapling sprouts in a cleared spot")
+	woods.new_day(func(_p): return false)
+	woods.new_day(func(_p): return false)
+	check(woods.trees[0].stage == "tree", "the sapling grows into a tree after 2 days")
+
+	Game.wood = 5
+	var a := Vector2i(8, 15)
+	var b := Vector2i(9, 15)
+	player.global_position = Vector2(150, 300)
+	check(fences.place(a, "fence") == "" and Game.wood == 3, "a fence piece costs 2 wood")
+	check(fences.place(b, "gate").begins_with("You need"), "can't build a gate without 4 wood")
+	Game.wood = 10
+	check(fences.place(b, "gate") == "" and Game.wood == 6, "a gate costs 4 wood")
+	check(fences.fences[a].link_right and fences.fences[b].link_left, "neighbouring pieces join up")
+	check(fences.place(a, "fence") != "", "can't build on top of another piece")
+	check(fences.place(cell, "fence") != "", "can't build on tilled soil")
+	player.global_position = farm.cell_center(Vector2i(12, 15))
+	await get_tree().physics_frame
+	check(fences.place(Vector2i(12, 15), "fence") == "Something's in the way.", "can't build on top of the farmer")
+	player.global_position = farm.cell_center(a) + Vector2(0, -26)
+	player.facing = Vector2.DOWN
+	player.tool = player.Tool.HOE
+	player.action_cooldown = 0.0
+	if player.target_cell() == a:
+		player.use_tool()
+		check(not farm.tiles.has(a) or not farm.tiles[a]["tilled"], "the hoe doesn't till under a fence")
+		player.chop()
+		check(not fences.has_fence(a) and Game.wood == 8, "the axe takes a fence down for a full refund")
+	else:
+		check(false, "farmer can aim at the fence tile (aimed at %s)" % player.target_cell())
+	player.tool = player.Tool.BUILD
+	Game.build_item = "fence"
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(fences.has_fence(a) and Game.wood == 6, "the build tool places the selected piece where you face")
+
+	# A wall with a gate: the farmer walks through it, a thief has to smash it.
+	farm.tiles.clear()
+	farm.queue_redraw()
+	Game.wood = 50
+	for x in range(13, 18):
+		fences.place(Vector2i(x, 17), "gate" if x == 15 else "fence")
+	var gate: Node = fences.fences[Vector2i(15, 17)]
+	player.global_position = farm.cell_center(Vector2i(15, 16))
+	await get_tree().physics_frame
+	check(not player.test_move(player.global_transform, Vector2(0, 50)), "the farmer can walk through a gate")
+	check(player.test_move(player.global_transform.translated(Vector2(32, 0)), Vector2(0, 50)), "a fence blocks the farmer")
+	player.global_position = farm.cell_center(Vector2i(15, 18)) + Vector2(0, 4)
+	player.invulnerable = 999.0
+	var thief := _spawn_thief(main, farm.cell_center(Vector2i(15, 15)), 3)
+	thief.speed = 70.0
+	for i in 60:
+		await get_tree().physics_frame
+	check(thief.global_position.y < gate.global_position.y - 8 and is_instance_valid(gate), "a closed gate stops a thief")
+	var start_hp: int = gate.hp
+	for i in 120:
+		await get_tree().physics_frame
+	check(is_instance_valid(gate) and gate.hp < start_hp, "the thief hacks at the gate")
+	for i in 400:
+		await get_tree().physics_frame
+		if not fences.has_fence(Vector2i(15, 17)):
+			break
+	check(not fences.has_fence(Vector2i(15, 17)), "the thief smashes through the gate eventually")
+	thief.queue_free()
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

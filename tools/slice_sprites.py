@@ -153,6 +153,16 @@ CROP_ICONS = {
 FARM_SPRITES = {
     "tool_hoe": ("c", (13, 610, 96, 682), 28),
     "tool_can": ("c", (120, 609, 203, 684), 24),
+    "tool_axe": ("c", (213, 607, 307, 691), 28),
+    # Fences: rail section's posts land on the tile edges so neighbours join up.
+    "fence_rail": ("c", (396, 235, 516, 315), 27),
+    "fence_post": ("c", (327, 235, 363, 315), 27),
+    "gate_closed": ("c", (934, 240, 1056, 322), 28),
+    "gate_open": ("c", (1070, 237, 1168, 324), 30),
+    # Choppable trees: stump left after felling, sapling when one regrows.
+    "stump": ("c", (105, 432, 196, 502), 22),
+    "sapling": ("c", (1269, 414, 1375, 512), 34),
+    "wood_icon": ("c", (985, 434, 1100, 505), 20),
 }
 # Field soil tiles, scaled to exactly one 32x32 tile.
 FARM_TILES = {

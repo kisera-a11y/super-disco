@@ -4,8 +4,9 @@ extends CharacterBody2D
 signal interact_requested(cell: Vector2i)
 signal died
 
-enum Tool { HOE, WATER, SEEDS, SWORD }
-const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon"]
+enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD }
+const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build"]
+const TOOL_COUNT := 6
 
 const SPEED := 140.0
 ## Movement speed multiplier while holding a shield up.
@@ -15,6 +16,7 @@ const ArrowScript := preload("res://scripts/arrow.gd")
 const PoseData := preload("res://scripts/pose_data.gd")
 const HOE_TEX := preload("res://assets/sprites/tool_hoe.png")
 const CAN_TEX := preload("res://assets/sprites/tool_can.png")
+const AXE_TEX := preload("res://assets/sprites/tool_axe.png")
 ## Action poses (from the weapon mockups); see tools/slice_sprites.py.
 const POSE_TEX := {
 	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
@@ -37,6 +39,9 @@ const TEX := {
 }
 
 var farm: Node2D
+## Set by main: the fence manager and the choppable-tree manager.
+var fences: Node
+var woodland: Node
 var tool := Tool.HOE
 var facing := Vector2.DOWN
 var knockback := Vector2.ZERO
@@ -112,6 +117,11 @@ func _physics_process(delta: float) -> void:
 
 	if farm:
 		farm.set_cursor(target_cell())
+	if fences:
+		if tool == Tool.BUILD and not indoors and not frozen:
+			fences.show_ghost(target_cell(), Game.build_item)
+		else:
+			fences.hide_ghost()
 	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
 	_update_sprite(dir != Vector2.ZERO)
 	_update_weapon()
@@ -120,13 +130,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _handle_actions() -> void:
-	for i in 4:
+	for i in TOOL_COUNT:
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
 			tool = i as Tool
 	if Input.is_action_just_pressed("tool_next"):
-		tool = ((tool + 1) % 4) as Tool
+		tool = ((tool + 1) % TOOL_COUNT) as Tool
 	if Input.is_action_just_pressed("cycle_seed"):
-		Game.cycle_crop()
+		if tool == Tool.BUILD:
+			Game.cycle_build_item()
+		else:
+			Game.cycle_crop()
 	if Input.is_action_just_pressed("cycle_weapon"):
 		Game.cycle_weapon()
 		tool = Tool.SWORD
@@ -196,7 +209,8 @@ func use_tool() -> void:
 		Tool.HOE:
 			_start_swing("hoe", 0.3, HOE_TEX)
 			action_cooldown = 0.35
-			farm.till(cell)
+			if not (fences and fences.has_fence(cell)):
+				farm.till(cell)
 		Tool.WATER:
 			_start_swing("water", 0.4, CAN_TEX)
 			action_cooldown = 0.4
@@ -210,6 +224,36 @@ func use_tool() -> void:
 				Game.seeds[crop] -= 1
 		Tool.SWORD:
 			attack()
+		Tool.AXE:
+			chop()
+		Tool.BUILD:
+			var problem: String = fences.place(cell, Game.build_item)
+			if problem != "":
+				Game.notify(problem)
+
+
+## Swings the axe: takes down your own fence piece ahead (refunding its wood),
+## or chops the tree in front of you.
+func chop() -> void:
+	_start_swing("chop", 0.3, AXE_TEX)
+	action_cooldown = 0.4
+	var cell := target_cell()
+	if fences and fences.has_fence(cell):
+		var kind: String = fences.fences[cell].kind
+		fences.dismantle(cell)
+		Game.notify("Took down the %s. +%d wood (%d)" % [kind, Game.BUILDABLES[kind]["wood"], Game.wood])
+		return
+	var tree: Node = woodland.tree_in_reach(global_position, facing) if woodland else null
+	if tree == null:
+		return
+	var was: String = tree.stage
+	var gained: int = tree.chop()
+	if gained > 0:
+		Game.wood += gained
+		var what := "Timber! Felled a tree." if was == "tree" else "Dug out the stump."
+		Game.notify("%s +%d wood (%d)" % [what, gained, Game.wood])
+	elif was == "sapling":
+		Game.notify("Cleared a sapling.")
 
 
 ## Attacks with the equipped weapon in the facing direction.
@@ -261,7 +305,7 @@ func _update_weapon() -> void:
 	weapon_sprite.flip_h = false
 	weapon_sprite.position = hand_pos
 	match swing_kind:
-		"hoe":
+		"hoe", "chop":
 			# Drawn diagonally (head up-right): grip at its bottom-left corner.
 			# Raised overhead, then chopped down into the soil ahead.
 			# Facing left it's mirrored: head up-left, grip at the bottom-right.

@@ -2,7 +2,8 @@ extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
 ## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy]
 ##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
-##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water] [SHOT_MENU=seeds] \
+##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
+##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -32,6 +33,18 @@ func _ready() -> void:
 		main._start_raid()
 		for e in get_tree().get_nodes_in_group("enemies"):
 			e.global_position = Vector2(480 + randf() * 200, 280 + randf() * 140)
+	if OS.get_environment("SHOT_FENCES") != "":
+		Game.wood = 999
+		for x in range(6, 24):
+			main.fences.place(Vector2i(x, 16), "gate" if x == 15 else "fence")
+		for y in range(7, 16):
+			main.fences.place(Vector2i(6, y), "fence")
+			main.fences.place(Vector2i(23, y), "fence")
+		main.fences.fences[Vector2i(23, 12)].hp = 2
+		for i in 4:
+			main.woodland.trees[1].chop()
+		Game.wood = 7
+		main.player.global_position = Vector2(84, 338)
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
@@ -53,7 +66,9 @@ func _ready() -> void:
 		main.player.hurt(1, main.player.global_position + main.player.facing * 20)
 		await get_tree().physics_frame
 	elif OS.get_environment("SHOT_TOOL") != "":
-		main.player.tool = 0 if OS.get_environment("SHOT_TOOL") == "hoe" else 1
+		main.player.tool = {"hoe": 0, "water": 1, "axe": 4}[OS.get_environment("SHOT_TOOL")]
+		if main.player.tool == 4:
+			main.player.global_position = main.woodland.trees[2].global_position - main.player.facing * 22
 		main.player.use_tool()
 		for i in 6:
 			await get_tree().physics_frame
@@ -75,6 +90,11 @@ func _ready() -> void:
 		else:
 			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
+	elif OS.get_environment("SHOT_FENCES") != "":
+		main.player.tool = 4
+		main.player.use_tool()
+		for i in 5:
+			await get_tree().physics_frame
 	elif room == "" and shield == "":
 		main.player.use_tool()
 		for i in 4:
