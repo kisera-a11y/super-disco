@@ -894,9 +894,9 @@ func _ready() -> void:
 
 	# A town raid sends bandits into town; any left at night's end wreck a building.
 	Game.minutes = main.RAID_START - 10
-	main.town_raid_tonight = true
-	main.town_raid_warned = false
+	main.town_raid = {}
 	main.town_raid_started = false
+	check(main.trigger_town_raid(Game.TOWN_RAIDS[0]) and main.town_raid_warned, "story code can set off a town raid event")
 	main._advance_clock(10)
 	var bandits: Array = get_tree().get_nodes_in_group("enemies").filter(func(e): return e.mode == "town")
 	check(main.town_raid_started and bandits.size() >= 2, "a town raid sends bandits into town")
@@ -906,6 +906,34 @@ func _ready() -> void:
 	var still: int = con.buildings.values().filter(func(b): return b.is_town() and b.state == "built").size()
 	check(still < standing, "bandits left in town overnight wreck buildings (%d -> %d)" % [standing, still])
 	check(main.location == "house", "you still wake up at home")
+	check(Game.TOWN_RAIDS[0]["id"] in Game.events_done and not main.trigger_town_raid(Game.TOWN_RAIDS[0]),
+		"each town raid event only happens once")
+
+	# Town raids only come from the event table: none on ordinary days.
+	Game.events_done.clear()
+	var event_days := Game.TOWN_RAIDS.map(func(e): return e["day"])
+	var surprise := false
+	var on_cue := 0
+	Game.day = 1
+	for i in 15:
+		main._end_day("test")
+		if not main.town_raid.is_empty():
+			if Game.day in event_days:
+				on_cue += 1
+			else:
+				surprise = true
+			Game.events_done.append(main.town_raid["id"])
+		main.raid_tonight = false
+	check(not surprise and on_cue == Game.TOWN_RAIDS.size(), "town raids happen only on their event days (%d of %d)" % [on_cue, Game.TOWN_RAIDS.size()])
+
+	# A raid with targets goes for those buildings first.
+	var gang: Dictionary = Game.TOWN_RAIDS[1]
+	var picky = _spawn_thief(main, con.buildings["cottage_west"].base + Vector2(0, 10), 3)
+	picky.mode = "town"
+	picky.targets = gang["targets"]
+	check(picky.nearest_building(picky.global_position).kind in gang["targets"], "targeted bandits go for their target, not the nearest house")
+	picky.remove_from_group("enemies")
+	picky.queue_free()
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)

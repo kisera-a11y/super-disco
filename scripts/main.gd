@@ -76,8 +76,8 @@ var tick_timer := 0.0
 var raid_tonight := false
 var raid_warned := false
 var raid_started := false
-## Bandits attack the town some nights instead of the farm.
-var town_raid_tonight := false
+## Tonight's scripted town raid (an entry of Game.TOWN_RAIDS), or {} for none.
+var town_raid: Dictionary = {}
 var town_raid_warned := false
 var town_raid_started := false
 ## Y-sorted layer holding everything that stands on the ground.
@@ -571,10 +571,10 @@ func _advance_clock(mins: int) -> void:
 	if raid_tonight and not raid_started and Game.minutes >= RAID_START:
 		raid_started = true
 		_start_raid()
-	if town_raid_tonight and not town_raid_warned and Game.minutes >= RAID_WARNING:
+	if not town_raid.is_empty() and not town_raid_warned and Game.minutes >= RAID_WARNING:
 		town_raid_warned = true
-		Game.notify("A messenger runs up: bandits are heading for the town tonight! Defend it after dark.")
-	if town_raid_tonight and not town_raid_started and Game.minutes >= RAID_START:
+		Game.notify(town_raid["warning"])
+	if not town_raid.is_empty() and not town_raid_started and Game.minutes >= RAID_START:
 		town_raid_started = true
 		_start_town_raid()
 	_update_tint()
@@ -623,9 +623,35 @@ func _start_raid() -> void:
 	Game.notify("Hooded thieves are raiding the farm! Grab your sword (4)!")
 
 
+## Sets up a town raid event for tonight (story code can call this; the
+## TOWN_RAIDS table schedules the rest by day). Returns false if it can't:
+## it already happened, or it's too late tonight.
+func trigger_town_raid(event: Dictionary) -> bool:
+	if event["id"] in Game.events_done or Game.minutes >= RAID_START:
+		return false
+	town_raid = event
+	town_raid_warned = false
+	town_raid_started = false
+	# The farm is left alone on a night the town is hit.
+	raid_tonight = false
+	if Game.minutes >= RAID_WARNING:
+		town_raid_warned = true
+		Game.notify(event["warning"])
+	return true
+
+
+## The town raid event scheduled for `day`, or {}.
+func _town_raid_on(day: int) -> Dictionary:
+	for event in Game.TOWN_RAIDS:
+		if event["day"] == day and not event["id"] in Game.events_done:
+			return event
+	return {}
+
+
 ## Bandits come into town from the west road, the east side and the south.
 func _start_town_raid() -> void:
-	var count := mini(2 + Game.day / 4, 6)
+	Game.events_done.append(town_raid["id"])
+	var count: int = town_raid["bandits"]
 	var o := TOWN_ORIGIN
 	var w := TOWN_SIZE.x * TILE
 	var h := TOWN_SIZE.y * TILE
@@ -644,9 +670,10 @@ func _start_town_raid() -> void:
 		bandit.player = player
 		bandit.position = pos
 		bandit.speed = 55.0 + Game.day * 2.0
-		bandit.max_hp = 3 + int((Game.day - 1) / 4.0)
+		bandit.max_hp = town_raid["hp"] if town_raid["hp"] > 0 else 3 + int((Game.day - 1) / 4.0)
+		bandit.targets = town_raid["targets"]
 		world.add_child(bandit)
-	Game.notify("Bandits are attacking the town! Go and drive them off before they wreck the houses!")
+	Game.notify(town_raid["arrive"])
 
 
 func _on_interact(cell: Vector2i) -> void:
@@ -973,9 +1000,10 @@ func _end_day(reason: String) -> void:
 	raid_tonight = Game.day >= 2 and (Game.day % 3 == 0 or rng.randf() < 0.3)
 	raid_warned = false
 	raid_started = false
-	town_raid_tonight = Game.day >= 3 and not raid_tonight and rng.randf() < 0.35
-	town_raid_warned = false
-	town_raid_started = false
+	town_raid = {}
+	var event := _town_raid_on(Game.day)
+	if not event.is_empty():
+		trigger_town_raid(event)
 	_update_tint()
 
 	var text := "%s Day %d." % [reason, Game.day]

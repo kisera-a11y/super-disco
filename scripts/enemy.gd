@@ -24,6 +24,8 @@ var player: Node2D
 var mode := "farm"
 ## The building a town thief is hacking at.
 var target_building: Node = null
+## Town buildings (kinds) this thief goes for first; empty = the nearest any.
+var targets: Array = []
 var max_hp := 3
 var hp := 3
 var speed := 60.0
@@ -131,16 +133,21 @@ func _town_behaviour(delta: float) -> void:
 	queue_redraw()
 
 
-## The nearest town building still standing, or null.
+## The nearest town building still standing (one of `targets` if any of those
+## are still up), or null.
 func nearest_building(from: Vector2) -> Node:
+	var standing: Array = get_tree().get_nodes_in_group("structures").filter(
+		func(s): return s.is_town() and s.state == "built")
+	var wanted: Array = standing.filter(func(s): return s.kind in targets)
+	if not wanted.is_empty():
+		standing = wanted
 	var best: Node = null
 	var best_d := INF
-	for s in get_tree().get_nodes_in_group("structures"):
-		if s.is_town() and s.state == "built":
-			var d := from.distance_to(s.base)
-			if d < best_d:
-				best = s
-				best_d = d
+	for s in standing:
+		var d: float = from.distance_to(s.base)
+		if d < best_d:
+			best = s
+			best_d = d
 	return best
 
 

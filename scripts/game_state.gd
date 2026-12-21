@@ -152,6 +152,21 @@ const CHICK_GROW_DAYS := 4
 const TREE_WOOD := 4
 const STUMP_WOOD := 1
 
+## Town raids are scripted events, never random. Each fires on its `day` (or
+## when story code calls main.trigger_town_raid with it), once.
+##   bandits: how many come.  hp: their health (0 = the usual for that day).
+##   targets: buildings they go for first (empty = whatever's nearest).
+##   warning: said at 16:00.  arrive: said when they turn up at 19:00.
+## Placeholder events until the story is written.
+const TOWN_RAIDS := [
+	{"id": "bandit_scouts", "day": 5, "bandits": 2, "hp": 0, "targets": [],
+		"warning": "A messenger runs up: bandit scouts were seen on the road. They'll test the town tonight!",
+		"arrive": "Bandit scouts are prowling the town! Drive them off before they wreck the houses!"},
+	{"id": "bandit_gang", "day": 12, "bandits": 4, "hp": 0, "targets": ["inn", "windmill"],
+		"warning": "Ronan sends word: a bandit gang is coming for the inn and the windmill tonight!",
+		"arrive": "The bandit gang is in town, heading for the inn and the windmill!"},
+]
+
 const DAY_START := 6 * 60
 const DAY_END := 24 * 60
 
@@ -188,6 +203,8 @@ var fodder := 0
 var incubating: Array[int] = []
 ## Value of goods put in the shipping bin today; paid out the next morning.
 var shipped_value := 0
+## Ids of town raid events that have already happened.
+var events_done: Array[String] = []
 
 
 func notify(text: String) -> void:
