@@ -282,6 +282,43 @@ func _ready() -> void:
 	check(blocked > 100 and blocked < 180, "lowered warden's shield auto-blocks ~35%% (%d/400)" % blocked)
 	Game.health = 10
 
+	# --- Action poses ----------------------------------------------------------
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.free()
+	player.invulnerable = 0.0
+	player.swing_time = 0.0
+	player.global_position = Vector2(400, 300)
+	await get_tree().physics_frame
+	check(player.pose == "", "walking sprite when idle")
+	var expected := {Vector2.RIGHT: "pose_side_attack", Vector2.LEFT: "pose_side_attack",
+		Vector2.DOWN: "pose_down_attack", Vector2.UP: "pose_up"}
+	Game.weapon = "steel_sword"
+	for f in expected:
+		player.facing = f
+		player.action_cooldown = 0.0
+		player.attack()
+		await get_tree().physics_frame
+		check(player.pose == expected[f] and player.weapon_sprite.visible
+			and player.weapon_sprite.position.distance_to(player.anchor("hand")) < 0.5,
+			"%s attack uses %s with the sword in hand" % [f, expected[f]])
+	player.swing_time = 0.0
+	player.facing = Vector2.RIGHT
+	Game.weapon = "bow"
+	player.attack()
+	await get_tree().physics_frame
+	check(player.pose == "pose_bow_side" and not player.weapon_sprite.visible, "side bow shot uses the bow pose")
+	player.swing_time = 0.0
+	Game.weapon = "rusty_sword"
+	await get_tree().physics_frame
+	Input.action_press("block")
+	await get_tree().physics_frame
+	check(player.pose == "pose_block" and player.shield_sprite.visible
+		and player.shield_sprite.position.distance_to(player.anchor("shield")) < 0.5,
+		"blocking uses the shield pose with the shield on his arm")
+	Input.action_release("block")
+	await get_tree().physics_frame
+	check(player.pose == "" and not player.shield_sprite.visible, "lowering the shield returns to the walking sprite")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

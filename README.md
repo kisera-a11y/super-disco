@@ -86,6 +86,17 @@ Stats live in `SHIELDS` in `scripts/game_state.gd`.
 
 ![Shields](docs/forge_shields.png)
 
+## Action poses
+
+When attacking or blocking, the farmer switches to poses taken from the
+"Character Weapon Mockups" on the weapons sheet, and the equipped weapon or
+shield is attached to his hand:
+
+![Action poses](docs/action_poses.png)
+
+Top: sword right, down, up, left; spear; axe; bow (side pose). Bottom: bow down,
+greatsword up; blocking with each shield (down, right, left, up).
+
 ## Project layout
 
 ```
@@ -96,6 +107,7 @@ scripts/farm.gd         field grid: till / water / plant / harvest
 scripts/player.gd       farmer movement, tools, sword
 scripts/enemy.gd        hooded thief AI
 scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
+scripts/pose_data.gd    generated: action pose sizes and hand / shield anchor points
 scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
 scripts/arrow.gd        bow projectile
 scripts/hud.gd          on-screen status
@@ -110,7 +122,9 @@ tests/smoke_test.tscn   headless logic test
 
 Sprites are cut out of the sheets in `art/source/` by `tools/slice_sprites.py`
 (it needs Pillow, NumPy and SciPy). To add a sprite, add its bounding box on the
-sheet and target height to `SPRITES` in that script (rooms go in `INTERIORS`;
+sheet and target height to `SPRITES` in that script (action poses go in
+`POSES`, with boxes to erase the mockup's own weapon and the hand/shield anchor
+points; rooms go in `INTERIORS`;
 their furniture collision boxes live in `_build_interiors()` in `scripts/main.gd`,
 in the room image's pixel coordinates), then run:
 

@@ -12,8 +12,15 @@ const SPEED := 140.0
 const BLOCK_SPEED := 0.5
 const WALK_FPS := 8.0
 const ArrowScript := preload("res://scripts/arrow.gd")
-## Where the weapon is held, relative to the player's feet.
-const HAND := Vector2(0, -12)
+const PoseData := preload("res://scripts/pose_data.gd")
+## Action poses (from the weapon mockups); see tools/slice_sprites.py.
+const POSE_TEX := {
+	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
+	"pose_down_attack": preload("res://assets/sprites/pose_down_attack.png"),
+	"pose_up": preload("res://assets/sprites/pose_up.png"),
+	"pose_block": preload("res://assets/sprites/pose_block.png"),
+	"pose_bow_side": preload("res://assets/sprites/pose_bow_side.png"),
+}
 
 const TEX := {
 	"down": preload("res://assets/sprites/player_down.png"),
@@ -49,6 +56,9 @@ var rng := RandomNumberGenerator.new()
 var sprite: Sprite2D
 var weapon_sprite: Sprite2D
 var shield_sprite: Sprite2D
+## Current action pose ("" while walking/standing) and the hand's local position.
+var pose := ""
+var hand_pos := Vector2(0, -12)
 
 
 func _ready() -> void:
@@ -125,11 +135,27 @@ func _handle_actions() -> void:
 		interact_requested.emit(target_cell())
 
 
+## The action pose for what the farmer is doing right now, or "".
+func current_pose() -> String:
+	if blocking:
+		return "pose_up" if facing == Vector2.UP else "pose_block"
+	if swing_time > 0.0:
+		if facing == Vector2.UP:
+			return "pose_up"
+		if facing == Vector2.DOWN:
+			return "pose_down_attack"
+		return "pose_bow_side" if swing_kind == "bow" else "pose_side_attack"
+	return ""
+
+
 func _update_sprite(moving: bool) -> void:
 	var frame := int(walk_time * WALK_FPS)
 	var tex: Texture2D
 	var bob := 0.0
-	if facing.x != 0:
+	pose = current_pose()
+	if pose != "":
+		tex = POSE_TEX[pose]
+	elif facing.x != 0:
 		tex = TEX["walk_side"][frame % 3] if moving else TEX["side"]
 	elif facing == Vector2.UP:
 		tex = TEX["up"]
@@ -141,6 +167,18 @@ func _update_sprite(moving: bool) -> void:
 	# Anchor the sprite's feet at the collision circle.
 	sprite.position = Vector2(0, 13 - tex.get_height() / 2.0 + bob)
 	sprite.visible = not (invulnerable > 0.0 and int(invulnerable * 20) % 2 == 0)
+	if pose != "":
+		hand_pos = anchor("hand")
+
+
+## Local position of a pose attachment point ("hand", "shield"), honouring flips.
+func anchor(key: String) -> Vector2:
+	var data: Dictionary = PoseData.POSES[pose]
+	var size: Vector2 = data["size"]
+	var p: Vector2 = data[key]
+	if sprite.flip_h:
+		p.x = size.x - p.x
+	return sprite.position - size / 2.0 + p
 
 
 func target_cell() -> Vector2i:
@@ -192,46 +230,48 @@ func attack() -> void:
 			enemy.hit(w["damage"], facing, w["knockback"])
 
 
-## Positions the held weapon for the current swing.
+## Puts the weapon in the farmer's hand for the current swing.
 func _update_weapon() -> void:
-	weapon_sprite.visible = swing_time > 0.0 and sprite.visible
+	# The bow pose already has the bow drawn into it when shooting sideways.
+	weapon_sprite.visible = swing_time > 0.0 and sprite.visible and pose != "pose_bow_side"
 	if not weapon_sprite.visible:
 		return
 	var t := 1.0 - swing_time / swing_total  # 0 -> 1 over the swing
 	var aim := facing.angle()
 	var h := weapon_sprite.texture.get_height()
-	# Sprites point up; rotate so the tip points along `angle`, pivoting at the grip.
-	weapon_sprite.offset = Vector2(0, -h / 2.0 + 4)
+	# Weapon sprites point up; rotate so the tip points along `aim`, pivoting at the grip.
+	weapon_sprite.offset = Vector2(0, -h / 2.0 + 5)
 	weapon_sprite.flip_h = false
+	weapon_sprite.position = hand_pos
 	match swing_kind:
 		"slash":
+			# Raised behind, then swept through to the other side.
 			var side := -1.0 if facing.x < 0 else 1.0
-			weapon_sprite.rotation = aim + PI / 2 + lerpf(-swing_arc, swing_arc, t) * side
-			weapon_sprite.position = HAND + facing * 4
+			weapon_sprite.rotation = aim + PI / 2 + lerpf(-swing_arc - 0.4, swing_arc, ease(t, 0.5)) * side
 		"thrust":
 			weapon_sprite.rotation = aim + PI / 2
-			weapon_sprite.position = HAND + facing * (sin(t * PI) * 18.0 - 6.0)
+			weapon_sprite.position = hand_pos + facing * (sin(t * PI) * 14.0 - 4.0)
 		"bow":
 			# The sprite's curve faces left; flip so it bows away from the farmer.
 			weapon_sprite.offset = Vector2.ZERO
 			weapon_sprite.flip_h = true
 			weapon_sprite.rotation = aim
-			weapon_sprite.position = HAND + facing * 10
-	# Behind the farmer when swinging away from the camera.
-	move_child(weapon_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
+	# Seen from behind, the weapon is in front of him (away from the camera).
+	move_child(weapon_sprite, 0 if facing == Vector2.UP and swing_kind != "slash" else get_child_count() - 1)
 
 
-## Shows the shield held up in front while blocking.
+## Puts the shield on the farmer's arm while blocking.
 func _update_shield() -> void:
 	shield_sprite.visible = blocking and sprite.visible
 	if not shield_sprite.visible:
 		return
 	shield_sprite.texture = load("res://assets/sprites/shield_%s.png" % Game.shield)
-	shield_sprite.position = HAND + Vector2(0, 4) + facing * 9
-	# Seen edge-on from the side.
-	shield_sprite.scale = Vector2(0.6, 1.0) if facing.x != 0 else Vector2.ONE
+	shield_sprite.position = anchor("shield")
+	shield_sprite.flip_h = sprite.flip_h
+	# Matches the size of the shield drawn in the mockup pose; smaller on the back view.
+	shield_sprite.scale = Vector2.ONE * (0.75 if facing == Vector2.UP else 0.9)
 	shield_sprite.modulate = Color(2.2, 2.2, 1.8) if block_flash > 0.0 else Color.WHITE
-	move_child(shield_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
+	move_child(shield_sprite, get_child_count() - 1)
 
 
 ## True if the equipped shield stops a hit coming from `from`.
@@ -279,10 +319,10 @@ func _draw() -> void:
 		var from := a - swing_arc * side
 		var to := a + lerpf(-swing_arc, swing_arc, t) * side
 		var r: float = Game.weapon_data()["reach"] - 6.0
-		draw_arc(HAND, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)
+		draw_arc(hand_pos, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)
 	if block_flash > 0.0:
 		# Spark where the blow landed on the shield.
-		var c := HAND + Vector2(0, 4) + facing * 16
+		var c := (anchor("shield") if pose in ["pose_block", "pose_up"] else hand_pos) + facing * 8
 		var k := block_flash / 0.25
 		for i in 6:
 			var d := Vector2.RIGHT.rotated(i * TAU / 6.0 + facing.angle())
