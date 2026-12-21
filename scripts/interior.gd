@@ -70,6 +70,11 @@ func to_px(rect: Rect2) -> Rect2:
 	return Rect2(origin + rect.position * room_scale, rect.size * room_scale)
 
 
+## A point in the room picture's pixels, in world coordinates.
+func point(img_px: Vector2) -> Vector2:
+	return global_position + origin + img_px * room_scale
+
+
 func spot(spot_name: String) -> Vector2:
 	return global_position + spots[spot_name]
 

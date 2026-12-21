@@ -99,7 +99,9 @@ func _ready() -> void:
 	player.global_position = main.interiors["shop"].spot("counter")
 	main._on_interact(Vector2i.ZERO)
 	var seed_menu = main.hud.seed_menu
-	check(seed_menu.visible and player.frozen, "shop counter opens the seed menu")
+	check(main.hud.dialogue.visible and main.hud.dialogue.name_label.text == "Tessa", "the shop counter starts a chat with Tessa")
+	_pick_option(main, "Buy seeds")
+	check(seed_menu.visible and player.frozen and not main.hud.dialogue.visible, "choosing Buy seeds opens the seed menu")
 	Game.gold = 200
 	Game.day = 57  # Fall 1: carrots, cabbage and corn are all in season
 	var carrots_before: int = Game.seeds["carrot"]
@@ -175,7 +177,8 @@ func _ready() -> void:
 	player.global_position = main.interiors["smithy"].spot("anvil")
 	main._on_interact(Vector2i.ZERO)
 	var menu = main.hud.weapon_menu
-	check(menu.visible and player.frozen, "anvil opens the weapon menu and freezes the farmer")
+	_pick_option(main, "See weapons")
+	check(menu.visible and player.frozen, "the anvil, then See weapons, opens Ronan's menu and freezes the farmer")
 	Game.gold = 100
 	menu.choose("greatsword")
 	check("greatsword" not in Game.owned_weapons and Game.gold == 100, "can't buy without enough gold")
@@ -984,6 +987,97 @@ func _ready() -> void:
 		"the land takes on fall colours (stand-in shader until there's seasonal art)")
 	Game.day = 1
 
+	# Townsfolk: where they are through the day.
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.remove_from_group("enemies")
+		e.queue_free()
+	for tb in con.buildings.values():
+		if tb.is_town() and tb.state != "built":
+			tb.state = "built"
+			tb.refresh()
+			main.doors[tb.kind] = tb.door_position()
+	var folk = main.townsfolk
+	var lila = folk.people["lila"]
+	var tessa = folk.people["tessa"]
+	check(folk.people.size() == 4, "four townsfolk: Lila, Ardan, Tessa and Ronan")
+	Game.minutes = 7 * 60
+	folk.place_everyone()
+	check(lila.area == "cottage_west" and tessa.area == "shop" and folk.people["ardan"].area == "church"
+		and folk.people["ronan"].area == "smithy", "early morning: everyone's at home or at work")
+	Game.minutes = 8 * 60
+	for i in 60 * 8:
+		await get_tree().physics_frame
+	check(lila.area == "town" and lila.global_position.distance_to(folk.place_point("lila_garden")) < 2.0,
+		"at 8:00 Lila walks out of her cottage to her garden")
+	Game.minutes = 18 * 60
+	for i in 60 * 10:
+		await get_tree().physics_frame
+	check(tessa.area == "inn", "at 18:00 Tessa walks from the shop to the inn")
+
+	# The shop is shut while Tessa's away.
+	main._enter("shop")
+	player.global_position = main.interiors["shop"].spot("counter")
+	main._on_interact(Vector2i.ZERO)
+	check(not main.hud.dialogue.visible and not main.hud.seed_menu.visible, "the shop is closed in the evening")
+	main._exit_building()
+	main.go_to_town()
+
+	# Talking and gifts.
+	Game.minutes = 10 * 60
+	folk.place_everyone()
+	Game.met.clear()
+	Game.friendship.clear()
+	Game.talked_today.clear()
+	Game.gifted_today.clear()
+	player.global_position = lila.global_position + Vector2(0, -20)
+	main._on_interact(Vector2i.ZERO)
+	check(main.hud.dialogue.visible and main.hud.dialogue.name_label.text == "Lila", "E next to Lila starts a chat")
+	check(main.hud.dialogue.text_label.text == main.TownsfolkData.LINES["lila"]["first"][0], "she introduces herself the first time")
+	check(Game.friendship["lila"] == Game.FRIEND_TALK and "lila" in Game.met, "chatting raises friendship")
+	main.hud.dialogue.close()
+	main.talk("lila")
+	check(Game.friendship["lila"] == Game.FRIEND_TALK, "only the first chat each day counts")
+	check(main.hud.dialogue.text_label.text != main.TownsfolkData.LINES["lila"]["first"][0], "after that she says other things")
+	Game.produce["strawberry"] = 2
+	_pick_option(main, "Give a gift")
+	_pick_option(main, "Strawberry (2)")
+	check(Game.produce["strawberry"] == 1 and Game.friendship["lila"] == Game.FRIEND_TALK + Game.FRIEND_GIFT["love"],
+		"Lila loves strawberries")
+	check(main.hud.dialogue.text_label.text == main.TownsfolkData.LINES["lila"]["love"], "and says so")
+	main.hud.dialogue.close()
+	check(Game.give_gift("lila", "strawberry", main.TownsfolkData.PEOPLE) == "", "one gift per person per day")
+	check(Game.give_gift("ronan", "strawberry", main.TownsfolkData.PEOPLE) == "dislike" and Game.friendship["ronan"] == 0,
+		"Ronan dislikes strawberries (friendship can't go below zero)")
+	Game.friendship["lila"] = 450
+	check(Game.hearts("lila") == 4, "100 points per heart")
+	main.talk("lila")
+	check(main.hud.dialogue.hearts_label.text.begins_with("♥♥♥♥♡"), "the chat box shows her hearts")
+	main.hud.dialogue.close()
+	check(not player.frozen, "closing the chat lets you move again")
+
+	# Raids: everyone outdoors hides at home; a wrecked home sends them to the inn.
+	check(lila.area == "town", "Lila is out in the square at 10:00")
+	var raider = _spawn_thief(main, main.TOWN_ORIGIN + Vector2(100, 420), 3)
+	raider.mode = "town"
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(lila.area == "cottage_west", "bandits in town send Lila indoors")
+	con.buildings["cottage_west"].damage(99)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(lila.area == "inn", "with her cottage wrecked, she shelters at the inn")
+	main.talk("lila")
+	check(main.hud.dialogue.text_label.text == main.TownsfolkData.LINES["lila"]["home_ruined"][0], "and talks about her cottage")
+	main.hud.dialogue.close()
+	var f_before: int = Game.friendship["ardan"] if Game.friendship.has("ardan") else 0
+	main.town_raid_started = true
+	main.town_raid_cleared = false
+	raider.remove_from_group("enemies")
+	raider.queue_free()
+	main._advance_clock(10)
+	check(main.town_raid_cleared and Game.friendship["ardan"] == f_before + Game.FRIEND_DEFENDED,
+		"driving off the bandits makes the whole town grateful")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
@@ -997,3 +1091,13 @@ func _spawn_thief(main: Node, pos: Vector2, hp: int) -> Node:
 	thief.position = pos
 	main.world.add_child(thief)
 	return thief
+
+
+## Picks the dialogue option with this label.
+func _pick_option(main: Node, label: String) -> void:
+	var box = main.hud.dialogue
+	for i in box.options.size():
+		if box.options[i]["label"] == label:
+			box.choose(i)
+			return
+	print("no option ", label)

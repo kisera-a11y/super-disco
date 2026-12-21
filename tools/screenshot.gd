@@ -8,7 +8,7 @@ extends Node
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
-##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) | map (whole town) | raid (bandits, a wrecked cottage)] \
+##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points] | map (whole town) | raid (bandits, a wrecked cottage)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -246,6 +246,16 @@ func _ready() -> void:
 				bandit.speed = 0.0
 				bandit.position = inn.base + off
 				main.world.add_child(bandit)
+		main.townsfolk.place_everyone()
+		var talk_to := OS.get_environment("SHOT_TALK")
+		if talk_to != "":
+			var npc = main.townsfolk.people[talk_to]
+			main.player.global_position = npc.global_position + Vector2(-30, -12)
+			main.player.facing = Vector2.RIGHT
+			if OS.get_environment("SHOT_FRIEND") != "":
+				Game.friendship[talk_to] = int(OS.get_environment("SHOT_FRIEND"))
+				Game.met.append(talk_to)
+			main.talk(talk_to)
 		for i in 4:
 			await get_tree().physics_frame
 		main._follow_player(true)

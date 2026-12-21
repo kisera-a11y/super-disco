@@ -223,6 +223,15 @@ var incubating: Array[int] = []
 var shipped_value := 0
 ## Ids of town raid events that have already happened.
 var events_done: Array[String] = []
+## The last day bandits came into town (0 = never).
+var last_town_raid_day := 0
+
+## Friendship with each townsperson: 0-1000 points, 100 per heart.
+var friendship := {}
+## Who you've talked to / given a gift to today.
+var talked_today: Array[String] = []
+var gifted_today: Array[String] = []
+var met: Array[String] = []
 
 
 func notify(text: String) -> void:
@@ -282,6 +291,55 @@ func season_material_for(sprite_name: String) -> Material:
 	season_material.set_shader_parameter("desaturate", look["desaturate"])
 	season_material.set_shader_parameter("snow", look["snow"])
 	return season_material
+
+
+## Friendship points for chatting (once a day) and for gifts.
+const FRIEND_TALK := 10
+const FRIEND_GIFT := {"love": 80, "like": 45, "neutral": 20, "dislike": -20}
+const FRIEND_MAX := 1000
+## Everyone in town is grateful when you drive off a raid.
+const FRIEND_DEFENDED := 30
+
+
+func hearts(person: String) -> int:
+	return friendship.get(person, 0) / 100
+
+
+func add_friendship(person: String, points: int) -> void:
+	friendship[person] = clampi(friendship.get(person, 0) + points, 0, FRIEND_MAX)
+
+
+## A chat: friendship goes up the first time each day. Returns true if it counted.
+func chat(person: String) -> bool:
+	if person in talked_today:
+		return false
+	talked_today.append(person)
+	add_friendship(person, FRIEND_TALK)
+	return true
+
+
+## How `person` feels about `item`: "love", "like", "neutral" or "dislike".
+func gift_reaction(person: String, item: String, people: Dictionary) -> String:
+	var who: Dictionary = people[person]
+	if item in who["loves"]:
+		return "love"
+	if item in who["likes"]:
+		return "like"
+	if item in who["dislikes"]:
+		return "dislike"
+	return "neutral"
+
+
+## Gives one `item` from the basket. Returns the reaction, or "" if it can't
+## be given (already gave a gift today, or none in the basket).
+func give_gift(person: String, item: String, people: Dictionary) -> String:
+	if person in gifted_today or produce.get(item, 0) <= 0:
+		return ""
+	produce[item] -= 1
+	gifted_today.append(person)
+	var reaction := gift_reaction(person, item, people)
+	add_friendship(person, FRIEND_GIFT[reaction])
+	return reaction
 
 
 func crop_name(crop: String) -> String:

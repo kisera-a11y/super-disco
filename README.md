@@ -54,6 +54,36 @@ Follow the lane east off the farm (there's a signpost at the edge) and the scree
 
 ![Bandits at the inn, a wrecked cottage](docs/town_raid.png)
 
+## Townsfolk
+
+![Chatting with Lila](docs/talk_lila.png)
+
+Four people live in town, each with a portrait and walking sprites from the character sheet:
+
+| Who | Lives | Day |
+| --- | --- | --- |
+| **Lila** | West Cottage | Garden 8:00, the square 10:00, outside the shop 13:00, the windmill 15:00, the inn 18:00, home 21:00 |
+| **Ardan** | The Chapel | Chapel steps 9:00, the square 11:00, chapel 13:00, by the windmill 17:00, the inn 19:00, chapel 21:00 |
+| **Tessa** | Seed Shop | Behind the counter 6:00 to 18:00, the inn 18:00, back at the shop 21:00 |
+| **Ronan** | The Forge | At the anvil 6:00 to 18:00, the inn 18:00, back at the forge 21:00 |
+
+They walk the town's roads between places and go in and out of buildings through their doors. The East Cottage is empty for now.
+
+- **Talking:** press E next to someone (or at the counter/anvil for Tessa and Ronan). Their portrait, name and friendship hearts come up with what they have to say, which depends on the season, recent raids, how well you know them, and the day. The clock stops while you talk.
+- **Shopping:** the seed shop and the forge only open while Tessa and Ronan are at work (6:00 to 18:00). Talk to them at the counter and pick **Buy seeds** or **See weapons**.
+- **Friendship:** up to 10 hearts (100 points each). Chatting the first time each day gives +10. Driving off a town raid gives everyone +30.
+- **Gifts:** once a day per person, pick **Give a gift** and choose something from your basket (crops, eggs, milk). Loved gifts give +80, liked +45, others +20, disliked ones -20.
+
+| Who | Loves | Likes | Dislikes |
+| --- | --- | --- | --- |
+| Lila | Strawberry | Tomato, cabbage, eggs | Potato |
+| Ardan | Rich milk | Milk, cabbage, potato | Corn |
+| Tessa | Corn | Carrot, turnip, strawberry | Milk |
+| Ronan | Potato | Eggs, corn, milk | Strawberry |
+
+- **Raids:** when bandits come into town, everyone outdoors hurries home. If someone's home is wrecked, they stay at the inn until you rebuild it.
+- **Editing:** schedules, places, likes and every line of dialogue are plain data in `scripts/townsfolk_data.gd`. The dialogue is placeholder writing for now, ready to be replaced as the story takes shape.
+
 ## How to play
 
 | Key | Action |
@@ -277,6 +307,10 @@ scripts/enemy.gd        hooded thief AI
 scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
 scripts/pose_data.gd    generated: action pose sizes and hand / shield anchor points
 scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
+scripts/townsfolk.gd    townsfolk: schedules, walking routes, raids, picking lines
+scripts/townsfolk_data.gd  townsfolk places, schedules, likes and dialogue (edit me)
+scripts/npc.gd          one townsperson (walking, doors, sprites)
+scripts/dialogue_box.gd chat box: portrait, hearts, line, choices
 scripts/arrow.gd        bow projectile
 scripts/fences.gd       placed fences and gates: building, preview, removal, linking
 scripts/fence.gd        one fence or gate piece (gate opens for the farmer)

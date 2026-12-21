@@ -65,6 +65,28 @@ SPRITES = {
     "windmill": ("town", (958, 35, 1083, 304), 216),
     # Blacksmith NPC (Ronan)
     "smith": ("characters", (299, 695, 380, 816), 50),
+    # Townsfolk: standing facing down/up, side (faces left) and a walking frame.
+    "npc_lila_down": ("characters", (1065, 33, 1140, 154), 50),
+    "npc_lila_up": ("characters", (1178, 36, 1243, 153), 50),
+    "npc_lila_side": ("characters", (1282, 33, 1341, 154), 50),
+    "npc_lila_walk": ("characters", (1275, 165, 1350, 268), 46),
+    "npc_ardan_down": ("characters", (293, 388, 374, 502), 52),
+    "npc_ardan_up": ("characters", (404, 391, 476, 502), 52),
+    "npc_ardan_side": ("characters", (509, 391, 569, 502), 52),
+    "npc_ardan_walk": ("characters", (403, 519, 479, 640), 54),
+    "npc_tessa_down": ("characters", (1072, 392, 1139, 507), 46),
+    "npc_tessa_up": ("characters", (1072, 392, 1139, 507), 46),
+    "npc_tessa_side": ("characters", (1177, 527, 1241, 643), 46),
+    "npc_tessa_walk": ("characters", (1265, 525, 1348, 643), 46),
+    "npc_ronan_down": ("characters", (300, 696, 379, 814), 50),
+    "npc_ronan_up": ("characters", (408, 696, 483, 814), 50),
+    "npc_ronan_side": ("characters", (402, 828, 484, 942), 50),
+    "npc_ronan_walk": ("characters", (520, 831, 594, 942), 48),
+    # Dialogue portraits (the painted busts, without their name banners).
+    "portrait_lila": ("characters", (772, 13, 1041, 285), 150),
+    "portrait_ardan": ("characters", (11, 368, 274, 605), 150),
+    "portrait_tessa": ("characters", (789, 367, 1041, 605), 150),
+    "portrait_ronan": ("characters", (10, 678, 273, 940), 150),
     # Weapons, upright (blade/tip pointing up). Held in hand and shown in menus.
     "weapon_rusty_sword": ("weapons", (28, 133, 77, 290), 30),
     "weapon_steel_sword": ("weapons", (134, 127, 177, 291), 32),

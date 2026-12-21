@@ -57,6 +57,8 @@ const WoodlandScript := preload("res://scripts/woodland.gd")
 const QuarryScript := preload("res://scripts/quarry.gd")
 const ConstructionScript := preload("res://scripts/construction.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
+const TownsfolkScript := preload("res://scripts/townsfolk.gd")
+const TownsfolkData := preload("res://scripts/townsfolk_data.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const COBBLE := preload("res://assets/sprites/cobble.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
@@ -80,6 +82,9 @@ var raid_started := false
 var town_raid: Dictionary = {}
 var town_raid_warned := false
 var town_raid_started := false
+## Set once the bandits of tonight's raid have all been driven off.
+var town_raid_cleared := false
+var townsfolk: Node
 ## Y-sorted layer holding everything that stands on the ground.
 var world: Node2D
 var camera: Camera2D
@@ -149,6 +154,9 @@ func _ready() -> void:
 	for kind in TOWN_BUILDINGS:
 		var b: Node = construction.add_town_building(kind, TOWN_ORIGIN + TOWN_BUILDINGS[kind])
 		doors[kind] = b.door_position()
+	townsfolk = TownsfolkScript.new()
+	add_child(townsfolk)
+	townsfolk.setup(self)
 
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -164,6 +172,7 @@ func _ready() -> void:
 	hud.weapon_menu.closed.connect(func(): player.frozen = false)
 	hud.seed_menu.closed.connect(func(): player.frozen = false)
 	hud.livestock_menu.closed.connect(func(): player.frozen = false)
+	hud.dialogue.closed.connect(func(): player.frozen = false)
 	hud.livestock_menu.animals_changed.connect(_refresh_animals)
 
 	_enter("house", false)
@@ -348,7 +357,6 @@ func _build_interiors() -> void:
 				Rect2(13, 95, 18, 97), Rect2(115, 115, 20, 77), Rect2(66, 132, 32, 30),
 			],
 			"spots": {"counter": Vector2(50, 96)},
-			"npcs": [{"sprite": "shopkeeper", "at": Vector2(98, 76)}],
 		},
 		"barn": {
 			"title": "Barn",
@@ -389,7 +397,6 @@ func _build_interiors() -> void:
 				Rect2(100, 143, 35, 55),
 			],
 			"spots": {"anvil": Vector2(75, 152)},
-			"npcs": [{"sprite": "smith", "at": Vector2(75, 112)}],
 		},
 		"inn": {
 			"title": "The Inn",
@@ -586,8 +593,8 @@ func _add_wall(rect: Rect2) -> void:
 
 
 func _process(delta: float) -> void:
-	# The overworld clock is paused while inside a building.
-	if not outdoors():
+	# The overworld clock is paused while inside a building, and while talking.
+	if not outdoors() or hud.dialogue.visible:
 		return
 	tick_timer += delta
 	while tick_timer >= SECONDS_PER_TICK:
@@ -609,6 +616,10 @@ func _advance_clock(mins: int) -> void:
 	if not town_raid.is_empty() and not town_raid_started and Game.minutes >= RAID_START:
 		town_raid_started = true
 		_start_town_raid()
+	if town_raid_started and not town_raid_cleared and not townsfolk.raid_on():
+		town_raid_cleared = true
+		townsfolk.thank_defender()
+		Game.notify("The bandits are gone! The town is safe, and the townsfolk are grateful.")
 	_update_tint()
 	if Game.minutes >= Game.DAY_END:
 		_end_day("It's midnight... you collapsed from exhaustion.")
@@ -664,6 +675,7 @@ func trigger_town_raid(event: Dictionary) -> bool:
 	town_raid = event
 	town_raid_warned = false
 	town_raid_started = false
+	town_raid_cleared = false
 	# The farm is left alone on a night the town is hit.
 	raid_tonight = false
 	if Game.minutes >= RAID_WARNING:
@@ -683,6 +695,7 @@ func _town_raid_on(day: int) -> Dictionary:
 ## Bandits come into town from the west road, the east side and the south.
 func _start_town_raid() -> void:
 	Game.events_done.append(town_raid["id"])
+	Game.last_town_raid_day = Game.day
 	var count: int = town_raid["bandits"]
 	var o := TOWN_ORIGIN
 	var w := TOWN_SIZE.x * TILE
@@ -710,6 +723,23 @@ func _start_town_raid() -> void:
 
 func _on_interact(cell: Vector2i) -> void:
 	var pos := player.global_position
+	# Shopkeepers are behind their counters: talk to them from the counter.
+	if location == "shop" and pos.distance_to(interiors["shop"].spot("counter")) < INTERACT_RANGE + 16:
+		if townsfolk.at_place("tessa", "shop_counter"):
+			talk("tessa")
+		else:
+			Game.notify("The shop is closed. Tessa opens it from 6:00 to 18:00.")
+		return
+	if location == "smithy" and pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
+		if townsfolk.at_place("ronan", "forge"):
+			talk("ronan")
+		else:
+			Game.notify("The forge is cold. Ronan works here from 6:00 to 18:00.")
+		return
+	var person: Node2D = townsfolk.person_near(pos, 44.0 if outdoors() else 64.0)
+	if person:
+		talk(person.id)
+		return
 	match location:
 		"outside", "town":
 			if location == "outside" and farm.is_ripe(cell):
@@ -730,17 +760,11 @@ func _on_interact(cell: Vector2i) -> void:
 				else:
 					_end_day("You slept soundly.")
 		"shop":
-			if pos.distance_to(interiors["shop"].spot("counter")) < INTERACT_RANGE + 16:
-				open_seed_menu()
-			else:
-				Game.notify("Tessa: \"Come up to the counter if you want seeds!\"")
+			Game.notify("Come up to the counter to buy seeds.")
 		"barn", "stable":
 			_interact_livestock(location, pos)
 		"smithy":
-			if pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
-				open_weapon_menu()
-			else:
-				Game.notify("Ronan: \"Step up to the anvil if you want to see my wares.\"")
+			Game.notify("Step up to the anvil to see Ronan's wares.")
 		"inn":
 			if pos.distance_to(interiors["inn"].spot("bed")) < INTERACT_RANGE + 20:
 				_rest_at_inn()
@@ -750,8 +774,10 @@ func _on_interact(cell: Vector2i) -> void:
 			Game.notify("The chapel is quiet. You sit a moment, and feel a little calmer.")
 		"windmill":
 			Game.notify("Flour dust hangs in the air, and the oven is still warm. Nobody's working today.")
-		"cottage_west", "cottage_east":
-			Game.notify("Nobody's home right now.")
+		"cottage_west":
+			Game.notify("Lila's cottage. Herb pots line every shelf.")
+		"cottage_east":
+			Game.notify("The east cottage is empty. Maybe someone will move in one day.")
 
 
 ## A barn or stable was finished (door: where it's entered) or wrecked (door: null).
@@ -950,6 +976,58 @@ func open_weapon_menu() -> void:
 	hud.weapon_menu.open()
 
 
+## Talks to a townsperson: their line for today (counts toward friendship
+## once a day), then choices: give a gift, shop (when at their counter), leave.
+func talk(id: String) -> void:
+	var npc: Node2D = townsfolk.people[id]
+	npc.face(player.global_position)
+	var line: String = townsfolk.line_for(id)
+	if not id in Game.met:
+		Game.met.append(id)
+	Game.chat(id)
+	player.frozen = true
+	_show_talk_page(id, line)
+
+
+func _show_talk_page(id: String, text: String) -> void:
+	var who: Dictionary = TownsfolkData.PEOPLE[id]
+	var opts: Array = []
+	if not id in Game.gifted_today:
+		opts.append({"label": "Give a gift", "action": _show_gift_page.bind(id)})
+	if who["work"] == "seeds" and townsfolk.at_place(id, "shop_counter"):
+		opts.append({"label": "Buy seeds", "action": func(): hud.dialogue.close(); open_seed_menu()})
+	if who["work"] == "weapons" and townsfolk.at_place(id, "forge"):
+		opts.append({"label": "See weapons", "action": func(): hud.dialogue.close(); open_weapon_menu()})
+	opts.append({"label": "Goodbye", "action": hud.dialogue.close})
+	hud.dialogue.show_page(_page(id, text, opts))
+
+
+func _page(id: String, text: String, opts: Array) -> Dictionary:
+	return {"name": TownsfolkData.PEOPLE[id]["name"], "portrait": load("res://assets/sprites/portrait_%s.png" % id),
+		"hearts": Game.hearts(id), "text": text, "options": opts}
+
+
+## Choose something from the basket to give.
+func _show_gift_page(id: String) -> void:
+	var opts: Array = []
+	for item in Game.produce:
+		if Game.produce[item] > 0 and opts.size() < 6:
+			opts.append({"label": "%s (%d)" % [Game.item_name(item), Game.produce[item]], "action": give_gift.bind(id, item)})
+	var text := "What would you like to give %s?" % TownsfolkData.PEOPLE[id]["name"]
+	if opts.is_empty():
+		text = "Your basket is empty. Harvest crops or collect eggs and milk to give as gifts."
+	opts.append({"label": "Back", "action": _show_talk_page.bind(id, townsfolk.line_for(id))})
+	hud.dialogue.show_page(_page(id, text, opts))
+
+
+func give_gift(id: String, item: String) -> void:
+	var reaction := Game.give_gift(id, item, TownsfolkData.PEOPLE)
+	if reaction == "":
+		return
+	hud.dialogue.show_page(_page(id, townsfolk.gift_line(id, reaction),
+		[{"label": "Goodbye", "action": hud.dialogue.close}]))
+
+
 ## Pay to rest in one of the inn's beds: health restored (the day goes on).
 func _rest_at_inn() -> void:
 	if Game.health >= Game.max_health:
@@ -1025,6 +1103,8 @@ func _end_day(reason: String) -> void:
 	Game.shipped_value = 0
 	tick_timer = 0.0
 	rested_today = false
+	Game.talked_today.clear()
+	Game.gifted_today.clear()
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN
@@ -1033,9 +1113,11 @@ func _end_day(reason: String) -> void:
 	raid_warned = false
 	raid_started = false
 	town_raid = {}
+	town_raid_cleared = false
 	var event := _town_raid_on(Game.day)
 	if not event.is_empty():
 		trigger_town_raid(event)
+	townsfolk.place_everyone()
 	_update_tint()
 
 	var text := "%s %s." % [reason, Game.date_text()]

@@ -5,6 +5,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const WeaponMenuScript := preload("res://scripts/weapon_menu.gd")
 const SeedMenuScript := preload("res://scripts/seed_menu.gd")
 const LivestockMenuScript := preload("res://scripts/livestock_menu.gd")
+const DialogueScript := preload("res://scripts/dialogue_box.gd")
 const SLOT := 48.0
 const AXE_ICON := preload("res://assets/sprites/tool_axe.png")
 const FENCE_ICON := preload("res://assets/sprites/fence_rail.png")
@@ -22,6 +23,7 @@ var message_time := 0.0
 var weapon_menu: Control
 var seed_menu: Control
 var livestock_menu: Control
+var dialogue: Control
 ## Hotbar slots (one per tool, then the shield): {panel, style, icon, count}.
 var slots: Array[Dictionary] = []
 var hint_label: Label
@@ -53,6 +55,8 @@ func _ready() -> void:
 	add_child(seed_menu)
 	livestock_menu = LivestockMenuScript.new()
 	add_child(livestock_menu)
+	dialogue = DialogueScript.new()
+	add_child(dialogue)
 
 
 func _make_panel(rect: Rect2) -> void:
