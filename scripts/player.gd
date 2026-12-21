@@ -42,6 +42,8 @@ var farm: Node2D
 ## Set by main: the fence manager and the choppable-tree manager.
 var fences: Node
 var woodland: Node
+## Set by main: barns, stables and the farmhouse.
+var construction: Node
 var tool := Tool.HOE
 var facing := Vector2.DOWN
 var knockback := Vector2.ZERO
@@ -118,10 +120,16 @@ func _physics_process(delta: float) -> void:
 	if farm:
 		farm.set_cursor(target_cell())
 	if fences:
-		if tool == Tool.BUILD and not indoors and not frozen:
-			fences.show_ghost(target_cell(), Game.build_item)
+		var item := Game.build_item
+		var building := tool == Tool.BUILD and not indoors and not frozen
+		if building and Game.BUILDABLES.has(item):
+			fences.show_ghost(target_cell(), item)
 		else:
 			fences.hide_ghost()
+		if building and Game.STRUCTURES.has(item) and construction and not _work_target():
+			construction.show_ghost(item, target_cell(), facing)
+		elif construction:
+			construction.hide_ghost()
 	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
 	_update_sprite(dir != Vector2.ZERO)
 	_update_weapon()
@@ -227,9 +235,47 @@ func use_tool() -> void:
 		Tool.AXE:
 			chop()
 		Tool.BUILD:
-			var problem: String = fences.place(cell, Game.build_item)
-			if problem != "":
-				Game.notify(problem)
+			build()
+
+
+## The building just ahead that needs hammering (site, expansion or ruin), or null.
+func _work_target() -> Node:
+	if construction == null:
+		return null
+	var s: Node = construction.structure_at(global_position + Vector2(0, 4) + facing * 22)
+	return s if s and s.needs_work() else null
+
+
+## Build tool: hammer the building ahead if it needs work, otherwise build the
+## selected piece (fence, gate, barn, stable) or expand the house.
+func build() -> void:
+	var cell := target_cell()
+	var site := _work_target()
+	if site:
+		_start_swing("chop", 0.3, AXE_TEX)  # placeholder until there's hammer art
+		action_cooldown = 0.35
+		var said: String = site.hammer()
+		if said != "":
+			Game.notify(said)
+		return
+	var item := Game.build_item
+	var problem := ""
+	if item == "house":
+		var ahead: Node = construction.structure_at(global_position + Vector2(0, 4) + facing * 22)
+		if ahead == construction.house:
+			Game.notify(construction.start_house_upgrade())
+		else:
+			Game.notify("Face your house and press Space to expand it.")
+		return
+	if Game.STRUCTURES.has(item):
+		problem = construction.place(item, construction.footprint(item, cell, facing))
+		if problem == "":
+			Game.notify("Construction site laid out! Hammer it %d times with the Build tool."
+				% Game.STRUCTURES[item]["work"])
+	else:
+		problem = fences.place(cell, item)
+	if problem != "":
+		Game.notify(problem)
 
 
 ## Swings the axe: takes down your own fence piece ahead (refunding its wood),

@@ -28,7 +28,7 @@ godot --path .
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay |
 | 1–6 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build |
-| Q | Change seed type; with the Build tool, switch between fence and gate |
+| Q | Change seed type; with the Build tool, pick what to build (fence, gate, barn, stable, house) |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
 
@@ -37,7 +37,8 @@ godot --path .
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day.
   - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
-  - **Barn:** rest in the hay once a day to restore your health, handy mid-raid.
+  - **Barn** (once you build it): rest in the hay once a day to restore your health, handy mid-raid.
+  - **Stable** (once you build it): stalls for horses. Livestock is coming later.
   - **Ronan's Forge:** step up to the anvil to buy and equip weapons and shields (A/D switches tabs).
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
@@ -73,7 +74,29 @@ switches between the seed types you have.
 - **Joining up:** neighbouring pieces link into a continuous fence, side to side and up and down.
 - **Thieves:** a thief that walks into a fence or gate stops and hacks at it, one blow about every second, until it breaks. Damaged pieces show a health bar. A broken piece is gone and its wood is lost.
 - **Taking down:** hit your own fence or gate with the axe to remove it and get all its wood back.
-- Wood is also meant for constructing buildings later.
+
+## Buildings
+
+![Buildings](docs/buildings.png)
+
+Pick Build (6) and press Q until you reach the building you want.
+
+- **Barn and stable:** stand where you want it and press Space. The building's footprint is laid out in front of you (green preview: it fits; red: it doesn't). Placing it pays the wood and leaves a **construction site**. Hammer the site with Space (Build tool) until it's finished; the progress bar shows how far along it is. Its door works once it's finished.
+- **Farmhouse:** with "house" selected, face your house and press Space to start the next expansion. Scaffolding goes up to the right of the house; hammer it to finish. The house stays usable meanwhile.
+- **Ruins:** raiders can wreck a barn or stable (darkened, no way in). Hammer it with the Build tool: the first blow pays half its wood, then hammer it back up. (Raiders don't attack buildings yet; this is ready for the town.)
+
+| Building | Wood | Hammer blows | |
+| --- | --- | --- | --- |
+| Barn | 40 | 20 | Rest in the hay; livestock later. One per farm for now. |
+| Stable | 30 | 15 | Stalls for horses later. One per farm for now. |
+| Farmhouse (house level 2) | 30 | 15 | Adds a wing; max health 12 |
+| Manor (house level 3) | 60 | 25 | Bigger wing; max health 14 |
+
+The house wing uses the blue cottage from the town sheet as placeholder art,
+and the hammer uses the axe sprite until there is hammer art. All numbers are
+in `STRUCTURES` and `HOUSE_LEVELS` in `scripts/game_state.gd`.
+
+![Ruined barn and house expansion](docs/buildings_ruin.png)
 
 ![Axe poses](docs/axe_poses.png)
 
@@ -148,6 +171,8 @@ scripts/fences.gd       placed fences and gates: building, preview, removal, lin
 scripts/fence.gd        one fence or gate piece (gate opens for the farmer)
 scripts/woodland.gd     choppable trees: spots, chopping reach, nightly regrowth
 scripts/tree.gd         one tree: sapling, tree, stump
+scripts/construction.gd building placement, footprint preview, house expansions
+scripts/structure.gd    one building: construction site, built, ruined; the farmhouse levels
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets (farm_sheet_* have real transparency)

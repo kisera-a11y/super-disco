@@ -8,14 +8,12 @@ const SECONDS_PER_TICK := 1.0
 
 ## Collision footprints and interaction points (pixels).
 const HOUSE_BASE := Vector2(144, 196)
-const HOUSE := Rect2(76, 40, 136, 122)
 const DOOR := Vector2(144, 174)
-const BIN_BASE := Vector2(250, 170)
-const BIN := Rect2(234, 142, 32, 26)
+const BIN_BASE := Vector2(52, 190)
+const BIN := Rect2(36, 162, 32, 26)
 const SHOP_BASE := Vector2(840, 200)
 const SHOP := Rect2(782, 50, 116, 128)
 const SHOP_DOOR := Vector2(836, 184)
-const BARN_DOOR := Vector2(880, 586)
 const SMITHY_BASE := Vector2(470, 196)
 const SMITHY := Rect2(424, 60, 94, 112)
 const SMITHY_DOOR := Vector2(484, 182)
@@ -32,6 +30,7 @@ const HudScript := preload("res://scripts/hud.gd")
 const InteriorScript := preload("res://scripts/interior.gd")
 const FencesScript := preload("res://scripts/fences.gd")
 const WoodlandScript := preload("res://scripts/woodland.gd")
+const ConstructionScript := preload("res://scripts/construction.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
 
@@ -39,6 +38,8 @@ var farm: Node2D
 ## Placed fences/gates, and the choppable trees.
 var fences: Node
 var woodland: Node
+## Buildings made with wood: the farmhouse (and its expansions), barn and stable.
+var construction: Node
 var player: CharacterBody2D
 var hud: CanvasLayer
 var tint: CanvasModulate
@@ -52,7 +53,8 @@ var camera: Camera2D
 ## Building interiors by name; each lives off to the side of the farm map.
 var interiors := {}
 ## Outdoor door position of each building.
-var doors := {"house": DOOR, "shop": SHOP_DOOR, "barn": BARN_DOOR, "smithy": SMITHY_DOOR}
+## The barn and stable are added once you build them.
+var doors := {"house": DOOR, "shop": SHOP_DOOR, "smithy": SMITHY_DOOR}
 ## "outside" or the name of the building the player is in.
 var location := "outside"
 var rested_today := false
@@ -88,6 +90,11 @@ func _ready() -> void:
 	fences.setup(world, farm, player)
 	player.fences = fences
 	player.woodland = woodland
+	construction = ConstructionScript.new()
+	add_child(construction)
+	construction.setup(world, farm, fences, player, HOUSE_BASE)
+	construction.door_changed.connect(_on_door_changed)
+	player.construction = construction
 
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -148,20 +155,16 @@ func _build_world() -> void:
 	_add_wall(Rect2(0, 0, TILE, h))
 	_add_wall(Rect2(w - TILE, 0, TILE, h))
 
-	_place("house", HOUSE_BASE)
-	_add_wall(HOUSE)
 	_place("crate", BIN_BASE, 1.3)
 	_add_wall(BIN)
-	_place("barrel", BIN_BASE + Vector2(28, 0))
+	_place("barrel", Vector2(546, 190))
 	_place("shop", SHOP_BASE)
 	_add_wall(SHOP)
 	_place("signboard", Vector2(712, 194))
-	_place("barn", Vector2(880, 600))
-	_add_wall(Rect2(824, 450, 112, 130))
 	_place("pond", Vector2(110, 590))
 	_add_wall(Rect2(30, 480, 160, 95))
-	_place("well", Vector2(340, 150))
-	_add_wall(Rect2(320, 128, 40, 24))
+	_place("well", Vector2(390, 150))
+	_add_wall(Rect2(370, 128, 40, 24))
 	_place("lamp", Vector2(100, 214))
 	_place("rocks", Vector2(560, 596))
 	_add_wall(Rect2(530, 578, 60, 18))
@@ -171,26 +174,25 @@ func _build_world() -> void:
 		_place("bush", p)
 	_place("blacksmith", SMITHY_BASE)
 	_add_wall(SMITHY)
-	_place("flower_bush", Vector2(396, 150))
+	_place("flower_bush", Vector2(584, 188))
 	_place("tree_big", Vector2(640, 150))
 	_add_wall(Rect2(628, 132, 24, 18))
 
-	# Decorative tree border (skips spots covered by the pond and barn).
+	# Decorative tree border (skips spots covered by the pond).
 	var x := 10
 	while x < w:
 		_place("tree_pine_small" if (x / 40) % 2 == 0 else "tree_round", Vector2(x, 34))
 		x += 40
 	x = 20
 	while x < w:
-		if x > 220 and x < 810:
+		if x > 220:
 			_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, 640))
 		x += 44
 	var y := 80
 	while y < h:
 		if y < 460:
 			_place("tree_pine_small", Vector2(14, y))
-		if y < 420:
-			_place("tree_round", Vector2(w - 14, y))
+		_place("tree_round", Vector2(w - 14, y))
 		y += 44
 
 
@@ -229,6 +231,17 @@ func _build_interiors() -> void:
 				Rect2(78, 113, 51, 32), Rect2(11, 140, 25, 58), Rect2(85, 166, 44, 32),
 			],
 			"spots": {"hay": Vector2(44, 86)},
+		},
+		"stable": {
+			"title": "Stable",
+			"texture": preload("res://assets/sprites/interior_stable.png"),
+			"inner": Rect2(9, 14, 100, 174),
+			"door": Rect2(40, 0, 34, 0),
+			"blockers": [
+				Rect2(9, 14, 100, 24), Rect2(9, 38, 28, 22), Rect2(73, 40, 36, 20),
+				Rect2(9, 68, 32, 120), Rect2(73, 68, 36, 120),
+			],
+			"spots": {"stalls": Vector2(56, 64)},
 		},
 		"smithy": {
 			"title": "Ronan's Forge",
@@ -280,7 +293,10 @@ func _enter(building: String, announce := true) -> void:
 
 
 func _exit_building() -> void:
-	player.global_position = doors[location] + Vector2(0, 22)
+	var door: Vector2 = doors.get(location, Vector2.ZERO)
+	if location in construction.buildings:
+		door = construction.buildings[location].base + Game.STRUCTURES[location]["door"]
+	player.global_position = door + Vector2(0, 22)
 	player.facing = Vector2.DOWN
 	player.indoors = false
 	location = "outside"
@@ -404,11 +420,24 @@ func _on_interact(cell: Vector2i) -> void:
 		"barn":
 			if pos.distance_to(interiors["barn"].spot("hay")) < INTERACT_RANGE + 20:
 				_rest_in_hay()
+		"stable":
+			if pos.distance_to(interiors["stable"].spot("stalls")) < INTERACT_RANGE + 20:
+				Game.notify("The stalls are clean and ready. (Livestock is coming soon.)")
 		"smithy":
 			if pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
 				open_weapon_menu()
 			else:
 				Game.notify("Ronan: \"Step up to the anvil if you want to see my wares.\"")
+
+
+## A barn or stable was finished (door: where it's entered) or wrecked (door: null).
+func _on_door_changed(kind: String, door: Variant) -> void:
+	if door == null:
+		doors.erase(kind)
+		if location == kind:
+			_exit_building()
+	else:
+		doors[kind] = door
 
 
 func open_seed_menu() -> void:
@@ -488,10 +517,10 @@ func _end_day(reason: String) -> void:
 	Game.notify(text)
 
 
-## A sapling can't sprout under a fence or on top of the farmer.
+## A sapling can't sprout under a fence or building, or on top of the farmer.
 func _tree_spot_blocked(spot: Vector2) -> bool:
 	var cell := Vector2i((spot - Vector2(0, 1)) / TILE)
-	return fences.has_fence(cell) or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
+	return fences.has_fence(cell) or construction.structure_at(spot) != null or (location == "outside" and player.global_position.distance_to(spot) < 24.0)
 
 
 func _draw() -> void:

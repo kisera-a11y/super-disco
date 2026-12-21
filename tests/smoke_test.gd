@@ -446,6 +446,76 @@ func _ready() -> void:
 	check(not fences.has_fence(Vector2i(15, 17)), "the thief smashes through the gate eventually")
 	thief.queue_free()
 
+	# --- Buildings: barn site, hammering, ruin and rebuild, house expansions ---
+	var con = main.construction
+	player.tool = player.Tool.BUILD
+	check(not main.doors.has("barn"), "the farm starts without a barn")
+	var fp: Rect2i = con.footprint("barn", Vector2i(10, 10), Vector2.UP)
+	check(fp.size == Vector2i(4, 5) and fp.has_point(Vector2i(10, 10)) and fp.end.y - 1 == 10,
+		"a building is laid out in front of the farmer")
+	var lot := Rect2i(24, 13, 4, 5)
+	Game.wood = 10
+	check(con.place("barn", lot).begins_with("A barn needs"), "a barn needs 40 wood")
+	Game.wood = 100
+	farm.till(Vector2i(9, 9))
+	check(con.place("barn", Rect2i(8, 8, 4, 5)) == "You can't build on tilled soil.",
+		"can't build a barn on tilled soil")
+	check(con.place("barn", Rect2i(12, 13, 4, 5)) != "", "can't build a barn over fences")
+	check(con.place("barn", lot) == "" and Game.wood == 60, "placing a barn site costs 40 wood")
+	var barn: Node = con.buildings["barn"]
+	check(barn.state == "site" and not main.doors.has("barn"), "the barn starts as a construction site")
+	check(con.place("barn", Rect2i(2, 13, 4, 5)).begins_with("You already"), "only one barn for now")
+	player.global_position = barn.base + Vector2(0, 4)
+	player.facing = Vector2.UP
+	await get_tree().physics_frame
+	check(player._work_target() == barn, "facing the site aims the hammer at it")
+	for i in Game.STRUCTURES["barn"]["work"] - 1:
+		player.build()
+	check(barn.state == "site" and barn.work == Game.STRUCTURES["barn"]["work"] - 1, "each hammer blow adds work")
+	player.build()
+	check(barn.state == "built" and main.doors.has("barn")
+		and main.doors["barn"].distance_to(barn.base + Vector2(0, -14)) < 1.0, "the last blow finishes the barn and opens its door")
+	main._enter("barn")
+	main._exit_building()
+	check(player.global_position.distance_to(main.doors["barn"] + Vector2(0, 22)) < 1.0, "you leave the barn by its door")
+	check(main._tree_spot_blocked(barn.base + Vector2(0, -40)), "trees don't sprout inside buildings")
+
+	barn.damage(999)
+	check(barn.state == "ruined" and not main.doors.has("barn"), "raiders can wreck the barn (no way in)")
+	player.global_position = barn.base + Vector2(0, 4)
+	player.facing = Vector2.UP
+	Game.wood = 5
+	player.build()
+	check(barn.state == "ruined" and Game.wood == 5, "rebuilding needs wood")
+	Game.wood = 50
+	player.build()
+	check(barn.state == "site" and Game.wood == 30, "rebuilding costs half the wood")
+	for i in barn.work_needed:
+		player.build()
+	check(barn.state == "built" and main.doors.has("barn"), "hammering rebuilds the barn")
+
+	Game.wood = 100
+	player.global_position = Vector2(190, 170)
+	player.facing = Vector2.UP
+	Game.build_item = "house"
+	await get_tree().physics_frame
+	check(Game.house_level == 0 and con.structure_at(player.global_position + Vector2(0, 4) + player.facing * 22) == con.house,
+		"the farmer can face the house")
+	player.build()
+	check(con.house.upgrading and Game.wood == 70, "expanding to a Farmhouse costs 30 wood")
+	for i in Game.HOUSE_LEVELS[1]["work"]:
+		player.build()
+	check(Game.house_level == 1 and Game.max_health == 12 and con.house.wing.visible and not con.house.upgrading,
+		"hammering finishes the Farmhouse (+2 max health, new wing)")
+	Game.wood = 60
+	player.build()
+	for i in Game.HOUSE_LEVELS[2]["work"]:
+		player.build()
+	check(Game.house_level == 2 and Game.max_health == 14, "the house expands again to a Manor")
+	Game.wood = 100
+	player.build()
+	check(Game.wood == 100 and not con.house.upgrading, "a fully expanded house can't grow further")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

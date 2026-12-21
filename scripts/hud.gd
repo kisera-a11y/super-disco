@@ -118,6 +118,28 @@ func _process(delta: float) -> void:
 	message_label.modulate.a = clampf(message_time, 0.0, 1.0)
 
 
+func _build_icon(item: String) -> Texture2D:
+	match item:
+		"fence": return FENCE_ICON
+		"gate": return GATE_ICON
+		"house": return load("res://assets/sprites/house.png")
+	return load("res://assets/sprites/%s.png" % Game.STRUCTURES[item]["sprite"])
+
+
+func _build_text() -> String:
+	var item := Game.build_item
+	var site: Node = player._work_target()
+	if site:
+		return "Space: hammer the %s (%d/%d)" % [site.display_name(), site.work, site.work_needed] \
+			if site.state != "ruined" else "Space: rebuild the %s (%d wood)" % [site.display_name(), site.rebuild_cost()]
+	if item == "house":
+		if Game.house_level + 1 >= Game.HOUSE_LEVELS.size():
+			return "House fully expanded  (Q: next)"
+		var next: Dictionary = Game.HOUSE_LEVELS[Game.house_level + 1]
+		return "Expand house to %s (%d wood, have %d): face it  (Q)" % [next["name"], next["wood"], Game.wood]
+	return "Build %s (%d wood, have %d)  (Q: next)" % [Game.build_name(item), Game.build_cost(item), Game.wood]
+
+
 func _update_hotbar() -> void:
 	var crop := Game.selected_crop
 	var icons := [
@@ -126,7 +148,7 @@ func _update_hotbar() -> void:
 		load("res://assets/sprites/seeds_%s.png" % crop),
 		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
 		AXE_ICON,
-		FENCE_ICON if Game.build_item == "fence" else GATE_ICON,
+		_build_icon(Game.build_item),
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
 	]
 	for i in slots.size():
@@ -136,12 +158,12 @@ func _update_hotbar() -> void:
 		slot["style"].border_color = Color(1.0, 0.8, 0.35) if active else Color(0.35, 0.3, 0.25)
 		slot["count"].text = ""
 	slots[2]["count"].text = "x%d" % Game.seeds[crop]
-	var piece: Dictionary = Game.BUILDABLES[Game.build_item]
-	slots[5]["count"].text = "%dw" % piece["wood"]
+	var cost := Game.build_cost(Game.build_item)
+	slots[5]["count"].text = "%dw" % cost if cost >= 0 else "max"
 
 	var names := ["Hoe: till soil", "Watering Can: water crops",
 		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
 		Game.weapon_data()["name"] + "  (R: switch)",
 		"Axe: chop trees and stumps, take down fences",
-		"Build %s (%d wood, have %d)  (Q: fence/gate)" % [piece["name"], piece["wood"], Game.wood]]
+		_build_text()]
 	bottom_label.text = names[player.tool]

@@ -59,6 +59,31 @@ const BUILDABLES := {
 	"gate": {"name": "Gate", "wood": 4, "hp": 6},
 }
 ## Wood from felling a tree and from digging out its stump.
+## Buildings you construct with wood. Placing one lays out a construction site
+## (paying the wood); hammer it with the Build tool `work` times to finish it.
+## `tiles`: footprint (the building's base sits at the bottom-centre).
+## `wall`: solid part, relative to the base. `door`: entrance, relative to the base.
+const STRUCTURES := {
+	"barn": {"name": "Barn", "wood": 40, "work": 20, "hp": 30, "sprite": "barn",
+		"tiles": Vector2i(4, 5), "wall": Rect2(-56, -150, 112, 130), "door": Vector2(0, -14),
+		"desc": "Shelter for livestock. Rest in the hay once a day."},
+	"stable": {"name": "Stable", "wood": 30, "work": 15, "hp": 24, "sprite": "stable",
+		"tiles": Vector2i(4, 5), "wall": Rect2(-50, -168, 100, 112), "door": Vector2(0, -48),
+		"desc": "Stalls for horses."},
+}
+## The farmhouse, expanded one level at a time with the Build tool.
+## Level 0 is the cottage you start with. `wing`: height of the extension wing
+## (0 = none). Placeholder art until the real house art arrives.
+const HOUSE_LEVELS := [
+	{"name": "Cottage", "wood": 0, "work": 0, "max_health": 10, "wing": 0},
+	{"name": "Farmhouse", "wood": 30, "work": 15, "max_health": 12, "wing": 140},
+	{"name": "Manor", "wood": 60, "work": 25, "max_health": 14, "wing": 170},
+]
+## What the Build tool cycles through with Q.
+const BUILD_ORDER := ["fence", "gate", "barn", "stable", "house"]
+## Wood needed to rebuild a ruined building, as a share of its cost.
+const REBUILD_SHARE := 0.5
+
 const TREE_WOOD := 4
 const STUMP_WOOD := 1
 
@@ -82,6 +107,7 @@ var owned_shields := []
 var wood := 10
 ## What the Build tool places: "fence" or "gate".
 var build_item := "fence"
+var house_level := 0
 ## Value of goods put in the shipping bin today; paid out the next morning.
 var shipped_value := 0
 
@@ -153,4 +179,23 @@ static func speed_label(cooldown: float) -> String:
 
 
 func cycle_build_item() -> void:
-	build_item = "gate" if build_item == "fence" else "fence"
+	build_item = BUILD_ORDER[(BUILD_ORDER.find(build_item) + 1) % BUILD_ORDER.size()]
+
+
+## Wood cost of the selected Build item (for the house: its next level; -1 if maxed out).
+func build_cost(item: String) -> int:
+	if BUILDABLES.has(item):
+		return BUILDABLES[item]["wood"]
+	if STRUCTURES.has(item):
+		return STRUCTURES[item]["wood"]
+	if house_level + 1 < HOUSE_LEVELS.size():
+		return HOUSE_LEVELS[house_level + 1]["wood"]
+	return -1
+
+
+func build_name(item: String) -> String:
+	if BUILDABLES.has(item):
+		return BUILDABLES[item]["name"]
+	if STRUCTURES.has(item):
+		return STRUCTURES[item]["name"]
+	return "House"

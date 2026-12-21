@@ -58,6 +58,8 @@ SPRITES = {
     "lamp": ("town", (1388, 635, 1443, 731), 56),
     "signboard": ("town", (1345, 733, 1390, 792), 34),
     "blacksmith": ("town", (654, 41, 806, 301), 175),
+    "cottage_blue": ("town", (181, 100, 331, 301), 140),
+    "stable": ("town", (1386, 78, 1522, 299), 170),
     # Blacksmith NPC (Ronan)
     "smith": ("characters", (299, 695, 380, 816), 50),
     # Weapons, upright (blade/tip pointing up). Held in hand and shown in menus.
@@ -93,6 +95,7 @@ INTERIORS = {
     "interior_shop": ("town", (501, 350, 645, 564)),
     "interior_barn": ("town", (1246, 346, 1385, 561)),
     "interior_smithy": ("town", (655, 345, 805, 570)),
+    "interior_stable": ("town", (1404, 352, 1523, 558)),
 }
 
 

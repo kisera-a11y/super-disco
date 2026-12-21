@@ -1,9 +1,10 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
-## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy]
+## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy|stable]
 ##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
+##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -21,8 +22,10 @@ func _ready() -> void:
 			farm.tiles[c]["age"] = (x * 5 + y * 2) % (Game.CROPS[crop]["days"] + 1)
 			if x % 2 == 0:
 				farm.water(c)
-	for x in range(17, 21):
-		farm.till(Vector2i(x, 13))
+	var build_shot := OS.get_environment("SHOT_BUILD")
+	if build_shot == "":
+		for x in range(17, 21):
+			farm.till(Vector2i(x, 13))
 	Game.minutes = int(OS.get_environment("SHOT_MINUTES")) if OS.get_environment("SHOT_MINUTES") != "" else 10 * 60
 	main._update_tint()
 	main._exit_building()
@@ -45,10 +48,33 @@ func _ready() -> void:
 			main.woodland.trees[1].chop()
 		Game.wood = 7
 		main.player.global_position = Vector2(84, 338)
+	if build_shot != "":
+		var con = main.construction
+		main.player.global_position = Vector2(600, 620)
+		Game.wood = 999
+		Game.build_item = "house"
+		con.house.start_upgrade()
+		for i in Game.HOUSE_LEVELS[1]["work"]:
+			con.house.hammer()
+		con.place("barn", Rect2i(24, 13, 4, 5))
+		for i in Game.STRUCTURES["barn"]["work"]:
+			con.buildings["barn"].hammer()
+		con.place("stable", Rect2i(18, 12, 4, 5))
+		for i in 9:
+			con.buildings["stable"].hammer()
+		if build_shot == "2":
+			con.buildings["barn"].damage(999)
+			con.house.start_upgrade()
+			for i in 10:
+				con.house.hammer()
+		Game.wood = 37
+		Game.build_item = "stable"
+		main.player.global_position = con.buildings["stable"].base + Vector2(0, 4)
+		main.player.facing = Vector2.UP
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
-		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay", "smithy": "anvil"}[room]
+		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay", "smithy": "anvil", "stable": "stalls"}[room]
 		main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
 	if OS.get_environment("SHOT_WEAPON") != "":
 		Game.weapon = OS.get_environment("SHOT_WEAPON")
@@ -90,6 +116,11 @@ func _ready() -> void:
 		else:
 			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
+	elif build_shot != "":
+		main.player.tool = 5
+		main.player.use_tool()
+		for i in 5:
+			await get_tree().physics_frame
 	elif OS.get_environment("SHOT_FENCES") != "":
 		main.player.tool = 4
 		main.player.use_tool()
