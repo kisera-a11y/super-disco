@@ -516,6 +516,84 @@ func _ready() -> void:
 	player.build()
 	check(Game.wood == 100 and not con.house.upgrading, "a fully expanded house can't grow further")
 
+	# --- Livestock ------------------------------------------------------------
+	var shop = main.hud.livestock_menu
+	shop.homes = {"barn": main.doors.has("barn"), "stable": main.doors.has("stable")}
+	Game.gold = 3000
+	check(shop.buy_animal("horse").begins_with("You need a stable"), "a horse needs a stable")
+	check(Game.animals.is_empty(), "no animals until you buy them")
+	shop.buy_animal("chicken")
+	var hen: Dictionary = Game.animals[0]
+	check(Game.animals.size() == 1 and Game.gold == 2850 and hen["kind"] == "chicken", "buying a chicken costs 150G")
+	var barn_room = main.interiors["barn"]
+	var animal_nodes: Array = barn_room.get_children().filter(func(c): return c.is_in_group("animals"))
+	check(animal_nodes.size() == 1 and barn_room.pen_px.grow(1).has_point(animal_nodes[0].position),
+		"the chicken wanders in the barn")
+	main.feed_animals("barn")
+	check(not hen["fed"], "can't feed without fodder")
+	shop.buy_fodder(10)
+	check(Game.fodder == 10 and Game.gold == 2750, "fodder costs 10G a bale")
+	main.feed_animals("barn")
+	check(hen["fed"] and Game.fodder == 9, "the trough feeds each hungry animal one fodder")
+	main._end_day("test")
+	check(hen["ready"] and not hen["fed"], "a fed chicken lays an egg overnight")
+	main._end_day("test")
+	check(hen["ready"], "an uncollected egg waits (no second egg)")
+	Game.produce["egg"] = 0
+	main.tend_animal(hen)
+	check(Game.produce["egg"] == 1 and not hen["ready"], "pressing E by the chicken collects the egg")
+	main.tend_animal(hen)
+	check(Game.produce["egg"] == 1, "nothing more to collect")
+
+	main.incubate_egg()
+	check(Game.produce["egg"] == 0 and Game.incubating == [Game.EGG_HATCH_DAYS], "an egg goes into the nest box")
+	for d in Game.EGG_HATCH_DAYS:
+		main._end_day("test")
+	check(Game.animals.size() == 2 and not Game.animals[1]["adult"] and Game.incubating.is_empty(),
+		"the egg hatches into a chick after 3 nights")
+	var chick: Dictionary = Game.animals[1]
+	main._end_day("test")
+	check(chick["days"] == 0, "an unfed chick doesn't grow")
+	for d in Game.CHICK_GROW_DAYS:
+		main.feed_animals("barn")
+		main._end_day("test")
+	check(chick["adult"], "a chick fed for 4 days grows into a chicken")
+	var chick_node: Node = barn_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == chick)[0]
+	check(chick_node.sprite.texture != chick_node.SPRITES["chick"][0], "the grown chicken uses the adult sprite")
+
+	var gold_pre_sale := Game.gold
+	shop.sell_chicken()
+	check(Game.animals.size() == 1 and Game.gold == gold_pre_sale + 90, "a grown chicken sells whole for 90G")
+	while Game.has_room("barn"):
+		Game.add_animal("chicken")
+	check(shop.buy_animal("chicken").begins_with("Your barn is full"), "the barn holds 8 animals")
+
+	Game.wood = 100
+	check(con.place("stable", Rect2i(18, 12, 4, 5)) == "", "lay out a stable")
+	for i in Game.STRUCTURES["stable"]["work"]:
+		con.buildings["stable"].hammer()
+	shop.homes = {"barn": true, "stable": main.doors.has("stable")}
+	Game.gold = 1500
+	shop.buy_animal("horse")
+	var horse: Dictionary = Game.animals_in("stable")[0] if not Game.animals_in("stable").is_empty() else {}
+	check(not horse.is_empty() and Game.gold == 300, "buying a horse costs 1200G (once the stable is built)")
+	Game.fodder = 1
+	main.feed_animals("stable")
+	main._end_day("test")
+	Game.produce["milk"] = 0
+	main.tend_animal(horse)
+	check(Game.produce["milk"] == 1, "a fed horse gives milk")
+	Game.produce["egg"] = 2
+	Game.shipped_value = 0
+	main._ship_produce()
+	check(Game.shipped_value == 2 * 30 + 110 and Game.produce_count() == 0, "eggs and milk ship from the bin")
+
+	main._enter("stable")
+	player.global_position = main.interiors["stable"].spot("board") + Vector2(0, 14)
+	main._interact_livestock("stable", player.global_position)
+	check(shop.visible, "the catalog board opens the livestock catalog")
+	shop.close()
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

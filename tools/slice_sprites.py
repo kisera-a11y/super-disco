@@ -166,6 +166,16 @@ FARM_SPRITES = {
     "stump": ("c", (105, 432, 196, 502), 22),
     "sapling": ("c", (1269, 414, 1375, 512), 34),
     "wood_icon": ("c", (985, 434, 1100, 505), 20),
+    # Livestock and what they give; barn/stable fittings.
+    "animal_chicken": ("a", (1412, 825, 1448, 866), 22),
+    "animal_hen": ("a", (1495, 825, 1531, 866), 22),
+    "animal_chick": ("a", (1417, 872, 1451, 913), 14),
+    "animal_horse": ("a", (1420, 921, 1532, 1012), 48),
+    "item_egg": ("a", (797, 979, 828, 1018), 12),
+    "item_milk": ("a", (844, 930, 886, 983), 18),
+    "hay_bale": ("a", (486, 916, 556, 996), 22),
+    "trough": ("a", (18, 900, 116, 952), 16),
+    "nest_box": ("a", (250, 963, 311, 1016), 20),
 }
 # Field soil tiles, scaled to exactly one 32x32 tile.
 FARM_TILES = {

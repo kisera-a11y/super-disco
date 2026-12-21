@@ -19,6 +19,8 @@ var origin := Vector2.ZERO
 var inner_px := Rect2()
 var door_px := Rect2()
 var spots := {}
+## Floor area (local pixels) where animals wander, for the barn and stable.
+var pen_px := Rect2()
 
 
 ## cfg keys: title, texture, inner (Rect2), door (Rect2: x range of the gap),
@@ -52,6 +54,8 @@ func build(cfg: Dictionary) -> void:
 	for b in cfg.get("blockers", []):
 		_add_wall(to_px(b))
 
+	if cfg.has("pen"):
+		pen_px = to_px(cfg["pen"])
 	for key in cfg.get("spots", {}):
 		spots[key] = origin + cfg["spots"][key] * room_scale
 	for npc in cfg.get("npcs", []):

@@ -37,8 +37,8 @@ godot --path .
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day.
   - **Seed Shop:** Tessa sells seeds at the counter. Q switches the seed type.
-  - **Barn** (once you build it): rest in the hay once a day to restore your health, handy mid-raid.
-  - **Stable** (once you build it): stalls for horses. Livestock is coming later.
+  - **Barn** (once you build it): chickens live here. Rest in the hay once a day to restore your health, handy mid-raid.
+  - **Stable** (once you build it): horses live here.
   - **Ronan's Forge:** step up to the anvil to buy and equip weapons and shields (A/D switches tabs).
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
@@ -99,6 +99,26 @@ in `STRUCTURES` and `HOUSE_LEVELS` in `scripts/game_state.gd`.
 ![Ruined barn and house expansion](docs/buildings_ruin.png)
 
 ![Axe poses](docs/axe_poses.png)
+
+## Livestock
+
+![Barn and livestock catalog](docs/livestock.png)
+
+Animals are bought, not given. Each barn and stable has a **catalog board**:
+press E at it to buy animals and fodder, or sell a grown chicken.
+
+| | Price | Lives in | Gives (when fed) | Sells for |
+| --- | --- | --- | --- | --- |
+| Chicken | 150G | Barn (8 places) | an egg a day (30G) | 90G whole |
+| Horse | 1200G | Stable (2 places) | milk a day (110G) | not for sale |
+| Fodder | 10G | storage | feeds one animal for a day | |
+
+- **Feeding:** press E at the trough to give every hungry animal in that building one fodder. Animals that ate that day make their product overnight; unfed ones don't.
+- **Collecting:** a bubble shows an animal's egg or milk is ready. Press E next to it to put it in your basket, then ship it from the bin like crops. An animal holds one product until you collect it.
+- **Hatching:** press E at the barn's nest box to put an egg from your basket in it. It hatches into a chick after 3 nights. A chick grows into a chicken after 4 days on which it was fed. Eggs in the nest take up a barn place.
+- **Horses** will be rideable later.
+
+![Stable](docs/livestock_stable.png)
 
 ## Weapons
 
@@ -172,6 +192,8 @@ scripts/fence.gd        one fence or gate piece (gate opens for the farmer)
 scripts/woodland.gd     choppable trees: spots, chopping reach, nightly regrowth
 scripts/tree.gd         one tree: sapling, tree, stump
 scripts/construction.gd building placement, footprint preview, house expansions
+scripts/animal.gd       a farm animal wandering in the barn or stable
+scripts/livestock_menu.gd  livestock catalog (buy animals and fodder, sell chickens)
 scripts/structure.gd    one building: construction site, built, ruined; the farmhouse levels
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets

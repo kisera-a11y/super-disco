@@ -31,6 +31,7 @@ const InteriorScript := preload("res://scripts/interior.gd")
 const FencesScript := preload("res://scripts/fences.gd")
 const WoodlandScript := preload("res://scripts/woodland.gd")
 const ConstructionScript := preload("res://scripts/construction.gd")
+const AnimalScript := preload("res://scripts/animal.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
 const DIRT := preload("res://assets/sprites/dirt.png")
 
@@ -109,6 +110,8 @@ func _ready() -> void:
 	add_child(hud)
 	hud.weapon_menu.closed.connect(func(): player.frozen = false)
 	hud.seed_menu.closed.connect(func(): player.frozen = false)
+	hud.livestock_menu.closed.connect(func(): player.frozen = false)
+	hud.livestock_menu.animals_changed.connect(_refresh_animals)
 
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
@@ -230,7 +233,11 @@ func _build_interiors() -> void:
 				Rect2(11, 12, 118, 26), Rect2(15, 38, 58, 42), Rect2(112, 38, 17, 72),
 				Rect2(78, 113, 51, 32), Rect2(11, 140, 25, 58), Rect2(85, 166, 44, 32),
 			],
-			"spots": {"hay": Vector2(44, 86)},
+			"spots": {"hay": Vector2(44, 86), "trough": Vector2(96, 100), "nest": Vector2(24, 136),
+				"board": Vector2(104, 162)},
+			"npcs": [{"sprite": "trough", "at": Vector2(96, 102)}, {"sprite": "nest_box", "at": Vector2(24, 138)},
+				{"sprite": "signboard", "at": Vector2(104, 164)}],
+			"pen": Rect2(36, 88, 72, 22),
 		},
 		"stable": {
 			"title": "Stable",
@@ -241,7 +248,9 @@ func _build_interiors() -> void:
 				Rect2(9, 14, 100, 24), Rect2(9, 38, 28, 22), Rect2(73, 40, 36, 20),
 				Rect2(9, 68, 32, 120), Rect2(73, 68, 36, 120),
 			],
-			"spots": {"stalls": Vector2(56, 64)},
+			"spots": {"stalls": Vector2(56, 64), "trough": Vector2(24, 66), "board": Vector2(56, 44)},
+			"npcs": [{"sprite": "trough", "at": Vector2(24, 67)}, {"sprite": "signboard", "at": Vector2(56, 45)}],
+			"pen": Rect2(50, 90, 14, 84),
 		},
 		"smithy": {
 			"title": "Ronan's Forge",
@@ -417,12 +426,8 @@ func _on_interact(cell: Vector2i) -> void:
 				open_seed_menu()
 			else:
 				Game.notify("Tessa: \"Come up to the counter if you want seeds!\"")
-		"barn":
-			if pos.distance_to(interiors["barn"].spot("hay")) < INTERACT_RANGE + 20:
-				_rest_in_hay()
-		"stable":
-			if pos.distance_to(interiors["stable"].spot("stalls")) < INTERACT_RANGE + 20:
-				Game.notify("The stalls are clean and ready. (Livestock is coming soon.)")
+		"barn", "stable":
+			_interact_livestock(location, pos)
 		"smithy":
 			if pos.distance_to(interiors["smithy"].spot("anvil")) < INTERACT_RANGE + 16:
 				open_weapon_menu()
@@ -438,6 +443,107 @@ func _on_door_changed(kind: String, door: Variant) -> void:
 			_exit_building()
 	else:
 		doors[kind] = door
+
+
+## E inside the barn or stable: tend the nearest animal, or use the catalog
+## board, the trough, the nest box or the hay, whichever is closest.
+func _interact_livestock(home: String, pos: Vector2) -> void:
+	var room = interiors[home]
+	var best := ""
+	var best_d := INTERACT_RANGE + 16
+	for key in ["board", "trough", "nest", "hay"]:
+		if room.spots.has(key) and pos.distance_to(room.spot(key)) < best_d:
+			best = key
+			best_d = pos.distance_to(room.spot(key))
+	var animal: Node = null
+	for a in room.get_children():
+		if a.is_in_group("animals") and pos.distance_to(a.global_position) < minf(best_d, 40.0):
+			animal = a
+			best_d = pos.distance_to(a.global_position)
+	if animal:
+		tend_animal(animal.data)
+		return
+	match best:
+		"board":
+			open_livestock_menu()
+		"trough":
+			feed_animals(home)
+		"nest":
+			incubate_egg()
+		"hay":
+			_rest_in_hay()
+
+
+## Collects an animal's egg or milk, or checks on it.
+func tend_animal(a: Dictionary) -> void:
+	var product: String = Game.ANIMALS[a["kind"]]["product"]
+	if a["ready"]:
+		a["ready"] = false
+		Game.produce[product] += 1
+		Game.notify("Collected %s from %s. Ship it from the bin for %dG." % [
+			"an egg" if product == "egg" else "milk", a["name"], Game.sell_price(product)])
+	elif not a["adult"]:
+		Game.notify("The chick peeps. (%d more fed days until it's grown)" % (Game.CHICK_GROW_DAYS - a["days"]))
+	elif not a["fed"]:
+		Game.notify("%s looks hungry. Fill the trough with fodder." % a["name"])
+	else:
+		Game.notify("%s looks content. %s tomorrow." % [a["name"], "An egg" if product == "egg" else "Milk"])
+
+
+## Fills the trough: one fodder for each animal here that hasn't eaten today.
+func feed_animals(home: String) -> void:
+	var hungry := Game.animals_in(home).filter(func(a): return not a["fed"])
+	if Game.animals_in(home).is_empty():
+		Game.notify("The trough is empty, and so is the %s. Buy animals from the catalog board." % home)
+	elif hungry.is_empty():
+		Game.notify("Everyone here has eaten today.")
+	elif Game.fodder <= 0:
+		Game.notify("You're out of fodder. Buy some from the catalog board.")
+	else:
+		var n := mini(hungry.size(), Game.fodder)
+		for i in n:
+			hungry[i]["fed"] = true
+		Game.fodder -= n
+		var left := hungry.size() - n
+		Game.notify("Fed %d animal%s. (%d fodder left)%s" % [n, "s" if n > 1 else "", Game.fodder,
+			"  %d still hungry!" % left if left > 0 else ""])
+
+
+## Puts an egg from the basket in the nest box to hatch.
+func incubate_egg() -> void:
+	if Game.produce["egg"] <= 0:
+		var text := "Put an egg in the nest box and it hatches in %d nights." % Game.EGG_HATCH_DAYS
+		if not Game.incubating.is_empty():
+			text = "%d egg%s in the nest. The next hatches in %d night%s." % [Game.incubating.size(),
+				"s" if Game.incubating.size() > 1 else "", Game.incubating.min(), "s" if Game.incubating.min() > 1 else ""]
+		Game.notify(text)
+	elif not Game.has_room("barn"):
+		Game.notify("The barn is full: no room for another chick.")
+	else:
+		Game.produce["egg"] -= 1
+		Game.incubating.append(Game.EGG_HATCH_DAYS)
+		Game.notify("You tuck an egg into the nest box. It hatches in %d nights." % Game.EGG_HATCH_DAYS)
+
+
+## Rebuilds the animals wandering in the barn and stable from Game.animals.
+func _refresh_animals() -> void:
+	for home in ["barn", "stable"]:
+		var room = interiors[home]
+		for child in room.get_children():
+			if child.is_in_group("animals"):
+				room.remove_child(child)
+				child.queue_free()
+		for a in Game.animals_in(home):
+			var node := AnimalScript.new()
+			node.data = a
+			node.pen = room.pen_px
+			room.add_child(node)
+
+
+func open_livestock_menu() -> void:
+	player.frozen = true
+	hud.livestock_menu.homes = {"barn": doors.has("barn"), "stable": doors.has("stable")}
+	hud.livestock_menu.open()
 
 
 func open_seed_menu() -> void:
@@ -463,11 +569,11 @@ func _rest_in_hay() -> void:
 
 func _ship_produce() -> void:
 	if Game.produce_count() == 0:
-		Game.notify("Shipping bin: put harvested crops here. They sell overnight.")
+		Game.notify("Shipping bin: put crops, eggs and milk here. They sell overnight.")
 		return
 	var value := 0
 	for crop in Game.produce:
-		value += Game.produce[crop] * int(Game.CROPS[crop]["sell"])
+		value += Game.produce[crop] * Game.sell_price(crop)
 		Game.produce[crop] = 0
 	Game.shipped_value += value
 	Game.notify("Shipped goods worth %dG. Payment arrives tomorrow morning." % value)
@@ -492,6 +598,8 @@ func _end_day(reason: String) -> void:
 
 	farm.advance_day()
 	woodland.new_day(_tree_spot_blocked)
+	var herd := Game.animals_new_day()
+	_refresh_animals()
 	Game.day += 1
 	Game.minutes = Game.DAY_START
 	Game.health = Game.max_health
@@ -514,6 +622,14 @@ func _end_day(reason: String) -> void:
 		text += " Shipping earned %dG." % earned
 	if eaten > 0:
 		text += " Thieves stole %d crop(s) overnight." % eaten
+	if herd["made"] > 0:
+		text += " Your animals left %d egg(s)/milk to collect." % herd["made"]
+	if herd["hatched"] > 0:
+		text += " %d chick(s) hatched!" % herd["hatched"]
+	if herd["grown"] > 0:
+		text += " %d chick(s) grew up." % herd["grown"]
+	if herd["hungry"] > 0:
+		text += " %d animal(s) went hungry." % herd["hungry"]
 	Game.notify(text)
 
 

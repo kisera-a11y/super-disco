@@ -4,6 +4,7 @@ extends Node
 ##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
+##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
 
@@ -71,10 +72,20 @@ func _ready() -> void:
 		Game.build_item = "stable"
 		main.player.global_position = con.buildings["stable"].base + Vector2(0, 4)
 		main.player.facing = Vector2.UP
+	if OS.get_environment("SHOT_LIVESTOCK") != "":
+		for i in 5:
+			var hen := Game.add_animal("chicken")
+			hen["ready"] = i % 2 == 0
+		Game.add_animal("chicken", false)
+		Game.add_animal("horse")["ready"] = true
+		Game.add_animal("horse")
+		Game.incubating.append(2)
+		Game.fodder = 14
+		main._refresh_animals()
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
-		var spot: String = {"house": "wake", "shop": "counter", "barn": "hay", "smithy": "anvil", "stable": "stalls"}[room]
+		var spot: String = {"house": "wake", "shop": "counter", "barn": "trough", "smithy": "anvil", "stable": "stalls"}[room]
 		main.player.global_position = main.interiors[room].spot(spot) + Vector2(0, 30)
 	if OS.get_environment("SHOT_WEAPON") != "":
 		Game.weapon = OS.get_environment("SHOT_WEAPON")
@@ -98,6 +109,12 @@ func _ready() -> void:
 		main.player.use_tool()
 		for i in 6:
 			await get_tree().physics_frame
+	elif OS.get_environment("SHOT_MENU") == "livestock":
+		Game.gold = 1400
+		main.doors["barn"] = Vector2.ZERO
+		main.open_livestock_menu()
+		main.hud.livestock_menu.selected = 0
+		main.hud.livestock_menu._refresh()
 	elif OS.get_environment("SHOT_MENU") == "seeds":
 		Game.gold = 300
 		Game.seeds["carrot"] = 3
