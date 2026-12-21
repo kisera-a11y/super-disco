@@ -32,7 +32,7 @@ godot --path .
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
 
-- **Farming:** till soil inside the fenced field, plant seeds, and water them every day. Watered crops grow one stage overnight.
+- **Farming:** till soil inside the fenced field with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day.
@@ -42,11 +42,20 @@ godot --path .
 - **Days:** a day runs 6:00 to 24:00 (about 2 real minutes) and the clock pauses while you are inside a building. Staying up past midnight makes you collapse.
 - **Raids:** from day 2, thieves may come at 19:00. You get a warning at 16:00. They steal crops, and when there are none left they come for you. Knock a thief's health bar to zero to drive them off and earn a bounty. Thieves get one more point of health every 4 days. You can't sleep while they're on the farm, but they can't follow you indoors. Get knocked out and you lose 20% of your gold.
 
+Seeds are sold by Tessa at the Seed Shop counter (E buys 1, R buys 5). Q
+switches between the seed types you have.
+
 | Crop | Seed | Sells for | Days to grow |
 | --- | --- | --- | --- |
 | Turnip | 20G | 60G | 3 |
+| Carrot | 30G | 85G | 4 |
 | Potato | 35G | 110G | 5 |
+| Strawberry | 50G | 150G | 6 |
+| Tomato | 55G | 175G | 7 |
 | Corn | 60G | 220G | 8 |
+| Cabbage | 80G | 270G | 9 |
+
+![Seed shop](docs/seed_shop.png)
 
 ## Weapons
 
@@ -97,6 +106,11 @@ shield is attached to his hand:
 Top: sword right, down, up, left; spear; axe; bow (side pose). Bottom: bow down,
 greatsword up; blocking with each shield (down, right, left, up).
 
+Farm tools use the same poses: the hoe is raised and chopped into the soil, and
+the watering can tips forward with water falling on the tile.
+
+![Tool poses](docs/tool_poses.png)
+
 ## Project layout
 
 ```
@@ -112,7 +126,7 @@ scripts/weapon_menu.gd  Ronan's forge menu (buy / equip weapons and shields)
 scripts/arrow.gd        bow projectile
 scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
-art/source/             original art sheets
+art/source/             original art sheets (farm_sheet_* have real transparency)
 tools/slice_sprites.py  regenerates assets/sprites from art/source
 tools/screenshot.tscn   renders a staged screenshot (needs a display)
 tests/smoke_test.tscn   headless logic test
@@ -120,8 +134,13 @@ tests/smoke_test.tscn   headless logic test
 
 ## Art pipeline
 
-Sprites are cut out of the sheets in `art/source/` by `tools/slice_sprites.py`
-(it needs Pillow, NumPy and SciPy). To add a sprite, add its bounding box on the
+Sprites are cut out of the sheets in `art/source/` by `tools/slice_sprites.py`.
+Crop growth stages, seed packets, produce, farm tools and soil tiles come from
+`farm_sheet_c.png` (see `CROP_STAGES`, `CROP_ICONS`, `FARM_SPRITES` and
+`FARM_TILES` in the script); the other two farm sheets are there for fences,
+rocks, stumps and animals later. The script needs Pillow, NumPy and SciPy.
+
+To add a sprite, add its bounding box on the
 sheet and target height to `SPRITES` in that script (action poses go in
 `POSES`, with boxes to erase the mockup's own weapon and the hand/shield anchor
 points; rooms go in `INTERIORS`;

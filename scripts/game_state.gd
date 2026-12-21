@@ -3,12 +3,18 @@ extends Node
 
 signal message(text: String)
 
+## Crops, cheapest first. `stages` = number of growth sprites (crop_<id>_<n>.png),
+## from seed to ripe. `days` = watered days until ripe.
 const CROPS := {
-	"turnip": {"name": "Turnip", "seed_cost": 20, "sell": 60, "days": 3, "color": Color(0.96, 0.92, 0.98)},
-	"potato": {"name": "Potato", "seed_cost": 35, "sell": 110, "days": 5, "color": Color(0.76, 0.6, 0.38)},
-	"corn": {"name": "Corn", "seed_cost": 60, "sell": 220, "days": 8, "color": Color(0.98, 0.85, 0.2)},
+	"turnip": {"name": "Turnip", "seed_cost": 20, "sell": 60, "days": 3, "stages": 5},
+	"carrot": {"name": "Carrot", "seed_cost": 30, "sell": 85, "days": 4, "stages": 5},
+	"potato": {"name": "Potato", "seed_cost": 35, "sell": 110, "days": 5, "stages": 5},
+	"strawberry": {"name": "Strawberry", "seed_cost": 50, "sell": 150, "days": 6, "stages": 4},
+	"tomato": {"name": "Tomato", "seed_cost": 55, "sell": 175, "days": 7, "stages": 5},
+	"corn": {"name": "Corn", "seed_cost": 60, "sell": 220, "days": 8, "stages": 5},
+	"cabbage": {"name": "Cabbage", "seed_cost": 80, "sell": 270, "days": 9, "stages": 5},
 }
-const CROP_ORDER := ["turnip", "potato", "corn"]
+const CROP_ORDER := ["turnip", "carrot", "potato", "strawberry", "tomato", "corn", "cabbage"]
 
 ## Weapons sold at Ronan's forge. kind: "slash" (arc swing), "thrust" (narrow,
 ## long reach) or "bow" (fires arrows; reach is the arrow's range).
@@ -56,8 +62,8 @@ var gold := 200
 var max_health := 10
 var health := 10
 var selected_crop := "turnip"
-var seeds := {"turnip": 6, "potato": 0, "corn": 0}
-var produce := {"turnip": 0, "potato": 0, "corn": 0}
+var seeds := {"turnip": 6, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 0, "corn": 0, "cabbage": 0}
+var produce := {"turnip": 0, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 0, "corn": 0, "cabbage": 0}
 var weapon := "rusty_sword"
 var owned_weapons := ["rusty_sword"]
 ## Equipped shield id, or "" for none.
@@ -80,8 +86,26 @@ func crop_name(crop: String) -> String:
 	return CROPS[crop]["name"]
 
 
+## Growth sprite index for a crop planted `age` watered days ago.
+func crop_stage(crop: String, age: int) -> int:
+	var data: Dictionary = CROPS[crop]
+	var last: int = data["stages"] - 1
+	if age <= 0:
+		return 0
+	if age >= data["days"]:
+		return last
+	# Spread the in-between stages across the growing days.
+	return clampi(1 + int(float(age - 1) * (last - 1) / maxf(data["days"] - 1, 1)), 1, last - 1)
+
+
+## Switches to the next seed type you have packets of (or the next one, if none).
 func cycle_crop() -> void:
 	var i := CROP_ORDER.find(selected_crop)
+	for step in range(1, CROP_ORDER.size() + 1):
+		var crop: String = CROP_ORDER[(i + step) % CROP_ORDER.size()]
+		if seeds[crop] > 0:
+			selected_crop = crop
+			return
 	selected_crop = CROP_ORDER[(i + 1) % CROP_ORDER.size()]
 
 

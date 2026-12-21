@@ -3,6 +3,9 @@ extends CanvasLayer
 
 const PlayerScript := preload("res://scripts/player.gd")
 const WeaponMenuScript := preload("res://scripts/weapon_menu.gd")
+const SeedMenuScript := preload("res://scripts/seed_menu.gd")
+const SLOT := 48.0
+const HOTBAR := Vector2(8, 585)
 
 var player: Node
 var top_label: Label
@@ -10,19 +13,32 @@ var bottom_label: Label
 var message_label: Label
 var message_time := 0.0
 var weapon_menu: Control
+var seed_menu: Control
+## Hotbar slots (one per tool, then the shield): {panel, style, icon, count}.
+var slots: Array[Dictionary] = []
+var hint_label: Label
 
 
 func _ready() -> void:
 	_make_panel(Rect2(0, 0, 960, 28))
 	_make_panel(Rect2(0, 640 - 62, 960, 62))
 	top_label = _make_label(Vector2(8, 4))
-	bottom_label = _make_label(Vector2(8, 640 - 58))
+	for i in 5:
+		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 4 else 0)
+		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 4 else str(i + 1)))
+	bottom_label = _make_label(Vector2(300, 584))
+	hint_label = _make_label(Vector2(300, 610))
+	hint_label.add_theme_font_size_override("font_size", 13)
+	hint_label.modulate = Color(0.85, 0.85, 0.85)
+	hint_label.text = "WASD move  Space use  E interact  1-4/Tab tools  Q seed  R weapon  Shift block"
 	message_label = _make_label(Vector2(0, 40))
 	message_label.size = Vector2(960, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Game.message.connect(show_message)
 	weapon_menu = WeaponMenuScript.new()
 	add_child(weapon_menu)
+	seed_menu = SeedMenuScript.new()
+	add_child(seed_menu)
 
 
 func _make_panel(rect: Rect2) -> void:
@@ -31,6 +47,41 @@ func _make_panel(rect: Rect2) -> void:
 	panel.position = rect.position
 	panel.size = rect.size
 	add_child(panel)
+
+
+func _make_slot(pos: Vector2, key: String) -> Dictionary:
+	var panel := Panel.new()
+	panel.position = pos
+	panel.size = Vector2(SLOT, SLOT)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.1, 0.08, 0.85)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	var icon := TextureRect.new()
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.position = Vector2(5, 5)
+	icon.size = Vector2(SLOT - 10, SLOT - 10)
+	panel.add_child(icon)
+	var key_label := Label.new()
+	key_label.text = key
+	key_label.position = Vector2(3, -2)
+	key_label.add_theme_font_size_override("font_size", 11)
+	key_label.add_theme_constant_override("outline_size", 4)
+	key_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	panel.add_child(key_label)
+	var count := Label.new()
+	count.position = Vector2(0, SLOT - 18)
+	count.size = Vector2(SLOT - 3, 16)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.add_theme_font_size_override("font_size", 12)
+	count.add_theme_constant_override("outline_size", 4)
+	count.add_theme_color_override("font_outline_color", Color.BLACK)
+	panel.add_child(count)
+	return {"panel": panel, "style": style, "icon": icon, "count": count}
 
 
 func _make_label(pos: Vector2) -> Label:
@@ -57,17 +108,30 @@ func _process(delta: float) -> void:
 		top += "   RAIDERS: %d" % raiders
 	top_label.text = top
 
-	var tools := []
-	for i in PlayerScript.TOOL_NAMES.size():
-		var name: String = PlayerScript.TOOL_NAMES[i]
-		if i == PlayerScript.Tool.SWORD:
-			name = Game.weapon_data()["name"]
-		if i == PlayerScript.Tool.SEEDS:
-			name = "%s Seeds x%d" % [Game.crop_name(Game.selected_crop), Game.seeds[Game.selected_crop]]
-		tools.append(("[%d %s]" if i == player.tool else " %d %s ") % [i + 1, name])
-	var shield_text := "  Shield: %s" % Game.shield_data()["name"] if Game.shield != "" else ""
-	bottom_label.text = "  ".join(tools) + shield_text
-	bottom_label.text += "\nMove WASD/Arrows  Use Space/J  Interact E/K  Tools 1-4/Tab  Seed Q  Weapon R  Block Shift/L"
+	_update_hotbar()
 
 	message_time = maxf(message_time - delta, 0.0)
 	message_label.modulate.a = clampf(message_time, 0.0, 1.0)
+
+
+func _update_hotbar() -> void:
+	var crop := Game.selected_crop
+	var icons := [
+		load("res://assets/sprites/tool_hoe.png"),
+		load("res://assets/sprites/tool_can.png"),
+		load("res://assets/sprites/seeds_%s.png" % crop),
+		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
+		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
+	]
+	for i in slots.size():
+		var slot: Dictionary = slots[i]
+		slot["icon"].texture = icons[i]
+		var active: bool = i == player.tool or (i == 4 and player.blocking)
+		slot["style"].border_color = Color(1.0, 0.8, 0.35) if active else Color(0.35, 0.3, 0.25)
+		slot["count"].text = ""
+	slots[2]["count"].text = "x%d" % Game.seeds[crop]
+
+	var names := ["Hoe: till soil", "Watering Can: water crops",
+		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
+		Game.weapon_data()["name"] + "  (R: switch)"]
+	bottom_label.text = names[player.tool]

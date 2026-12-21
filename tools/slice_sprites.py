@@ -119,6 +119,88 @@ POSES = {
 }
 
 
+# Farm sheets (art/source/farm_sheet_*.png) have a real alpha channel, so sprites
+# are cut using it instead of a background colour.
+# Crop growth stages, seed (index 0) to ripe (last); each stage sits on its own
+# soil square and is drawn over a field tile.
+CROP_STAGES = {
+    "turnip": [(30, 824, 101, 885), (112, 823, 189, 885), (199, 815, 282, 884), (293, 802, 373, 884),
+               (381, 799, 464, 885)],
+    "carrot": [(943, 805, 1021, 878), (1033, 805, 1109, 878), (1119, 805, 1202, 878), (1208, 801, 1292, 878),
+               (1308, 803, 1393, 880)],
+    "potato": [(493, 824, 570, 885), (581, 822, 656, 885), (668, 813, 749, 885), (760, 799, 829, 883),
+               (836, 801, 910, 885)],
+    "strawberry": [(942, 900, 1018, 987), (1028, 898, 1109, 987), (1118, 897, 1203, 987), (1210, 899, 1290, 987)],
+    "tomato": [(32, 905, 101, 986), (111, 904, 189, 986), (197, 895, 282, 987), (291, 895, 373, 987),
+               (381, 892, 463, 986)],
+    "cabbage": [(942, 900, 1018, 987), (1028, 898, 1109, 987), (1306, 900, 1382, 988), (1390, 900, 1457, 987),
+                (1462, 903, 1526, 986)],
+    "corn": [(484, 903, 566, 989), (575, 904, 654, 989), (664, 895, 742, 990), (750, 888, 827, 989),
+             (837, 894, 916, 989)],
+}
+CROP_STAGE_SCALE = 0.43  # soil square (~75px) -> one 32px field tile
+# Seed packet and harvested-produce icons per crop.
+CROP_ICONS = {
+    "turnip": ((963, 614, 1020, 691), (935, 705, 981, 786)),
+    "carrot": ((1096, 614, 1155, 691), (1108, 707, 1184, 784)),
+    "potato": ((1031, 614, 1085, 691), (1020, 725, 1078, 783)),
+    "strawberry": ((1385, 614, 1442, 691), (1449, 706, 1520, 784)),
+    "tomato": ((1168, 614, 1226, 691), (1211, 715, 1271, 781)),
+    "cabbage": ((1454, 614, 1511, 691), (710, 712, 784, 787)),
+    "corn": ((1239, 614, 1300, 691), (1284, 706, 1343, 786)),
+}
+# Other farm-sheet sprites: name -> (sheet, box, target height).
+FARM_SPRITES = {
+    "tool_hoe": ("c", (13, 610, 96, 682), 28),
+    "tool_can": ("c", (120, 609, 203, 684), 24),
+}
+# Field soil tiles, scaled to exactly one 32x32 tile.
+FARM_TILES = {
+    "soil_dry": ("c", (722, 8, 829, 114)),
+    "soil_wet": ("c", (842, 8, 949, 114)),
+}
+
+
+def cut_alpha(img, box):
+    """Crops a sprite using the sheet's alpha; drops the soft halo so edges stay crisp."""
+    a = np.asarray(img.crop(box).convert("RGBA")).copy()
+    alpha = a[:, :, 3]
+    lab, n = ndimage.label(alpha > 100)
+    if n > 1:  # keep the main sprite, drop bits of neighbours caught in the box
+        sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+        keep = [i + 1 for i, sz in enumerate(sizes) if sz >= max(sizes) * 0.05]
+        alpha[~np.isin(lab, keep)] = 0
+    a[:, :, 3] = np.where(alpha > 100, 255, 0)
+    out = Image.fromarray(a, "RGBA")
+    return out.crop(out.getbbox())
+
+
+def write_farm_sprites():
+    farm = {k: Image.open(f"{SRC}/farm_sheet_{k}.png") for k in ("a", "b", "c")}
+    count = 0
+    for crop, boxes in CROP_STAGES.items():
+        for i, box in enumerate(boxes):
+            spr = cut_alpha(farm["c"], box)
+            size = (round(spr.width * CROP_STAGE_SCALE), round(spr.height * CROP_STAGE_SCALE))
+            spr.resize(size, Image.LANCZOS).save(f"{OUT}/crop_{crop}_{i}.png")
+            count += 1
+    for crop, (packet, produce) in CROP_ICONS.items():
+        for kind, box, height in (("seeds", packet, 30), ("produce", produce, 24)):
+            spr = cut_alpha(farm["c"], box)
+            w = round(spr.width * height / spr.height)
+            spr.resize((w, height), Image.LANCZOS).save(f"{OUT}/{kind}_{crop}.png")
+            count += 1
+    for name, (sheet, box, height) in FARM_SPRITES.items():
+        spr = cut_alpha(farm[sheet], box)
+        w = round(spr.width * height / spr.height)
+        spr.resize((w, height), Image.LANCZOS).save(f"{OUT}/{name}.png")
+        count += 1
+    for name, (sheet, box) in FARM_TILES.items():
+        farm[sheet].crop(box).convert("RGB").resize((32, 32), Image.LANCZOS).save(f"{OUT}/{name}.png")
+        count += 1
+    return count
+
+
 def bg_color(a):
     dark = a[a.sum(2) < 150]
     return np.median(dark.reshape(-1, 3), axis=0)
@@ -165,7 +247,8 @@ def main():
     for name, (sheet, box) in INTERIORS.items():
         sheets[sheet].crop(box).convert("RGB").save(f"{OUT}/{name}.png")
     write_poses(sheets, bgs)
-    print(f"wrote {len(SPRITES) + len(TEXTURES) + len(INTERIORS) + len(POSES)} images to {OUT}/")
+    n_farm = write_farm_sprites()
+    print(f"wrote {len(SPRITES) + len(TEXTURES) + len(INTERIORS) + len(POSES) + n_farm} images to {OUT}/")
 
 
 def write_poses(sheets, bgs):

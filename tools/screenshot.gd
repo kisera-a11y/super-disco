@@ -2,7 +2,7 @@ extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
 ## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy]
 ##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
-##      [SHOT_SHIELD=kite (raised, mid-block)] \
+##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water] [SHOT_MENU=seeds] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -15,8 +15,9 @@ func _ready() -> void:
 		for y in range(8, 11):
 			var c := Vector2i(x, y)
 			farm.till(c)
-			farm.plant(c, Game.CROP_ORDER[(x + y) % 3])
-			farm.tiles[c]["age"] = (x * 3 + y) % 9
+			var crop: String = Game.CROP_ORDER[(x + y * 3) % Game.CROP_ORDER.size()]
+			farm.plant(c, crop)
+			farm.tiles[c]["age"] = (x * 5 + y * 2) % (Game.CROPS[crop]["days"] + 1)
 			if x % 2 == 0:
 				farm.water(c)
 	for x in range(17, 21):
@@ -51,6 +52,17 @@ func _ready() -> void:
 	if shield != "":
 		main.player.hurt(1, main.player.global_position + main.player.facing * 20)
 		await get_tree().physics_frame
+	elif OS.get_environment("SHOT_TOOL") != "":
+		main.player.tool = 0 if OS.get_environment("SHOT_TOOL") == "hoe" else 1
+		main.player.use_tool()
+		for i in 6:
+			await get_tree().physics_frame
+	elif OS.get_environment("SHOT_MENU") == "seeds":
+		Game.gold = 300
+		Game.seeds["carrot"] = 3
+		main.open_seed_menu()
+		main.hud.seed_menu.selected = 3
+		main.hud.seed_menu._refresh()
 	elif OS.get_environment("SHOT_MENU") != "":
 		Game.gold = 650
 		Game.owned_weapons.append("dagger")

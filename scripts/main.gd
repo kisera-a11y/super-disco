@@ -87,6 +87,7 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 	hud.weapon_menu.closed.connect(func(): player.frozen = false)
+	hud.seed_menu.closed.connect(func(): player.frozen = false)
 
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
@@ -382,9 +383,9 @@ func _on_interact(cell: Vector2i) -> void:
 					_end_day("You slept soundly.")
 		"shop":
 			if pos.distance_to(interiors["shop"].spot("counter")) < INTERACT_RANGE + 16:
-				_buy_seed()
+				open_seed_menu()
 			else:
-				Game.notify("Tessa: \"Come up to the counter if you want seeds! Q picks the type.\"")
+				Game.notify("Tessa: \"Come up to the counter if you want seeds!\"")
 		"barn":
 			if pos.distance_to(interiors["barn"].spot("hay")) < INTERACT_RANGE + 20:
 				_rest_in_hay()
@@ -393,6 +394,11 @@ func _on_interact(cell: Vector2i) -> void:
 				open_weapon_menu()
 			else:
 				Game.notify("Ronan: \"Step up to the anvil if you want to see my wares.\"")
+
+
+func open_seed_menu() -> void:
+	player.frozen = true
+	hud.seed_menu.open()
 
 
 func open_weapon_menu() -> void:
@@ -421,17 +427,6 @@ func _ship_produce() -> void:
 		Game.produce[crop] = 0
 	Game.shipped_value += value
 	Game.notify("Shipped goods worth %dG. Payment arrives tomorrow morning." % value)
-
-
-func _buy_seed() -> void:
-	var crop := Game.selected_crop
-	var cost: int = Game.CROPS[crop]["seed_cost"]
-	if Game.gold < cost:
-		Game.notify("Not enough gold for %s seeds (%dG)." % [Game.crop_name(crop), cost])
-		return
-	Game.gold -= cost
-	Game.seeds[crop] += 1
-	Game.notify("Bought %s seeds for %dG (Q to switch seed type)." % [Game.crop_name(crop), cost])
 
 
 func _on_player_died() -> void:

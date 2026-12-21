@@ -4,16 +4,25 @@ extends Node2D
 const TILE := 32
 ## Field area in tile coordinates.
 const FIELD := Rect2i(7, 7, 16, 9)
-const DIRT := preload("res://assets/sprites/dirt.png")
+const SOIL_DRY := preload("res://assets/sprites/soil_dry.png")
+const SOIL_WET := preload("res://assets/sprites/soil_wet.png")
+## Watered soil and crops are drawn a bit darker.
+const WET_TINT := Color(0.78, 0.72, 0.72)
 
 ## Vector2i -> {"tilled": bool, "watered": bool, "crop": String, "age": int}
 var tiles := {}
 ## Tile the player is currently facing (highlighted).
 var cursor_cell := Vector2i(-1, -1)
+## "crop:stage" -> growth texture, loaded up front (textures first loaded
+## mid-draw can render blank until the next redraw).
+var crop_textures := {}
 
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	for crop in Game.CROP_ORDER:
+		for i in Game.CROPS[crop]["stages"]:
+			crop_textures["%s:%d" % [crop, i]] = load("res://assets/sprites/crop_%s_%d.png" % [crop, i])
 
 
 func world_to_cell(pos: Vector2) -> Vector2i:
@@ -141,44 +150,34 @@ func _draw() -> void:
 
 	for cell in tiles:
 		var t: Dictionary = tiles[cell]
-		var r := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
-		if t["tilled"]:
-			var soil := Color(0.5, 0.36, 0.26) if t["watered"] else Color(0.85, 0.7, 0.55)
-			draw_texture_rect(DIRT, r.grow(-1), true, soil)
-			for i in 3:
-				var y := r.position.y + 8 + i * 8
-				draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y), Color(0.25, 0.15, 0.08, 0.5), 2.0)
-		if t["crop"] != "":
-			_draw_crop(cell_center(cell), t["crop"], t["age"])
+		if t["tilled"] and t["crop"] == "":
+			var r := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
+			draw_texture_rect(SOIL_WET if t["watered"] else SOIL_DRY, r, false)
+	# Crops back-to-front, so tall plants overlap the row behind them.
+	var planted := crop_cells()
+	planted.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	for cell in planted:
+		_draw_crop(cell, tiles[cell])
 
 	if in_field(cursor_cell):
 		var cr := Rect2(Vector2(cursor_cell) * TILE, Vector2(TILE, TILE))
 		draw_rect(cr.grow(-1), Color(1, 1, 1, 0.8), false, 2.0)
 
 
-func _draw_crop(c: Vector2, crop: String, age: int) -> void:
-	var data: Dictionary = Game.CROPS[crop]
-	var leaf := Color(0.25, 0.7, 0.25)
-	if age == 0:
-		for off in [Vector2(-6, 2), Vector2(0, -3), Vector2(6, 2)]:
-			draw_circle(c + off, 2.0, Color(0.9, 0.85, 0.6))
-		return
-	var p := clampf(float(age) / data["days"], 0.0, 1.0)
-	if p < 1.0:
-		var h := 4.0 + 10.0 * p
-		draw_line(c + Vector2(0, 8), c + Vector2(0, 8 - h), leaf, 2.0)
-		draw_circle(c + Vector2(-3, 8 - h), 2.0 + 3.0 * p, leaf)
-		draw_circle(c + Vector2(3, 8 - h), 2.0 + 3.0 * p, leaf)
-		return
-	# Ripe.
-	match crop:
-		"corn":
-			draw_line(c + Vector2(0, 12), c + Vector2(0, -12), leaf.darkened(0.2), 3.0)
-			draw_circle(c + Vector2(-6, 0), 4, leaf)
-			draw_rect(Rect2(c + Vector2(1, -9), Vector2(7, 14)), data["color"])
-		_:
-			draw_circle(c + Vector2(-5, -6), 5, leaf)
-			draw_circle(c + Vector2(5, -6), 5, leaf)
-			draw_circle(c + Vector2(0, 4), 8, data["color"])
-	# Sparkle so ripe crops stand out.
-	draw_circle(c + Vector2(9, -10), 2.0, Color(1, 1, 0.7))
+## Draws a crop's growth sprite (which includes its own soil) on its tile.
+func _draw_crop(cell: Vector2i, t: Dictionary) -> void:
+	var crop: String = t["crop"]
+	var tex := crop_texture(crop, t["age"])
+	# Soil square sits on the tile; taller plants stick up above it.
+	var bottom := Vector2(cell_center(cell).x, (cell.y + 1) * TILE)
+	var pos := bottom - Vector2(tex.get_width() / 2.0, tex.get_height())
+	draw_texture(tex, pos.round(), WET_TINT if t["watered"] else Color.WHITE)
+	if is_ripe(cell):
+		# Sparkle so ripe crops stand out.
+		var c := cell_center(cell) + Vector2(11, -12)
+		draw_line(c - Vector2(3, 0), c + Vector2(3, 0), Color(1, 1, 0.75), 1.5)
+		draw_line(c - Vector2(0, 3), c + Vector2(0, 3), Color(1, 1, 0.75), 1.5)
+
+
+func crop_texture(crop: String, age: int) -> Texture2D:
+	return crop_textures["%s:%d" % [crop, Game.crop_stage(crop, age)]]

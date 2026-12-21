@@ -13,6 +13,8 @@ const BLOCK_SPEED := 0.5
 const WALK_FPS := 8.0
 const ArrowScript := preload("res://scripts/arrow.gd")
 const PoseData := preload("res://scripts/pose_data.gd")
+const HOE_TEX := preload("res://assets/sprites/tool_hoe.png")
+const CAN_TEX := preload("res://assets/sprites/tool_can.png")
 ## Action poses (from the weapon mockups); see tools/slice_sprites.py.
 const POSE_TEX := {
 	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
@@ -59,6 +61,8 @@ var shield_sprite: Sprite2D
 ## Current action pose ("" while walking/standing) and the hand's local position.
 var pose := ""
 var hand_pos := Vector2(0, -12)
+## Where the watering can is pouring, relative to the farmer.
+var pour_target := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -190,8 +194,13 @@ func use_tool() -> void:
 	var cell := target_cell()
 	match tool:
 		Tool.HOE:
+			_start_swing("hoe", 0.3, HOE_TEX)
+			action_cooldown = 0.35
 			farm.till(cell)
 		Tool.WATER:
+			_start_swing("water", 0.4, CAN_TEX)
+			action_cooldown = 0.4
+			pour_target = farm.cell_center(cell) - global_position
 			farm.water(cell)
 		Tool.SEEDS:
 			var crop := Game.selected_crop
@@ -207,11 +216,9 @@ func use_tool() -> void:
 func attack() -> void:
 	var w := Game.weapon_data()
 	action_cooldown = w["cooldown"]
-	swing_kind = w["kind"]
 	swing_arc = w["arc"]
-	swing_total = clampf(w["cooldown"] * 0.7, 0.1, 0.35)
-	swing_time = swing_total
-	weapon_sprite.texture = load("res://assets/sprites/weapon_%s.png" % Game.weapon)
+	_start_swing(w["kind"], clampf(w["cooldown"] * 0.7, 0.1, 0.35),
+		load("res://assets/sprites/weapon_%s.png" % Game.weapon))
 	if swing_kind == "bow":
 		var arrow := ArrowScript.new()
 		arrow.direction = facing
@@ -230,7 +237,15 @@ func attack() -> void:
 			enemy.hit(w["damage"], facing, w["knockback"])
 
 
-## Puts the weapon in the farmer's hand for the current swing.
+## Starts an action animation: the farmer takes a pose with `tex` in hand.
+func _start_swing(kind: String, duration: float, tex: Texture2D) -> void:
+	swing_kind = kind
+	swing_total = duration
+	swing_time = duration
+	weapon_sprite.texture = tex
+
+
+## Puts the weapon or tool in the farmer's hand for the current action.
 func _update_weapon() -> void:
 	# The bow pose already has the bow drawn into it when shooting sideways.
 	weapon_sprite.visible = swing_time > 0.0 and sprite.visible and pose != "pose_bow_side"
@@ -240,13 +255,28 @@ func _update_weapon() -> void:
 	var aim := facing.angle()
 	var h := weapon_sprite.texture.get_height()
 	# Weapon sprites point up; rotate so the tip points along `aim`, pivoting at the grip.
+	var w := weapon_sprite.texture.get_width()
+	var side := -1.0 if facing.x < 0 else 1.0
 	weapon_sprite.offset = Vector2(0, -h / 2.0 + 5)
 	weapon_sprite.flip_h = false
 	weapon_sprite.position = hand_pos
 	match swing_kind:
+		"hoe":
+			# Drawn diagonally (head up-right): grip at its bottom-left corner.
+			# Raised overhead, then chopped down into the soil ahead.
+			# Facing left it's mirrored: head up-left, grip at the bottom-right.
+			var swing := lerpf(-1.6, 0.35, ease(t, 0.4))
+			weapon_sprite.flip_h = side < 0
+			weapon_sprite.offset = Vector2((w / 2.0 - 3) * side, -h / 2.0 + 3)
+			var tip_angle := -PI / 4 if side > 0 else -3 * PI / 4
+			weapon_sprite.rotation = aim + swing * side - tip_angle
+		"water":
+			# Held by the handle and tipped so the spout pours ahead.
+			weapon_sprite.offset = Vector2(w * 0.25, -h * 0.25)
+			weapon_sprite.flip_h = side < 0
+			weapon_sprite.rotation = lerpf(0.0, 0.6, minf(t * 2.5, 1.0)) * side
 		"slash":
 			# Raised behind, then swept through to the other side.
-			var side := -1.0 if facing.x < 0 else 1.0
 			weapon_sprite.rotation = aim + PI / 2 + lerpf(-swing_arc - 0.4, swing_arc, ease(t, 0.5)) * side
 		"thrust":
 			weapon_sprite.rotation = aim + PI / 2
@@ -257,7 +287,7 @@ func _update_weapon() -> void:
 			weapon_sprite.flip_h = true
 			weapon_sprite.rotation = aim
 	# Seen from behind, the weapon is in front of him (away from the camera).
-	move_child(weapon_sprite, 0 if facing == Vector2.UP and swing_kind != "slash" else get_child_count() - 1)
+	move_child(weapon_sprite, 0 if facing == Vector2.UP and swing_kind in ["thrust", "bow"] else get_child_count() - 1)
 
 
 ## Puts the shield on the farmer's arm while blocking.
@@ -320,6 +350,13 @@ func _draw() -> void:
 		var to := a + lerpf(-swing_arc, swing_arc, t) * side
 		var r: float = Game.weapon_data()["reach"] - 6.0
 		draw_arc(hand_pos, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)
+	if swing_time > 0.0 and swing_kind == "water":
+		# Droplets falling onto the watered tile.
+		var t := 1.0 - swing_time / swing_total
+		for i in 5:
+			var phase := fmod(t * 2.0 + i * 0.2, 1.0)
+			var d := pour_target + Vector2((i - 2) * 4.0, -16.0 + phase * 18.0)
+			draw_line(d, d + Vector2(0, 4), Color(0.55, 0.8, 1.0, 1.0 - phase * 0.5), 2.0)
 	if block_flash > 0.0:
 		# Spark where the blow landed on the shield.
 		var c := (anchor("shield") if pose in ["pose_block", "pose_up"] else hand_pos) + facing * 8

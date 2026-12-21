@@ -37,6 +37,15 @@ func _ready() -> void:
 		farm.water(cell)
 		main._end_day("test")
 	check(farm.is_ripe(cell), "turnip ripe after 3 watered days")
+	check(Game.crop_stage("turnip", 0) == 0 and Game.crop_stage("turnip", 3) == 4, "turnip seed and ripe sprites")
+	var stages_seen := {}
+	for age in Game.CROPS["cabbage"]["days"] + 1:
+		stages_seen[Game.crop_stage("cabbage", age)] = true
+	check(stages_seen.size() == Game.CROPS["cabbage"]["stages"], "cabbage shows every growth stage")
+	for crop in Game.CROP_ORDER:
+		for i in Game.CROPS[crop]["stages"]:
+			if not ResourceLoader.exists("res://assets/sprites/crop_%s_%d.png" % [crop, i]):
+				check(false, "missing sprite crop_%s_%d" % [crop, i])
 	check(main.location == "house", "wake up at home")
 
 	main._exit_building()
@@ -70,9 +79,24 @@ func _ready() -> void:
 
 	# Shop: buy seeds at the counter.
 	player.global_position = main.interiors["shop"].spot("counter")
-	var seeds_before: int = Game.seeds[Game.selected_crop]
 	main._on_interact(Vector2i.ZERO)
-	check(Game.seeds[Game.selected_crop] == seeds_before + 1, "buy seeds at shop counter")
+	var seed_menu = main.hud.seed_menu
+	check(seed_menu.visible and player.frozen, "shop counter opens the seed menu")
+	Game.gold = 200
+	var carrots_before: int = Game.seeds["carrot"]
+	check(seed_menu.buy("carrot", 1) == 1 and Game.seeds["carrot"] == carrots_before + 1 and Game.gold == 170,
+		"buy one carrot seed")
+	check(Game.selected_crop == "carrot", "buying a crop selects it for planting")
+	check(seed_menu.buy("cabbage", 5) == 2 and Game.gold == 10, "buy 5 only buys what you can afford")
+	check(seed_menu.buy("corn", 1) == 0 and Game.seeds["corn"] == 0, "can't buy seeds without gold")
+	Game.selected_crop = "turnip"
+	Game.cycle_crop()
+	check(Game.selected_crop == "carrot", "Q skips to the next seed type you own")
+	Game.cycle_crop()
+	check(Game.selected_crop == "cabbage", "Q skips seed types you have none of")
+	seed_menu.close()
+	check(not player.frozen, "closing the seed menu unfreezes the farmer")
+	Game.gold = 200
 	main._exit_building()
 	check(main.location == "outside" and not player.indoors, "exit shop")
 
@@ -318,6 +342,23 @@ func _ready() -> void:
 	Input.action_release("block")
 	await get_tree().physics_frame
 	check(player.pose == "" and not player.shield_sprite.visible, "lowering the shield returns to the walking sprite")
+
+	# --- Farm tool animations ------------------------------------------------
+	player.swing_time = 0.0
+	player.facing = Vector2.RIGHT
+	player.global_position = farm.cell_center(Vector2i(16, 12)) - Vector2(24, 4)
+	player.tool = player.Tool.HOE
+	player.use_tool()
+	await get_tree().physics_frame
+	check(player.swing_kind == "hoe" and player.pose == "pose_side_attack" and player.weapon_sprite.visible
+		and player.weapon_sprite.texture == player.HOE_TEX, "hoe is swung in hand")
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.WATER
+	player.use_tool()
+	await get_tree().physics_frame
+	check(player.swing_kind == "water" and player.weapon_sprite.texture == player.CAN_TEX
+		and farm.tiles[player.target_cell()]["watered"], "watering can pours in hand and waters the tile")
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
