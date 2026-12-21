@@ -85,16 +85,35 @@ const BUILD_ORDER := ["fence", "gate", "barn", "stable", "house"]
 const REBUILD_SHARE := 0.5
 
 ## Livestock, bought from the catalog board inside the barn or stable.
-## Fed animals give `product` overnight (collect it by pressing E next to them).
+## Fed animals give `product` overnight (collect it by pressing E next to them);
+## "" for none (horses are for riding, later).
 ## `sell`: what an adult fetches if you sell it whole (0: not for sale).
 const ANIMALS := {
 	"chicken": {"name": "Chicken", "price": 150, "home": "barn", "product": "egg", "sell": 90},
-	"horse": {"name": "Horse", "price": 1200, "home": "stable", "product": "milk", "sell": 0},
+	"cow": {"name": "Cow", "price": 600, "home": "barn", "product": "milk", "sell": 0},
+	"horse": {"name": "Horse", "price": 1200, "home": "stable", "product": "", "sell": 0},
 }
+## Moods, from 0 to 100. Each night: fed +2, petted +8, not petted -3, hungry -20,
+## a raid on the farm -10. Below MOOD_SULK an animal gives nothing; at MOOD_BEST
+## and up its product is the better kind.
+const MOODS := ["Miserable", "Unhappy", "Content", "Happy", "Overjoyed"]
+const MOOD_START := 50
+const MOOD_SULK := 20
+const MOOD_BEST := 80
+const MOOD_FED := 2
+const MOOD_PETTED := 8
+const MOOD_IGNORED := -3
+const MOOD_HUNGRY := -20
+const MOOD_RAID := -10
+## Product a happiest-mood animal gives instead.
+const BEST_PRODUCT := {"egg": "egg_large", "milk": "milk_rich"}
 ## How many animals each building holds (eggs in the nest box count for the barn).
 const HOME_CAPACITY := {"barn": 8, "stable": 2}
 ## Animal goods and what the shipping bin pays for them.
-const PRODUCTS := {"egg": {"name": "Egg", "sell": 30}, "milk": {"name": "Milk", "sell": 110}}
+const PRODUCTS := {
+	"egg": {"name": "Egg", "sell": 30}, "egg_large": {"name": "Large Egg", "sell": 50},
+	"milk": {"name": "Milk", "sell": 110}, "milk_rich": {"name": "Rich Milk", "sell": 170},
+}
 const FODDER_PRICE := 10
 ## Nights an egg spends in the nest box before it hatches, and fed nights a chick needs to grow up.
 const EGG_HATCH_DAYS := 3
@@ -115,7 +134,7 @@ var selected_crop := "turnip"
 var seeds := {"turnip": 6, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 0, "corn": 0, "cabbage": 0}
 ## Your basket: harvested crops and animal goods, shipped from the bin.
 var produce := {"turnip": 0, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 0, "corn": 0, "cabbage": 0,
-	"egg": 0, "milk": 0}
+	"egg": 0, "egg_large": 0, "milk": 0, "milk_rich": 0}
 var weapon := "rusty_sword"
 var owned_weapons := ["rusty_sword"]
 ## Equipped shield id, or "" for none.
@@ -126,9 +145,9 @@ var wood := 10
 ## What the Build tool places: "fence" or "gate".
 var build_item := "fence"
 var house_level := 0
-## Your livestock: [{id, kind, name, adult, days, fed, ready}].
-##   adult: false for a chick. days: fed nights as a chick. fed: eaten today.
-##   ready: its egg/milk is waiting to be collected.
+## Your livestock: [{id, kind, name, adult, days, fed, petted, mood, ready}].
+##   adult: false for a chick. days: fed nights as a chick. fed / petted: today.
+##   mood: 0-100 (see MOODS). ready: product waiting to be collected ("" if none).
 var animals: Array[Dictionary] = []
 var next_animal_id := 1
 ## Fodder in storage: one feeds one animal for a day.
@@ -214,7 +233,7 @@ func add_animal(kind: String, adult := true) -> Dictionary:
 		if a["kind"] == kind:
 			count += 1
 	var a := {"id": next_animal_id, "kind": kind, "name": "%s %d" % [ANIMALS[kind]["name"], count],
-		"adult": adult, "days": 0, "fed": false, "ready": false}
+		"adult": adult, "days": 0, "fed": false, "petted": false, "mood": MOOD_START, "ready": ""}
 	next_animal_id += 1
 	animals.append(a)
 	return a
@@ -222,21 +241,29 @@ func add_animal(kind: String, adult := true) -> Dictionary:
 
 ## Overnight: fed adults make their product, fed chicks grow, eggs in the nest
 ## box hatch. Returns counts for the morning message.
-func animals_new_day() -> Dictionary:
-	var report := {"made": 0, "grown": 0, "hatched": 0, "hungry": 0}
+func animals_new_day(raided := false) -> Dictionary:
+	var report := {"made": 0, "grown": 0, "hatched": 0, "hungry": 0, "upset": 0}
 	for a in animals:
+		var change: int = (MOOD_FED if a["fed"] else MOOD_HUNGRY) + (MOOD_PETTED if a["petted"] else MOOD_IGNORED)
+		if raided:
+			change += MOOD_RAID
+		a["mood"] = clampi(a["mood"] + change, 0, 100)
+		var product: String = ANIMALS[a["kind"]]["product"]
 		if not a["fed"]:
 			report["hungry"] += 1
-		elif a["adult"]:
-			if not a["ready"]:
-				a["ready"] = true
-				report["made"] += 1
-		else:
+		elif not a["adult"]:
 			a["days"] += 1
 			if a["days"] >= CHICK_GROW_DAYS:
 				a["adult"] = true
 				report["grown"] += 1
+		elif product != "" and a["ready"] == "":
+			if a["mood"] < MOOD_SULK:
+				report["upset"] += 1
+			else:
+				a["ready"] = BEST_PRODUCT[product] if a["mood"] >= MOOD_BEST else product
+				report["made"] += 1
 		a["fed"] = false
+		a["petted"] = false
 	var still: Array[int] = []
 	for nights in incubating:
 		if nights <= 1:
@@ -246,6 +273,11 @@ func animals_new_day() -> Dictionary:
 			still.append(nights - 1)
 	incubating = still
 	return report
+
+
+## Mood name of an animal (index into MOODS: 0 miserable .. 4 overjoyed).
+func mood_level(a: Dictionary) -> int:
+	return clampi(int(a["mood"] / 20.0), 0, MOODS.size() - 1)
 
 
 func weapon_data() -> Dictionary:

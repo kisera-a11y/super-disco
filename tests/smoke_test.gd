@@ -536,15 +536,41 @@ func _ready() -> void:
 	main.feed_animals("barn")
 	check(hen["fed"] and Game.fodder == 9, "the trough feeds each hungry animal one fodder")
 	main._end_day("test")
-	check(hen["ready"] and not hen["fed"], "a fed chicken lays an egg overnight")
+	check(hen["ready"] == "egg" and not hen["fed"], "a fed chicken lays an egg overnight")
 	main._end_day("test")
-	check(hen["ready"], "an uncollected egg waits (no second egg)")
+	check(hen["ready"] == "egg", "an uncollected egg waits (no second egg)")
 	Game.produce["egg"] = 0
 	main.tend_animal(hen)
-	check(Game.produce["egg"] == 1 and not hen["ready"], "pressing E by the chicken collects the egg")
+	check(Game.produce["egg"] == 1 and hen["ready"] == "" and hen["petted"], "E by the chicken collects the egg and pets it")
 	main.tend_animal(hen)
 	check(Game.produce["egg"] == 1, "nothing more to collect")
 
+	# Moods: hungry days hurt, fed and petted days help; the best mood gives better goods.
+	hen["mood"] = 50
+	hen["petted"] = false
+	main._end_day("test")
+	check(hen["mood"] == 50 + Game.MOOD_HUNGRY + Game.MOOD_IGNORED, "a hungry, ignored day lowers the mood")
+	hen["ready"] = ""
+	hen["mood"] = Game.MOOD_SULK - 5
+	main.feed_animals("barn")
+	main._end_day("test")
+	check(hen["ready"] == "" and hen["mood"] < Game.MOOD_SULK, "a miserable chicken lays nothing, even when fed")
+	hen["mood"] = 75
+	main.feed_animals("barn")
+	main.tend_animal(hen)
+	main._end_day("test")
+	check(hen["mood"] == 75 + Game.MOOD_FED + Game.MOOD_PETTED and hen["ready"] == "egg_large",
+		"a fed, petted, overjoyed chicken lays a large egg")
+	main.tend_animal(hen)
+	check(Game.produce["egg_large"] == 1 and Game.sell_price("egg_large") > Game.sell_price("egg"), "large eggs sell for more")
+	main.raid_started = true
+	var mood_before: int = hen["mood"]
+	main._end_day("test")
+	check(hen["mood"] == mood_before + Game.MOOD_HUNGRY + Game.MOOD_PETTED + Game.MOOD_RAID or
+		hen["mood"] == mood_before + Game.MOOD_HUNGRY + Game.MOOD_IGNORED + Game.MOOD_RAID, "a raid frightens the animals")
+	hen["mood"] = 60
+
+	Game.produce["egg_large"] = 0
 	main.incubate_egg()
 	check(Game.produce["egg"] == 0 and Game.incubating == [Game.EGG_HATCH_DAYS], "an egg goes into the nest box")
 	for d in Game.EGG_HATCH_DAYS:
@@ -554,6 +580,7 @@ func _ready() -> void:
 	var chick: Dictionary = Game.animals[1]
 	main._end_day("test")
 	check(chick["days"] == 0, "an unfed chick doesn't grow")
+	Game.fodder = 20
 	for d in Game.CHICK_GROW_DAYS:
 		main.feed_animals("barn")
 		main._end_day("test")
@@ -564,9 +591,21 @@ func _ready() -> void:
 	var gold_pre_sale := Game.gold
 	shop.sell_chicken()
 	check(Game.animals.size() == 1 and Game.gold == gold_pre_sale + 90, "a grown chicken sells whole for 90G")
+
+	Game.gold = 1000
+	shop.buy_animal("cow")
+	var cow: Dictionary = Game.animals[-1]
+	check(cow["kind"] == "cow" and Game.gold == 400 and Game.animals_in("barn").size() == 2, "cows (600G) live in the barn")
+	Game.fodder = 5
+	main.feed_animals("barn")
+	main._end_day("test")
+	Game.produce["milk"] = 0
+	main.tend_animal(cow)
+	check(Game.produce["milk"] == 1, "a fed cow gives milk")
+
 	while Game.has_room("barn"):
 		Game.add_animal("chicken")
-	check(shop.buy_animal("chicken").begins_with("Your barn is full"), "the barn holds 8 animals")
+	check(shop.buy_animal("cow").begins_with("Your barn is full"), "the barn holds 8 animals")
 
 	Game.wood = 100
 	check(con.place("stable", Rect2i(18, 12, 4, 5)) == "", "lay out a stable")
@@ -580,9 +619,7 @@ func _ready() -> void:
 	Game.fodder = 1
 	main.feed_animals("stable")
 	main._end_day("test")
-	Game.produce["milk"] = 0
-	main.tend_animal(horse)
-	check(Game.produce["milk"] == 1, "a fed horse gives milk")
+	check(horse["ready"] == "", "horses don't give milk (they're for riding)")
 	Game.produce["egg"] = 2
 	Game.shipped_value = 0
 	main._ship_produce()

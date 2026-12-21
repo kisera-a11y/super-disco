@@ -7,9 +7,9 @@ signal closed
 ## Asked to put new animals in their building.
 signal animals_changed
 
-const ROW_HEIGHT := 64.0
-const PANEL := Rect2(190, 60, 580, 480)
-const ROWS := ["chicken", "horse", "fodder", "sell_chicken"]
+const ROW_HEIGHT := 60.0
+const PANEL := Rect2(190, 40, 580, 540)
+const ROWS := ["chicken", "cow", "horse", "fodder", "sell_chicken"]
 
 var selected := 0
 var opened_frame := -1
@@ -42,7 +42,7 @@ func _ready() -> void:
 
 	_label(panel, "Livestock Catalog", Vector2(20, 10), 22, Color(1.0, 0.8, 0.5))
 	gold_label = _label(panel, "", Vector2(420, 14), 18, Color(1, 0.9, 0.4))
-	var icons := ["animal_chicken", "animal_horse", "hay_bale", "animal_hen"]
+	var icons := ["animal_chicken", "animal_cow", "animal_horse", "hay_bale", "animal_hen"]
 	for i in ROWS.size():
 		var row := Control.new()
 		row.position = Vector2(12, 50 + i * ROW_HEIGHT)
@@ -86,7 +86,7 @@ func open() -> void:
 	visible = true
 	opened_frame = Engine.get_process_frames()
 	_refresh()
-	desc_label.text = "Animals arrive right away. Feed them at the trough every day and they'll give eggs and milk."
+	desc_label.text = "Animals arrive right away. Feed them every day and pet them (E) to keep them happy. Happy animals give more."
 
 
 func close() -> void:
@@ -175,13 +175,16 @@ func _refresh() -> void:
 		row["highlight"].color = Color(0.85, 0.65, 0.35, 0.3) if i == selected else Color(1, 1, 1, 0.04)
 		var price := 0
 		match key:
-			"chicken", "horse":
+			"chicken", "cow", "horse":
 				var info: Dictionary = Game.ANIMALS[key]
 				var home: String = info["home"]
-				var product: Dictionary = Game.PRODUCTS[info["product"]]
 				price = info["price"]
 				row["name"].text = info["name"]
-				row["stats"].text = "%s. Gives %s (%dG) when fed." % [home.capitalize(), product["name"].to_lower(), product["sell"]]
+				if info["product"] == "":
+					row["stats"].text = "%s. For riding (coming soon)." % home.capitalize()
+				else:
+					var product: Dictionary = Game.PRODUCTS[info["product"]]
+					row["stats"].text = "%s. Gives %s (%dG) when fed." % [home.capitalize(), product["name"].to_lower(), product["sell"]]
 				row["owned"].text = "%s: %d/%d" % [home.capitalize(), Game.home_used(home), Game.HOME_CAPACITY[home]] \
 					if homes.get(home, false) else "Needs a %s" % home
 			"fodder":

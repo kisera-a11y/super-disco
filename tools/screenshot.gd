@@ -73,15 +73,23 @@ func _ready() -> void:
 		main.player.global_position = con.buildings["stable"].base + Vector2(0, 4)
 		main.player.facing = Vector2.UP
 	if OS.get_environment("SHOT_LIVESTOCK") != "":
-		for i in 5:
+		for i in 4:
 			var hen := Game.add_animal("chicken")
-			hen["ready"] = i % 2 == 0
+			hen["ready"] = ["egg", "", "egg_large", ""][i]
+			hen["mood"] = [55, 5, 90, 70][i]
 		Game.add_animal("chicken", false)
-		Game.add_animal("horse")["ready"] = true
+		var cow := Game.add_animal("cow")
+		cow["ready"] = "milk_rich"
+		cow["mood"] = 85
+		Game.add_animal("cow")["mood"] = 30
+		Game.add_animal("horse")["mood"] = 65
 		Game.add_animal("horse")
 		Game.incubating.append(2)
 		Game.fodder = 14
 		main._refresh_animals()
+		for node in get_tree().get_nodes_in_group("animals"):
+			if node.data["kind"] == "cow" and node.data["mood"] > 50:
+				node.show_heart()
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)

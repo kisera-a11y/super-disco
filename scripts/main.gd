@@ -474,20 +474,32 @@ func _interact_livestock(home: String, pos: Vector2) -> void:
 			_rest_in_hay()
 
 
-## Collects an animal's egg or milk, or checks on it.
+const ANIMAL_SOUNDS := {"chicken": "clucks", "cow": "moos", "horse": "nickers", "chick": "peeps"}
+
+
+## E next to an animal: collects its egg or milk, and pets it (once a day
+## counts toward its mood). Says how it's feeling.
 func tend_animal(a: Dictionary) -> void:
-	var product: String = Game.ANIMALS[a["kind"]]["product"]
-	if a["ready"]:
-		a["ready"] = false
-		Game.produce[product] += 1
-		Game.notify("Collected %s from %s. Ship it from the bin for %dG." % [
-			"an egg" if product == "egg" else "milk", a["name"], Game.sell_price(product)])
-	elif not a["adult"]:
-		Game.notify("The chick peeps. (%d more fed days until it's grown)" % (Game.CHICK_GROW_DAYS - a["days"]))
-	elif not a["fed"]:
-		Game.notify("%s looks hungry. Fill the trough with fodder." % a["name"])
-	else:
-		Game.notify("%s looks content. %s tomorrow." % [a["name"], "An egg" if product == "egg" else "Milk"])
+	var parts: Array[String] = []
+	if a["ready"] != "":
+		var item: String = a["ready"]
+		a["ready"] = ""
+		Game.produce[item] += 1
+		parts.append("Collected %s (%dG)." % [Game.item_name(item).to_lower(), Game.sell_price(item)])
+	var sound: String = ANIMAL_SOUNDS[a["kind"] if a["adult"] else "chick"]
+	if not a["petted"]:
+		a["petted"] = true
+		parts.append("You %s %s. It %s happily." % ["brush" if a["kind"] == "horse" else "pet", a["name"], sound])
+		for node in get_tree().get_nodes_in_group("animals"):
+			if node.data == a:
+				node.show_heart()
+	if not a["fed"]:
+		parts.append("It looks hungry.")
+	var level := Game.mood_level(a)
+	parts.append("%s %s" % ["♥".repeat(level + 1) + "♡".repeat(Game.MOODS.size() - level - 1), Game.MOODS[level]])
+	if not a["adult"]:
+		parts.append("(%d fed days until grown)" % (Game.CHICK_GROW_DAYS - a["days"]))
+	Game.notify("  ".join(parts))
 
 
 ## Fills the trough: one fodder for each animal here that hasn't eaten today.
@@ -511,7 +523,8 @@ func feed_animals(home: String) -> void:
 
 ## Puts an egg from the basket in the nest box to hatch.
 func incubate_egg() -> void:
-	if Game.produce["egg"] <= 0:
+	var egg := "egg" if Game.produce["egg"] > 0 else "egg_large"
+	if Game.produce[egg] <= 0:
 		var text := "Put an egg in the nest box and it hatches in %d nights." % Game.EGG_HATCH_DAYS
 		if not Game.incubating.is_empty():
 			text = "%d egg%s in the nest. The next hatches in %d night%s." % [Game.incubating.size(),
@@ -520,7 +533,7 @@ func incubate_egg() -> void:
 	elif not Game.has_room("barn"):
 		Game.notify("The barn is full: no room for another chick.")
 	else:
-		Game.produce["egg"] -= 1
+		Game.produce[egg] -= 1
 		Game.incubating.append(Game.EGG_HATCH_DAYS)
 		Game.notify("You tuck an egg into the nest box. It hatches in %d nights." % Game.EGG_HATCH_DAYS)
 
@@ -537,6 +550,7 @@ func _refresh_animals() -> void:
 			var node := AnimalScript.new()
 			node.data = a
 			node.pen = room.pen_px
+			node.player = player
 			room.add_child(node)
 
 
@@ -598,7 +612,7 @@ func _end_day(reason: String) -> void:
 
 	farm.advance_day()
 	woodland.new_day(_tree_spot_blocked)
-	var herd := Game.animals_new_day()
+	var herd := Game.animals_new_day(raid_started)
 	_refresh_animals()
 	Game.day += 1
 	Game.minutes = Game.DAY_START
@@ -630,6 +644,8 @@ func _end_day(reason: String) -> void:
 		text += " %d chick(s) grew up." % herd["grown"]
 	if herd["hungry"] > 0:
 		text += " %d animal(s) went hungry." % herd["hungry"]
+	if herd["upset"] > 0:
+		text += " %d animal(s) are too upset to give anything." % herd["upset"]
 	Game.notify(text)
 
 

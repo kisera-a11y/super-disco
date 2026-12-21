@@ -107,16 +107,35 @@ in `STRUCTURES` and `HOUSE_LEVELS` in `scripts/game_state.gd`.
 Animals are bought, not given. Each barn and stable has a **catalog board**:
 press E at it to buy animals and fodder, or sell a grown chicken.
 
-| | Price | Lives in | Gives (when fed) | Sells for |
-| --- | --- | --- | --- | --- |
-| Chicken | 150G | Barn (8 places) | an egg a day (30G) | 90G whole |
-| Horse | 1200G | Stable (2 places) | milk a day (110G) | not for sale |
-| Fodder | 10G | storage | feeds one animal for a day | |
+| | Price | Lives in | Gives (when fed) | Best mood gives | Sells for |
+| --- | --- | --- | --- | --- | --- |
+| Chicken | 150G | Barn | Egg (30G) | Large Egg (50G) | 90G whole |
+| Cow | 600G | Barn | Milk (110G) | Rich Milk (170G) | not for sale |
+| Horse | 1200G | Stable | nothing yet: for riding later | | not for sale |
+| Fodder | 10G | storage | feeds one animal for a day | | |
 
-- **Feeding:** press E at the trough to give every hungry animal in that building one fodder. Animals that ate that day make their product overnight; unfed ones don't.
-- **Collecting:** a bubble shows an animal's egg or milk is ready. Press E next to it to put it in your basket, then ship it from the bin like crops. An animal holds one product until you collect it.
-- **Hatching:** press E at the barn's nest box to put an egg from your basket in it. It hatches into a chick after 3 nights. A chick grows into a chicken after 4 days on which it was fed. Eggs in the nest take up a barn place.
-- **Horses** will be rideable later.
+The barn holds 8 animals (chickens and cows together, plus eggs in the nest), the stable 2 horses.
+
+- **Feeding:** press E at the trough to give every hungry animal in that building one fodder. Fed animals make their product overnight.
+- **Tending:** press E next to an animal to collect its egg or milk (a bubble shows it's ready; a gold rim means the better kind) and pet it. Ship goods from the bin like crops. An animal holds one product until you collect it.
+- **Hatching:** press E at the barn's nest box to put an egg from your basket in it. It hatches into a chick after 3 nights. A chick grows into a chicken after 4 days on which it was fed.
+
+### Moods
+
+Every animal has a mood from Miserable to Overjoyed, shown as five hearts under
+it when you're close (and in the message when you tend it). Each night:
+
+| | Mood |
+| --- | --- |
+| Fed | +2 |
+| Petted that day (E) | +8 |
+| Not petted | -3 |
+| Went hungry | -20 |
+| Thieves raided the farm | -10 |
+
+- **Miserable** animals (a rain cloud hangs over them) give nothing, even when fed, and mope about slowly.
+- **Overjoyed** animals give the better product: large eggs and rich milk.
+- New animals start Content. Feeding and petting every day takes one from Content to Overjoyed in about 3 days.
 
 ![Stable](docs/livestock_stable.png)
 
