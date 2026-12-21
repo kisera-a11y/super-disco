@@ -84,6 +84,7 @@ func _ready() -> void:
 	player.position = DOOR + Vector2(0, 16)
 	player.interact_requested.connect(_on_interact)
 	player.died.connect(_on_player_died)
+	player.ride_requested.connect(toggle_ride)
 	world.add_child(player)
 
 	woodland = WoodlandScript.new()
@@ -146,6 +147,7 @@ func _setup_input() -> void:
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
 		"block": [KEY_SHIFT, KEY_L],
+		"ride": [KEY_F],
 	}
 	for action in bindings:
 		if InputMap.has_action(action):
@@ -296,6 +298,15 @@ func _physics_process(_delta: float) -> void:
 
 
 func _enter(building: String, announce := true) -> void:
+	# Horses only go inside the stable: anywhere else, you leave yours at the door.
+	if player.riding():
+		var horse: Dictionary = player.get_off()
+		if building == "stable":
+			horse.erase("outside")
+		else:
+			horse["outside"] = doors.get(building, player.global_position) + Vector2(34, 26)
+			Game.notify("You tie up %s outside." % horse["name"])
+		_refresh_animals()
 	location = building
 	var room = interiors[building]
 	if announce:
@@ -555,11 +566,72 @@ func _refresh_animals() -> void:
 				room.remove_child(child)
 				child.queue_free()
 		for a in Game.animals_in(home):
+			if a.has("outside") or a == player.mount:
+				continue
 			var node := AnimalScript.new()
 			node.data = a
 			node.pen = room.pen_px
 			node.player = player
 			room.add_child(node)
+
+
+	# Horses left outside graze on the spot where you got off.
+	for child in world.get_children():
+		if child.is_in_group("animals"):
+			world.remove_child(child)
+			child.queue_free()
+	for a in Game.animals_in("stable"):
+		if a.has("outside") and a != player.mount:
+			var node := AnimalScript.new()
+			node.data = a
+			node.pen = Rect2(a["outside"] - Vector2(8, 3), Vector2(16, 6))
+			node.player = player
+			world.add_child(node)
+
+
+## F: get on the nearest horse (in the stable, or one left outside), or get off.
+func toggle_ride() -> void:
+	if player.riding():
+		var horse: Dictionary = player.get_off()
+		if location == "outside":
+			horse["outside"] = player.global_position
+			Game.notify("You get off %s. It grazes here until you come back (F)." % horse["name"])
+		else:
+			horse.erase("outside")
+			Game.notify("You put %s back in its stall." % horse["name"])
+		_refresh_animals()
+		return
+	if location != "outside" and location != "stable":
+		return
+	var best: Node = null
+	var best_d := 44.0
+	var nodes: Array = world.get_children() if location == "outside" else interiors["stable"].get_children()
+	for node in nodes:
+		if node.is_in_group("animals") and node.data["kind"] == "horse":
+			var d := player.global_position.distance_to(node.global_position)
+			if d < best_d:
+				best = node
+				best_d = d
+	if best == null:
+		Game.notify("Stand next to a horse to ride it (F)." if location == "stable" or Game.animals_in("stable").size() > 0
+			else "You don't have a horse. Buy one from the catalog board in the stable.")
+		return
+	var horse: Dictionary = best.data
+	if Game.mood_level(horse) == 0:
+		Game.notify("%s is too miserable to be ridden. Feed it and brush it (E)." % horse["name"])
+		return
+	horse.erase("outside")
+	player.get_on(horse)
+	_refresh_animals()
+	Game.notify("You ride %s. Twice as fast! (F to get off)" % horse["name"])
+
+
+## Overnight every horse goes back to the stable.
+func _stable_horses() -> void:
+	if player.riding():
+		player.get_off()
+	for a in Game.animals_in("stable"):
+		a.erase("outside")
 
 
 func open_livestock_menu() -> void:
@@ -621,6 +693,7 @@ func _end_day(reason: String) -> void:
 	farm.advance_day()
 	woodland.new_day(_tree_spot_blocked)
 	quarry.new_day(_tree_spot_blocked)
+	_stable_horses()
 	var herd := Game.animals_new_day(raid_started)
 	_refresh_animals()
 	Game.day += 1

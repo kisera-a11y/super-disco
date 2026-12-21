@@ -679,6 +679,65 @@ func _ready() -> void:
 	wall.damage(1)
 	check(not fences.has_fence(wcell + Vector2i.RIGHT), "and breaks on the 12th")
 
+	# --- Riding the horse -----------------------------------------------------
+	var steed: Dictionary = Game.animals_in("stable")[0]
+	steed["mood"] = 60
+	steed["petted"] = false
+	main._enter("stable")
+	var stable_room = main.interiors["stable"]
+	var steed_node: Node = stable_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed)[0]
+	player.global_position = steed_node.global_position + Vector2(10, 0)
+	main.toggle_ride()
+	check(player.riding() and player.mount == steed and steed["petted"], "F next to a horse gets you on (and counts as brushing it)")
+	check(stable_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed).is_empty(),
+		"the horse you ride isn't also standing in its stall")
+	main._exit_building()
+	check(player.riding() and main.location == "outside" and player.mount_sprite.visible, "you ride out of the stable")
+	player.global_position = Vector2(300, 210)
+	await get_tree().physics_frame
+	Input.action_press("move_right")
+	var rx0: float = player.global_position.x
+	for i in 10:
+		await get_tree().physics_frame
+	var ride_dist: float = player.global_position.x - rx0
+	Input.action_release("move_right")
+	await get_tree().physics_frame
+	main.toggle_ride()
+	check(not player.riding() and steed.has("outside")
+		and not main.world.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed).is_empty(),
+		"getting off outside leaves the horse grazing there")
+	Input.action_press("move_right")
+	rx0 = player.global_position.x
+	for i in 10:
+		await get_tree().physics_frame
+	var walk_dist: float = player.global_position.x - rx0
+	Input.action_release("move_right")
+	check(ride_dist > walk_dist * 1.8, "riding is twice as fast as walking (%.0f vs %.0f px)" % [ride_dist, walk_dist])
+	await get_tree().physics_frame
+	player.global_position = steed["outside"] + Vector2(-20, 0)
+	main.toggle_ride()
+	check(player.riding() and not steed.has("outside"), "F next to the grazing horse gets you back on")
+	player.tool = player.Tool.HOE
+	player.action_cooldown = 0.0
+	Input.action_press("use")
+	await get_tree().physics_frame
+	Input.action_release("use")
+	check(player.action_cooldown == 0.0, "no tools on horseback")
+	main._enter("house")
+	check(not player.riding() and steed.has("outside") and steed["outside"].distance_to(main.DOOR) < 60.0,
+		"going indoors leaves the horse tied up by the door")
+	main._exit_building()
+	steed["mood"] = 5
+	player.global_position = steed["outside"] + Vector2(-20, 0)
+	main.toggle_ride()
+	check(not player.riding(), "a miserable horse won't be ridden")
+	steed["mood"] = 60
+	main.toggle_ride()
+	main._end_day("test")
+	check(not player.riding() and not steed.has("outside")
+		and not stable_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed).is_empty(),
+		"overnight the horse goes back to its stall")
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

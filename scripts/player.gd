@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 signal interact_requested(cell: Vector2i)
 signal died
+## F pressed: get on a horse nearby, or off the one you're riding.
+signal ride_requested
 
 enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET }
 const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet"]
@@ -11,6 +13,9 @@ const TOOL_COUNT := 7
 const SPEED := 140.0
 ## Movement speed multiplier while holding a shield up.
 const BLOCK_SPEED := 0.5
+## Movement speed multiplier on horseback.
+const RIDE_SPEED := 2.0
+const HORSE_TEX := preload("res://assets/sprites/animal_horse.png")
 const WALK_FPS := 8.0
 const ArrowScript := preload("res://scripts/arrow.gd")
 const PoseData := preload("res://scripts/pose_data.gd")
@@ -67,6 +72,11 @@ var blocking := false
 var block_flash := 0.0
 var rng := RandomNumberGenerator.new()
 var sprite: Sprite2D
+## The horse you're riding (one of Game.animals), or {} on foot.
+var mount: Dictionary = {}
+var mount_sprite: Sprite2D
+## Last horizontal direction (1 right, -1 left): the horse art is side-on only.
+var ride_side := 1.0
 var weapon_sprite: Sprite2D
 var shield_sprite: Sprite2D
 ## Current action pose ("" while walking/standing) and the hand's local position.
@@ -86,6 +96,10 @@ func _ready() -> void:
 	shape.shape = circle
 	shape.position = Vector2(0, 4)
 	add_child(shape)
+	mount_sprite = Sprite2D.new()
+	mount_sprite.texture = HORSE_TEX
+	mount_sprite.visible = false
+	add_child(mount_sprite)
 	sprite = Sprite2D.new()
 	add_child(sprite)
 	weapon_sprite = Sprite2D.new()
@@ -102,14 +116,18 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if not frozen:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	blocking = not frozen and Game.shield != "" and swing_time <= 0.0 and Input.is_action_pressed("block")
+	blocking = not frozen and riding() == false and Game.shield != "" and swing_time <= 0.0 \
+		and Input.is_action_pressed("block")
 	# Facing is locked while the shield is up, so you can back away behind it.
 	if dir != Vector2.ZERO and not blocking:
 		if absf(dir.x) > absf(dir.y):
 			facing = Vector2(signf(dir.x), 0)
 		else:
 			facing = Vector2(0, signf(dir.y))
-	velocity = dir * SPEED * (BLOCK_SPEED if blocking else 1.0) + knockback
+	if dir.x != 0.0:
+		ride_side = signf(dir.x)
+	var speed_mult := RIDE_SPEED if riding() else (BLOCK_SPEED if blocking else 1.0)
+	velocity = dir * SPEED * speed_mult + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 900 * delta)
 	move_and_slide()
 
@@ -158,10 +176,37 @@ func _handle_actions() -> void:
 		Game.notify("Equipped: %s" % Game.weapon_data()["name"])
 	if Input.is_action_just_pressed("block") and Game.shield == "":
 		Game.notify("You don't have a shield yet. Ronan sells them at the forge.")
+	if Input.is_action_just_pressed("ride"):
+		ride_requested.emit()
 	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0 and not blocking:
-		use_tool()
+		if riding():
+			Game.notify("Get off the horse (F) to use your tools.")
+		else:
+			use_tool()
 	if Input.is_action_just_pressed("interact"):
 		interact_requested.emit(target_cell())
+
+
+func riding() -> bool:
+	return not mount.is_empty()
+
+
+## Gets on `horse` (one of Game.animals). A ride counts as the day's attention.
+func get_on(horse: Dictionary) -> void:
+	mount = horse
+	horse["petted"] = true
+	blocking = false
+	swing_time = 0.0
+	_update_sprite(false)
+
+
+## Gets off; returns the horse you were riding ({} if none).
+func get_off() -> Dictionary:
+	var horse := mount
+	mount = {}
+	mount_sprite.visible = false
+	_update_sprite(false)
+	return horse
 
 
 ## The action pose for what the farmer is doing right now, or "".
@@ -178,6 +223,9 @@ func current_pose() -> String:
 
 
 func _update_sprite(moving: bool) -> void:
+	if riding():
+		_update_riding(moving)
+		return
 	var frame := int(walk_time * WALK_FPS)
 	var tex: Texture2D
 	var bob := 0.0
@@ -488,3 +536,20 @@ func _draw() -> void:
 		for i in 6:
 			var d := Vector2.RIGHT.rotated(i * TAU / 6.0 + facing.angle())
 			draw_line(c + d * 3.0, c + d * (6.0 + 8.0 * k), Color(1, 1, 0.7, k), 2.0)
+
+
+## On horseback: the side-on horse with the farmer sitting on its back.
+## (Placeholder: the walking sprites in a riding position, until rider art exists.)
+func _update_riding(moving: bool) -> void:
+	pose = ""
+	var gallop := absf(sin(walk_time * 14.0)) * 2.0 if moving else 0.0
+	mount_sprite.visible = true
+	mount_sprite.flip_h = ride_side > 0.0  # the horse art faces left
+	mount_sprite.position = Vector2(0, 13 - HORSE_TEX.get_height() / 2.0 - gallop)
+	var tex: Texture2D = TEX["side"]
+	sprite.texture = tex
+	sprite.flip_h = ride_side < 0.0
+	# Seated on the saddle: feet hang over the horse's side.
+	sprite.position = Vector2(-ride_side * 4.0, 13 - HORSE_TEX.get_height() * 0.55 - tex.get_height() / 2.0 - gallop)
+	sprite.visible = not (invulnerable > 0.0 and int(invulnerable * 20) % 2 == 0)
+	mount_sprite.visible = sprite.visible

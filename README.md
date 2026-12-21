@@ -31,6 +31,7 @@ godot --path .
 | Q | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
+| F | Get on a horse next to you, or get off |
 
 - **Farming:** till soil inside the fenced field with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
@@ -121,7 +122,7 @@ press E at it to buy animals and fodder, or sell a grown chicken.
 | --- | --- | --- | --- | --- | --- |
 | Chicken | 150G | Barn | Egg (30G) | Large Egg (50G) | 90G whole |
 | Cow | 600G | Barn | Milk (110G) | Rich Milk (170G) | not for sale |
-| Horse | 1200G | Stable | nothing yet: for riding later | | not for sale |
+| Horse | 1200G | Stable | for riding (see below) | | not for sale |
 | Fodder | 10G | storage | feeds one animal for a day | | |
 
 The barn holds 8 animals (chickens and cows together, plus eggs in the nest), the stable 2 horses.
@@ -129,6 +130,18 @@ The barn holds 8 animals (chickens and cows together, plus eggs in the nest), th
 - **Feeding:** press E at the trough to give every hungry animal in that building one fodder. Fed animals make their product overnight.
 - **Tending:** press E next to an animal to collect its egg or milk (a bubble shows it's ready; a gold rim means the better kind) and pet it. Ship goods from the bin like crops. An animal holds one product until you collect it.
 - **Hatching:** press E at the barn's nest box to put an egg from your basket in it. It hatches into a chick after 3 nights. A chick grows into a chicken after 4 days on which it was fed.
+
+### Riding
+
+![Riding](docs/riding.png)
+
+- **Getting on:** in the stable, stand next to a horse and press F. Ride out through the door.
+- **On horseback** you move twice as fast. You can't use tools or raise your shield; E still works (harvesting, doors, the bin).
+- **Getting off:** press F. Outside, the horse stays and grazes where you got off; walk up to it and press F to ride again. In the stable it goes back to its stall.
+- **Doors:** riding up to the stable takes the horse inside with you. Any other building: you tie the horse up by the door.
+- **Care:** a ride counts as brushing the horse for the day (mood). A miserable horse won't let you ride it.
+- **Night:** every horse goes back to the stable overnight.
+- The rider is the farmer's side sprite sitting on the horse sprite, as placeholder art until there are riding sprites.
 
 ### Moods
 

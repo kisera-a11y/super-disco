@@ -5,6 +5,7 @@ extends Node
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
+##      [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      godot --path . res://tools/screenshot.tscn
@@ -105,6 +106,15 @@ func _ready() -> void:
 		Game.stone = 11
 		main.player.global_position = main.quarry.rocks[0].global_position + Vector2(-22, 0)
 		main.player.facing = Vector2.RIGHT
+	var ride_shot := OS.get_environment("SHOT_RIDE") != ""
+	if ride_shot:
+		var steed := Game.add_animal("horse")
+		steed["mood"] = 70
+		var spare := Game.add_animal("horse")
+		spare["outside"] = Vector2(620, 236)
+		main.player.global_position = Vector2(520, 212)
+		main.player.get_on(steed)
+		main._refresh_animals()
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
 		main._enter(room)
@@ -156,6 +166,10 @@ func _ready() -> void:
 		else:
 			main.hud.weapon_menu.selected = 3
 		main.hud.weapon_menu._refresh()
+	elif ride_shot:
+		main.player.ride_side = -1.0 if main.player.facing == Vector2.LEFT else 1.0
+		main.player.tool = 3
+		main.player._update_sprite(false)
 	elif stone_shot:
 		main.player.tool = 6
 		main.player.use_tool()

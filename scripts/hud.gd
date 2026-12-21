@@ -37,7 +37,7 @@ func _ready() -> void:
 	hint_label = _make_label(Vector2(455, 610))
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
-	hint_label.text = "WASD move  Space use  E interact  1-7 tools  Q seed/piece  R weapon  Shift block"
+	hint_label.text = "WASD move  Space use  E interact  1-7 tools  Q seed  R weapon  Shift block  F ride"
 	message_label = _make_label(Vector2(0, 40))
 	message_label.size = Vector2(960, 30)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -177,3 +177,5 @@ func _update_hotbar() -> void:
 		_build_text(),
 		"Mallet: break rocks for stone, take down stone walls"]
 	bottom_label.text = names[player.tool]
+	if player.riding():
+		bottom_label.text = "Riding %s  (F: get off)" % player.mount["name"]
