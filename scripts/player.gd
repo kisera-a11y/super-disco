@@ -325,6 +325,8 @@ func build() -> void:
 	if item == "house":
 		var ahead: Node = construction.structure_at(global_position + Vector2(0, 4) + facing * 22)
 		if ahead == construction.house:
+			_start_swing("chop", 0.3, HAMMER_TEX)
+			action_cooldown = 0.35
 			Game.notify(construction.start_house_upgrade())
 		else:
 			Game.notify("Face your house and press Space to expand it.")
@@ -338,6 +340,9 @@ func build() -> void:
 		problem = fences.place(cell, item)
 	if problem != "":
 		Game.notify(problem)
+	else:
+		_start_swing("chop", 0.3, HAMMER_TEX)
+		action_cooldown = 0.35
 
 
 ## Swings the axe: takes down your own fence piece ahead (refunding its wood),

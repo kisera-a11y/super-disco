@@ -808,6 +808,25 @@ func _ready() -> void:
 	player.use_tool()
 	check(farm.tiles.has(reap_cell), "swinging at bare soil does nothing")
 
+	# Placing a piece swings the hammer; a refused placement doesn't
+	Game.wood = 10
+	var hammer_cell := Vector2i(42, 25)
+	farm.tiles.erase(hammer_cell)
+	player.global_position = farm.cell_center(hammer_cell) - Vector2(0, 26)
+	player.facing = Vector2.DOWN
+	player.tool = player.Tool.BUILD
+	Game.build_item = "fence"
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(fences.has_fence(hammer_cell) and player.swing_time > 0.0 and player.weapon_sprite.texture == player.HAMMER_TEX,
+		"placing a fence swings the hammer")
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.use_tool()
+	check(player.swing_time == 0.0, "no swing when the spot is already taken")
+	fences.dismantle(hammer_cell)
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
