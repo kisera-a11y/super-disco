@@ -196,6 +196,7 @@ static func restore(main: Node, data: Dictionary) -> void:
 	main._refresh_animals()
 	main._apply_season()
 	main.townsfolk.place_everyone()
+	main.town.refresh()
 
 	# Where you are.
 	var p: Dictionary = data["player"]

@@ -128,6 +128,7 @@ INTERIORS = {
     "interior_inn": ("town", (344, 341, 480, 559)),
     "interior_church": ("town", (817, 340, 940, 560)),
     "interior_mill": ("town", (964, 340, 1078, 550)),
+    "interior_castle": ("town", (1100, 335, 1222, 556)),
 }
 
 

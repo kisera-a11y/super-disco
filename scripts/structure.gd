@@ -15,6 +15,7 @@ signal completed(structure: Node)
 signal ruined(structure: Node)
 
 const TILE := 32
+const TownLayout := preload("res://scripts/town_layout.gd")
 const SCAFFOLD := Color(0.55, 0.38, 0.2)
 const PLANK := Color(0.72, 0.52, 0.3)
 
@@ -77,6 +78,10 @@ func _ready() -> void:
 func wall_rect() -> Rect2:
 	if kind == "house":
 		return Rect2(-68, -156, 136, 122)
+	if is_town():
+		# The painted building's cut-out, trimmed a little.
+		var size: Vector2 = TownLayout.BUILDINGS[kind]["size"]
+		return Rect2(-size.x / 2.0 + 10, -size.y + 16, size.x - 20, size.y - 26)
 	return Game.STRUCTURES[kind]["wall"]
 
 
@@ -111,8 +116,16 @@ func _wing_x() -> float:
 func door_position() -> Variant:
 	if state != "built":
 		return null
+	return door_spot()
+
+
+## Where the door is, standing or not.
+func door_spot() -> Vector2:
 	if kind == "house":
 		return base + Vector2(0, -22)
+	if is_town():
+		var b: Dictionary = TownLayout.BUILDINGS[kind]
+		return base + b["door"] - b["base"]
 	return base + Game.STRUCTURES[kind]["door"]
 
 
@@ -222,12 +235,19 @@ func damage(amount: int) -> void:
 
 ## Updates sprites and collision to the current state.
 func refresh() -> void:
-	var tex_name: String = "house" if kind == "house" else Game.STRUCTURES[kind]["sprite"]
+	var tex_name: String = sprite_name()
 	var tex: Texture2D = load("res://assets/sprites/%s.png" % tex_name)
 	sprite.texture = tex
 	sprite.offset = Vector2(0, -tex.get_height() / 2.0)
-	sprite.visible = state != "site"
+	# Town buildings are part of the painted town: while being rebuilt they stay
+	# in view (dimmed) behind the scaffolding.
+	sprite.visible = state != "site" or is_town()
 	sprite.modulate = Color(0.45, 0.4, 0.38) if state == "ruined" else Color.WHITE
+	if state == "site" and is_town():
+		sprite.modulate = Color(0.7, 0.65, 0.6)
+	if is_town():
+		z_index = -1  # under everyone: its walls come from the town's walk map
+		wall_shape.disabled = true
 
 	var r := wall_rect()
 	(wall_shape.shape as RectangleShape2D).size = r.size
@@ -258,8 +278,18 @@ func _process(delta: float) -> void:
 		ov.queue_redraw()
 
 
+func sprite_name() -> String:
+	if kind == "house":
+		return "house"
+	if is_town():
+		return "townmap_" + kind
+	return Game.STRUCTURES[kind]["sprite"]
+
+
 func _draw_overlay() -> void:
-	if state == "site":
+	if state == "site" and is_town():
+		_draw_scaffold(wall_rect())
+	elif state == "site":
 		_draw_site(lot_rect())
 	elif upgrading:
 		_draw_scaffold(wing_rect())

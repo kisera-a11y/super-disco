@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Where townsfolk can be. "in": an interior (its room-picture pixels, like
 ## the interior configs in main.gd); otherwise "at" is a town position
-## relative to the town's top-left corner.
+## relative to the town's top-left corner (in game pixels: see town_layout.gd).
 const PLACES := {
 	"shop_counter": {"in": "shop", "at": Vector2(98, 76)},
 	"forge": {"in": "smithy", "at": Vector2(75, 112)},
@@ -15,13 +15,13 @@ const PLACES := {
 	"inn_ardan": {"in": "inn", "at": Vector2(50, 88)},
 	"inn_tessa": {"in": "inn", "at": Vector2(106, 150)},
 	"inn_ronan": {"in": "inn", "at": Vector2(86, 88)},
-	"square_lila": {"at": Vector2(596, 548)},
-	"square_ardan": {"at": Vector2(690, 546)},
-	"lila_garden": {"at": Vector2(350, 738)},
-	"shop_front": {"at": Vector2(392, 444)},
-	"chapel_steps": {"at": Vector2(836, 444)},
-	"windmill_yard": {"at": Vector2(1050, 452)},
-	"windmill_yard_ardan": {"at": Vector2(930, 452)},
+	"square_lila": {"at": Vector2(1050, 862)},
+	"square_ardan": {"at": Vector2(1395, 840)},
+	"lila_garden": {"at": Vector2(195, 772)},
+	"shop_front": {"at": Vector2(900, 600)},
+	"chapel_steps": {"at": Vector2(1242, 600)},
+	"docks": {"at": Vector2(1522, 1140)},
+	"shrine_ardan": {"at": Vector2(360, 192)},
 }
 
 ## id -> who they are.
@@ -33,13 +33,13 @@ const PEOPLE := {
 	"lila": {
 		"name": "Lila", "home": "lila_home", "work": "",
 		"schedule": [[0, "lila_home"], [8 * 60, "lila_garden"], [10 * 60, "square_lila"],
-			[13 * 60, "shop_front"], [15 * 60, "windmill_yard"], [18 * 60, "inn_lila"], [21 * 60, "lila_home"]],
+			[13 * 60, "shop_front"], [15 * 60, "docks"], [18 * 60, "inn_lila"], [21 * 60, "lila_home"]],
 		"loves": ["strawberry"], "likes": ["tomato", "cabbage", "egg", "egg_large"], "dislikes": ["potato"],
 	},
 	"ardan": {
 		"name": "Ardan", "home": "chapel", "work": "",
 		"schedule": [[0, "chapel"], [9 * 60, "chapel_steps"], [11 * 60, "square_ardan"], [13 * 60, "chapel"],
-			[17 * 60, "windmill_yard_ardan"], [19 * 60, "inn_ardan"], [21 * 60, "chapel"]],
+			[17 * 60, "shrine_ardan"], [19 * 60, "inn_ardan"], [21 * 60, "chapel"]],
 		"loves": ["milk_rich"], "likes": ["milk", "cabbage", "potato"], "dislikes": ["corn"],
 	},
 	"tessa": {

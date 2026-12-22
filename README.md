@@ -51,21 +51,52 @@ The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
 
 ![The town](docs/town_map.png)
 
-Follow the lane east off the farm (there's a signpost at the edge) and the screen changes to the town. Walk off the town's west road to go home. A horse you're riding comes with you. The town is 40 x 28 tiles.
+Follow the lane east off the farm (there's a signpost at the edge) and the screen changes to the town. Walk off the town's west road to go home. A horse you're riding comes with you.
 
-- **Tessa's Seed Shop** and **Ronan's Forge** are here now, along the main street.
+The town is built straight from the concept painting (`art/source/town_concept.png`): the painting is the ground, and a walk map says where you can go. It's laid out on several levels joined by stairs and bridges:
+
+- **The square** in the middle: the fountain, the **Inn**, **Tessa's Seed Shop**, the **Chapel**, **Ronan's Forge**, and two **market stalls**.
+- **Up the west stairs:** the old **shrine** at the top of the cliff.
+- **Up the east stairs:** the **Castle Tower**, the **Hilltop Farmhouse** and its barn, and round past the well to the **Windmill**. A track behind the chapel leads over the **wooden bridge** below the waterfall.
+- **Down the big stairs:** over the stone bridge to the **docks** and the fish shop.
+- **Down the small steps** off the lane: the meadow and the **park** with its blossom trees.
+- **Over by the east waterfall:** the **East Farmhouse**.
+
+![The stairs up to the castle, the forge on the left and the East Farmhouse on the right](docs/town_castle_stairs.png)
+
+Places:
+
 - **The Inn:** rest in one of the beds (E) for 30G to restore your health. Handy before or during a fight.
-- **The Chapel**, **the Windmill** and **two cottages** can be visited. Nobody lives in them yet; townsfolk come later.
+- **The Chapel**, **the Windmill**, **the Castle Tower**, **the two cottages** and **the two farmhouses** can all be visited. Lila lives in the West Cottage; the East Cottage and both farmhouses are empty, ready for new townsfolk. The farmhouses use the farmhouse room for now.
+- **Market stalls** open two days a week each, 8:00 to 16:00, with a seller behind the counter. Press E at the stall to buy. When shut, the stall tells you which days it opens.
+
+| Stall | Open | Sells |
+| --- | --- | --- |
+| Builder's Stall (blue) | Tuesdays and Fridays | 10 wood for 60G, 10 stone for 80G |
+| Market Stall (orange) | Wednesdays and Saturdays | Hearty stew (full health) for 40G, 5 fodder for 40G |
+
+Day 1 is a Monday. The fish shop is scenery for now.
+
+- **Hidden paths:** three paths are tucked out of sight. Each ends at a treasure chest that pays out once: behind the big oak west of Lila's cottage, behind the pines by the small steps, and in the nook past the wooden bridge. The two tree paths run under the trees' leaves, which hide you as you walk through.
 - **Town raids** are scripted events, never random. Each one in `TOWN_RAIDS` (`scripts/game_state.gd`) has a day (0 = only when the story sets it off), how many bandits come, which buildings they go for first, and its own warning and arrival lines. Story beats set them off with the `town_raid` effect, and other code can call `main.trigger_town_raid(event)`. Each happens once, and the farm isn't raided the same night. The two placeholder events (bandit scouts, and a gang after the inn and windmill) are both set off by the sample story.
-- **During a raid:** you're warned at 16:00. At 19:00 the bandits arrive from the town's edges and hack at their target (or the nearest standing building: inn, chapel, windmill or cottages) until it's wrecked, then move on to the next. Drive them off with your weapons. Any still in town at the end of the night wreck one more building each on their way out. The shop and forge are never attacked.
+- **During a raid:** you're warned at 16:00. At 19:00 the bandits come in from the town's edges (the west road, the docks, the park, the hilltop and the east farm), find their way along the paths to their target (or the nearest standing building) and hack at its door until it's wrecked, then move on to the next. Drive them off with your weapons. Any still in town at the end of the night wreck one more building each on their way out. The shop, forge and castle are never attacked.
 - **Rebuilding:** a wrecked building is darkened and can't be entered. Hammer it with the Build tool (6): the first blow pays half its wood, then keep hammering until it's back up. The town thanks you with gold.
 
 | Building | Rebuild wood | Hammer blows | Reward | Takes hits |
 | --- | --- | --- | --- | --- |
 | Cottage (x2) | 15 | 8 | 80G | 10 |
+| Farmhouse (x2) | 20 | 9 | 100G | 12 |
 | Inn | 25 | 12 | 150G | 16 |
 | Windmill | 25 | 12 | 150G | 16 |
 | Chapel | 30 | 14 | 180G | 20 |
+
+**Changing the town:** `tools/build_town.py` holds the layout in the concept painting's own pixels: walkable areas, blocked spots (buildings, props, water), building outlines and doors, stalls, chests, tree canopies and raid entry points. Run it to rebuild the map, the walk map (`assets/maps/`), the building cut-outs and `scripts/town_layout.gd`:
+
+```sh
+python3 tools/build_town.py
+```
+
+When separate tiles and building art arrive, pieces can be swapped in one at a time.
 
 ![Bandits at the inn, a wrecked cottage](docs/town_raid.png)
 
@@ -77,12 +108,12 @@ Four people live in town, each with a portrait and walking sprites from the char
 
 | Who | Lives | Day |
 | --- | --- | --- |
-| **Lila** | West Cottage | Garden 8:00, the square 10:00, outside the shop 13:00, the windmill 15:00, the inn 18:00, home 21:00 |
-| **Ardan** | The Chapel | Chapel steps 9:00, the square 11:00, chapel 13:00, by the windmill 17:00, the inn 19:00, chapel 21:00 |
+| **Lila** | West Cottage | Garden 8:00, the square 10:00, outside the shop 13:00, the docks 15:00, the inn 18:00, home 21:00 |
+| **Ardan** | The Chapel | Chapel steps 9:00, the square 11:00, chapel 13:00, the shrine 17:00, the inn 19:00, chapel 21:00 |
 | **Tessa** | Seed Shop | Behind the counter 6:00 to 18:00, the inn 18:00, back at the shop 21:00 |
 | **Ronan** | The Forge | At the anvil 6:00 to 18:00, the inn 18:00, back at the forge 21:00 |
 
-They walk the town's roads between places and go in and out of buildings through their doors. The East Cottage is empty for now.
+They find their way along the town's streets, stairs and bridges between places, and go in and out of buildings through their doors.
 
 - **Talking:** press E next to someone (or at the counter/anvil for Tessa and Ronan). Their portrait, name and friendship hearts come up with what they have to say, which depends on the season, recent raids, how well you know them, and the day. The clock stops while you talk.
 - **Shopping:** the seed shop and the forge only open while Tessa and Ronan are at work (6:00 to 18:00). Talk to them at the counter and pick **Buy seeds** or **See weapons**.
@@ -366,6 +397,8 @@ scripts/title.gd           the title screen (scenes/title.tscn, the game's start
 scripts/pause_menu.gd      the in-game menu (Esc / P)
 scripts/menu_list.gd       the boxed option list both menus use
 scripts/npc.gd          one townsperson (walking, doors, sprites)
+scripts/town.gd         the painted town: ground, walls from the walk map, pathfinding, stalls, chests
+scripts/town_layout.gd  generated by tools/build_town.py: where everything in town is
 scripts/dialogue_box.gd chat box: portrait, hearts, line, choices
 scripts/arrow.gd        bow projectile
 scripts/fences.gd       placed fences and gates: building, preview, removal, linking

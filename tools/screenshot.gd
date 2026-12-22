@@ -235,13 +235,18 @@ func _ready() -> void:
 	var town_shot := OS.get_environment("SHOT_TOWN")
 	if town_shot != "":
 		main.go_to_town()
-		main.player.global_position = main.TOWN_ORIGIN + Vector2(600, 470)
+		# SHOT_AT=x,y: where to stand (town pixels); default: the square.
+		var at := Vector2(900, 700)
+		if OS.get_environment("SHOT_AT") != "":
+			var xy := OS.get_environment("SHOT_AT").split(",")
+			at = Vector2(float(xy[0]), float(xy[1]))
+		main.player.global_position = main.TOWN_ORIGIN + at
 		main.player.facing = Vector2.DOWN
 		if town_shot == "raid":
 			main.construction.buildings["cottage_west"].damage(99)
 			var inn = main.construction.buildings["inn"]
 			inn.damage(5)
-			main.player.global_position = main.TOWN_ORIGIN + Vector2(470, 480)
+			main.player.global_position = inn.door_spot() + Vector2(-90, 40)
 			main.player.facing = Vector2.RIGHT
 			for off in [Vector2(-20, 14), Vector2(26, 18)]:
 				var bandit = main.EnemyScript.new()
@@ -249,7 +254,7 @@ func _ready() -> void:
 				bandit.farm = main.farm
 				bandit.player = main.player
 				bandit.speed = 0.0
-				bandit.position = inn.base + off
+				bandit.position = inn.door_spot() + off
 				main.world.add_child(bandit)
 		main.townsfolk.place_everyone()
 		var talk_to := OS.get_environment("SHOT_TALK")
@@ -281,8 +286,8 @@ func _ready() -> void:
 		main._follow_player(true)
 		main.set_physics_process(false)
 		if town_shot == "map":
-			main.camera.zoom = Vector2(0.75, 0.75)
-			main.camera.position = main.TOWN_ORIGIN
+			main.camera.zoom = Vector2(0.4167, 0.4167)
+			main.camera.position = main.TOWN_ORIGIN - Vector2(0, 120)
 			main.hud.visible = false
 	if OS.get_environment("SHOT_MAP") != "":
 		# The whole farm at half size, without the HUD.

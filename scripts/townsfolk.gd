@@ -102,7 +102,11 @@ func _go(npc: Node2D, where: String) -> void:
 		return
 	var start: Vector2 = npc.global_position
 	if npc.area != "town":
-		var out: Vector2 = main.doors.get(npc.area, start) + Vector2(0, 22)
+		# Out through the door (a wrecked building's door is still where it was).
+		var door: Vector2 = main.doors.get(npc.area, start)
+		if not main.doors.has(npc.area) and main.construction.buildings.has(npc.area):
+			door = main.construction.buildings[npc.area].door_spot()
+		var out: Vector2 = door + Vector2(0, 22)
 		npc.snap(out, "town")
 		start = out
 	var goal := dest
@@ -115,40 +119,12 @@ func _go(npc: Node2D, where: String) -> void:
 		npc.inside_at = dest
 
 
-## Waypoints from `a` to `b` in town, keeping to the roads: up to the main
-## street (via the south lane and the path by the well for the south side).
+## Waypoints from `a` to `b` in town, along its paths, steps and bridges.
 func route(a: Vector2, b: Vector2) -> Array[Vector2]:
-	var pts: Array[Vector2] = []
-	if _south(a) == _south(b):
-		# Same side of town: along that side's street.
-		var y: float = main.TOWN_ORIGIN.y + (732.0 if _south(a) else 418.0)
-		pts = [Vector2(a.x, y), Vector2(b.x, y), b]
-	else:
-		pts.append_array(_to_road(a))
-		var back := _to_road(b)
-		back.reverse()
-		pts.append_array(back)
+	var pts: Array[Vector2] = main.town.path(a, b)
+	if pts.is_empty():
 		pts.append(b)
-	var out: Array[Vector2] = []
-	for p in pts:
-		if out.is_empty() or out[-1].distance_to(p) > 1.0:
-			out.append(p)
-	return out
-
-
-## True for points on the south side of town (the cottages' lane).
-func _south(p: Vector2) -> bool:
-	return p.y > main.TOWN_ORIGIN.y + 560
-
-
-func _to_road(p: Vector2) -> Array[Vector2]:
-	var o: Vector2 = main.TOWN_ORIGIN
-	var road_y := o.y + 418
-	if _south(p):
-		var lane_y := o.y + 732
-		var path_x := o.x + 640
-		return [Vector2(p.x, lane_y), Vector2(path_x, lane_y), Vector2(path_x, road_y)]
-	return [Vector2(p.x, road_y)]
+	return pts
 
 
 ## The townsperson within reach of `pos` (not walking through a door), or null.

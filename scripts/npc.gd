@@ -3,7 +3,7 @@ extends Node2D
 ## route of waypoints through town, and steps through doors into buildings
 ## (appearing at its spot inside).
 
-const SPEED := 46.0
+const SPEED := 70.0
 const WALK_FPS := 5.0
 
 var id := ""

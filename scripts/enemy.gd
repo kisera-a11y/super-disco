@@ -7,6 +7,8 @@ const STEAL_TIME := 2.0
 const WALK_FPS := 6.0
 ## Seconds per blow when hacking at a fence in the way.
 const HACK_TIME := 0.9
+## Where the body's collision circle sits, from the position.
+const FEET := Vector2(0, 4)
 
 const TEX := {
 	"down": preload("res://assets/sprites/raider_down.png"),
@@ -26,6 +28,11 @@ var mode := "farm"
 var target_building: Node = null
 ## Town buildings (kinds) this thief goes for first; empty = the nearest any.
 var targets: Array = []
+## The town (for finding a way along its paths), and the way being followed.
+var town: Node2D = null
+var waypoints: Array[Vector2] = []
+var path_goal := Vector2.INF
+var repath := 0.0
 var max_hp := 3
 var hp := 3
 var speed := 60.0
@@ -37,6 +44,7 @@ var flash := 0.0
 var heading := Vector2.DOWN
 var anim_time := 0.0
 var sprite: Sprite2D
+var circle: CircleShape2D
 
 
 func _ready() -> void:
@@ -45,10 +53,10 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1 | 8  # walls/fences and gates
 	var shape := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
+	circle = CircleShape2D.new()
 	circle.radius = 9
 	shape.shape = circle
-	shape.position = Vector2(0, 4)
+	shape.position = FEET
 	add_child(shape)
 	sprite = Sprite2D.new()
 	add_child(sprite)
@@ -102,17 +110,21 @@ func _can_chase() -> bool:
 
 ## Town mode: walk to the nearest standing town building's door and hack at it.
 func _town_behaviour(delta: float) -> void:
+	# The town's paths are laid out on 12-pixel cells: a slimmer body follows
+	# them through the narrow spots without catching on corners.
+	circle.radius = 5
 	if target_building == null or not is_instance_valid(target_building) or target_building.state != "built":
 		target_building = nearest_building(global_position)
 		hack_timer = 0.0
 	var goal := global_position
 	if target_building:
-		goal = target_building.base + Vector2(0, 10)
+		goal = target_building.door_spot() + Vector2(0, 10)
 	elif _can_chase():
 		goal = player.global_position
 	var to_goal := goal - global_position
-	if to_goal.length() > 1.0:
-		heading = to_goal.normalized()
+	var steer := _waypoint(goal, delta) - global_position
+	if steer.length() > 1.0:
+		heading = steer.normalized()
 	var moving := to_goal.length() >= 14.0
 	if moving:
 		velocity = heading * speed + knockback
@@ -131,6 +143,22 @@ func _town_behaviour(delta: float) -> void:
 		player.hurt(1, global_position, self)
 	_update_sprite(moving)
 	queue_redraw()
+
+
+## The next point to head for on the way to `goal`, along the town's paths
+## (the way is worked out again every second, or when the goal moves).
+func _waypoint(goal: Vector2, delta: float) -> Vector2:
+	if town == null:
+		return goal
+	repath -= delta
+	if repath <= 0.0 or goal.distance_to(path_goal) > 24.0:
+		waypoints = town.path(global_position, goal)
+		path_goal = goal
+		repath = 1.0
+	# The body sits FEET below the position: put it, not the head, on the path.
+	while waypoints.size() > 1 and global_position.distance_to(waypoints[0] - FEET) < 4.0:
+		waypoints.pop_front()
+	return waypoints[0] - FEET if not waypoints.is_empty() else goal
 
 
 ## The nearest town building still standing (one of `targets` if any of those

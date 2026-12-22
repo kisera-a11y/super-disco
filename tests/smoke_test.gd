@@ -95,7 +95,7 @@ func _ready() -> void:
 	main.set_process(false)
 
 	# Pressing E at an outdoor door enters the building.
-	player.global_position = main.SHOP_DOOR
+	player.global_position = main.doors["shop"]
 	main._on_interact(Vector2i.ZERO)
 	check(main.location == "shop" and player.indoors, "enter shop at its door")
 
@@ -857,13 +857,102 @@ func _ready() -> void:
 	check(main.location == "town" and player.area == "town" and player.global_position.y > main.TOWN_ORIGIN.y,
 		"walking east off the farm road leads to town")
 	check(main.camera.position.y >= main.TOWN_ORIGIN.y - main.HUD_TOP - 1, "the camera moves to the town")
-	for kind in main.TOWN_BUILDINGS:
+	for kind in main.TownLayout.BUILDINGS:
 		check(con.buildings.has(kind) and con.buildings[kind].state == "built" and main.doors.has(kind),
 			"the town has a standing %s" % kind)
-	check(main.SHOP_DOOR.y > main.TOWN_ORIGIN.y and main.SMITHY_DOOR.y > main.TOWN_ORIGIN.y, "the seed shop and forge are in town")
+	check(main.doors["shop"].y > main.TOWN_ORIGIN.y and main.doors["smithy"].y > main.TOWN_ORIGIN.y, "the seed shop and forge are in town")
 	var t_town := Game.minutes
 	main._advance_clock(10)
 	check(Game.minutes == t_town + 10, "the clock runs in town")
+
+	# The painted town: walls from its walk map, paths between all its parts.
+	var tw = main.town
+	var tl = main.TownLayout
+	var town_o: Vector2 = main.TOWN_ORIGIN
+	check(tw.is_walkable(town_o + tl.ENTRY), "the town's west road is walkable")
+	check(not tw.is_walkable(town_o + Vector2(1240, 450)), "the chapel is solid")
+	check(not tw.is_walkable(town_o + Vector2(1240, 1200)), "the river is solid")
+	var reach_ok := true
+	var spots := {"shrine": tl.SHRINE, "docks": Vector2(1522, 1140), "park": Vector2(300, 1225),
+		"castle": tl.DOORS["castle"], "hill farm": tl.BUILDINGS["farmhouse_hill"]["door"],
+		"east farm": tl.BUILDINGS["farmhouse_east"]["door"], "windmill": tl.BUILDINGS["windmill"]["door"],
+		"bridge nook": tl.CHESTS["bridge"], "oak path": tl.CHESTS["oak"], "pine path": tl.CHESTS["pine"]}
+	for key in spots:
+		var way: Array = tw.path(town_o + tl.ENTRY, town_o + spots[key])
+		if way.is_empty():
+			reach_ok = false
+			print("  no way to ", key)
+	check(reach_ok, "the shrine, docks, park, castle, farms, windmill and hidden paths all join the town's roads")
+	var stairs_way: Array = tw.path(town_o + Vector2(900, 700), town_o + Vector2(1522, 1140))
+	check(stairs_way.size() > 2, "going from the square to the docks takes the steps, not a straight line")
+	check(main.doors.has("castle") and main.doors.has("farmhouse_east") and main.doors.has("farmhouse_hill"),
+		"the castle tower and both farmhouses have doors")
+	player.global_position = main.doors["castle"]
+	main._on_interact(Vector2i.ZERO)
+	check(main.location == "castle", "walk into the castle tower")
+	main._exit_building()
+	player.global_position = main.doors["farmhouse_hill"]
+	main._on_interact(Vector2i.ZERO)
+	check(main.location == "farmhouse_hill", "walk into the hilltop farmhouse")
+	main._exit_building()
+	check(main.location == "town", "and back out into town")
+
+	# Market stalls open on their days; hidden chests pay out once.
+	var day_was := Game.day
+	var mins_was := Game.minutes
+	Game.day = 2  # a Tuesday: the builder's stall
+	Game.minutes = 10 * 60
+	tw.refresh()
+	check(tw.stall_open("builder") and not tw.stall_open("market") and tw.sellers["builder"].visible,
+		"Tuesday: the builder's stall is open, the market stall isn't")
+	player.global_position = town_o + tl.STALLS["builder"]["center"] + Vector2(0, -50)
+	Game.gold = 500
+	var wood_was := Game.wood
+	main._on_interact(Vector2i.ZERO)
+	_pick_option(main, "10 wood - 60G")
+	check(Game.wood == wood_was + 10 and Game.gold == 440, "buy 10 wood at the builder's stall")
+	main.hud.dialogue.close()
+	player.global_position = town_o + tl.STALLS["market"]["center"] + Vector2(0, -50)
+	var heard: Array[String] = []
+	var hear := func(t: String): heard.append(t)
+	Game.message.connect(hear)
+	main._on_interact(Vector2i.ZERO)
+	Game.message.disconnect(hear)
+	check(not main.hud.dialogue.visible and heard.size() == 1 and heard[0].contains("Wednesdays"),
+		"a shut stall says when it opens")
+	Game.minutes = 17 * 60
+	tw.refresh()
+	check(not tw.stall_open("builder") and not tw.sellers["builder"].visible, "the stalls pack up at 16:00")
+	Game.day = day_was
+	Game.minutes = mins_was
+	var stone_was := Game.stone
+	player.global_position = town_o + tl.CHESTS["bridge"] + Vector2(0, 20)
+	main._on_interact(Vector2i.ZERO)
+	check(Game.stone == stone_was + 15 and "chest_bridge" in Game.flags and not tw.chests.has("bridge"),
+		"the chest in the nook past the wooden bridge holds wood and stone")
+	main._on_interact(Vector2i.ZERO)
+	check(Game.stone == stone_was + 15, "a chest only pays out once")
+
+	# Bandits find their way along the paths to a building's door.
+	var mill = con.buildings["windmill"]
+	var climber = _spawn_thief(main, town_o + tl.ENTRY, 99)
+	climber.mode = "town"
+	climber.town = tw
+	climber.targets = ["windmill"]
+	climber.speed = 400.0
+	player.global_position = town_o + Vector2(1500, 1140)
+	for i in 900:
+		await get_tree().physics_frame
+		if mill.hp < mill.max_hp:
+			break
+	if mill.hp == mill.max_hp:
+		print("  climber stuck at ", climber.global_position - town_o, " door ", mill.door_spot() - town_o)
+		print("  target ", climber.target_building.kind if climber.target_building else "none", " wps ", climber.waypoints.slice(0, 4).map(func(w): return w - town_o), " vel ", climber.velocity)
+	check(mill.hp < mill.max_hp, "a bandit climbs from the west road up to the windmill and hacks at it")
+	climber.remove_from_group("enemies")
+	climber.queue_free()
+	mill.hp = mill.max_hp
+	mill.refresh()
 
 	# The inn: rest for gold.
 	player.global_position = main.doors["inn"]
@@ -880,10 +969,10 @@ func _ready() -> void:
 
 	# Bandits hack at town buildings until they're wrecked.
 	var cottage = con.buildings["cottage_west"]
-	var bandit = _spawn_thief(main, cottage.base + Vector2(0, 10), 3)
+	var bandit = _spawn_thief(main, cottage.door_spot() + Vector2(0, 14), 3)
 	bandit.mode = "town"
 	bandit.speed = 60.0
-	player.global_position = main.TOWN_ORIGIN + Vector2(1100, 600)
+	player.global_position = main.TOWN_ORIGIN + Vector2(1500, 1140)
 	for i in 90:
 		await get_tree().physics_frame
 	check(cottage.hp < cottage.max_hp, "a bandit hacks at the nearest town building")
@@ -1066,7 +1155,7 @@ func _ready() -> void:
 
 	# Raids: everyone outdoors hides at home; a wrecked home sends them to the inn.
 	check(lila.area == "town", "Lila is out in the square at 10:00")
-	var raider = _spawn_thief(main, main.TOWN_ORIGIN + Vector2(100, 420), 3)
+	var raider = _spawn_thief(main, main.TOWN_ORIGIN + main.TownLayout.ENTRY, 3)
 	raider.mode = "town"
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -1317,7 +1406,7 @@ func _ready() -> void:
 	con.buildings["windmill"].damage(999)
 	main.go_to_town()
 	box.close()
-	player.global_position = main.TOWN_ORIGIN + Vector2(500, 500)
+	player.global_position = main.TOWN_ORIGIN + Vector2(900, 700)
 	Game.minutes = 13 * 60 + 20
 	var want := {"tiles": farm.tiles.size(), "fences": main.fences.fences.size(), "trees": save_woods.trees.size(),
 		"rocks": main.quarry.rocks.size(), "day": Game.day, "animals": Game.animals.size(),
