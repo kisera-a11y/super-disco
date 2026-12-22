@@ -32,6 +32,8 @@ const REACH := 56.0
 
 var main: Node2D
 var origin := Vector2.ZERO
+## The painting as an image, read when you first fish (to find the water).
+var map_image: Image
 ## Walkability, one entry per cell (Layout.CELL game pixels).
 var grid_size := Vector2i.ZERO
 var walkable: PackedByteArray = []
@@ -124,6 +126,21 @@ func cell_of(p: Vector2) -> Vector2i:
 
 func cell_center(c: Vector2i) -> Vector2:
 	return origin + (Vector2(c) + Vector2(0.5, 0.5)) * Layout.CELL
+
+
+## The fishing spot ("river" or "sea") if `p` is on painted water you can
+## fish in, else "".
+func water_at(p: Vector2) -> String:
+	var local := p - origin
+	for spot in Layout.FISHING:
+		if Layout.FISHING[spot].has_point(local) and not is_walkable(p):
+			if map_image == null:
+				map_image = MAP.get_image()
+			var px := Vector2i(local.floor())
+			if px.x < 0 or px.y < 0 or px.x >= map_image.get_width() or px.y >= map_image.get_height():
+				return ""
+			return spot if Game.is_water_color(map_image.get_pixelv(px)) else ""
+	return ""
 
 
 ## True if a town position is somewhere you can stand.

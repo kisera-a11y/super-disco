@@ -95,6 +95,9 @@ var rng := RandomNumberGenerator.new()
 ## its own layer so the season shader only touches the grass, not the roads.
 var grass_tex: Texture2D = GRASS
 var grass_layer: Node2D
+## The farm's ponds (sprites), for fishing.
+var ponds: Array[Sprite2D] = []
+var pond_image: Image
 
 
 func _ready() -> void:
@@ -122,6 +125,7 @@ func _ready() -> void:
 
 	player = PlayerScript.new()
 	player.farm = farm
+	player.water_check = water_spot
 	player.position = DOOR + Vector2(0, 16)
 	player.interact_requested.connect(_on_interact)
 	player.died.connect(_on_player_died)
@@ -206,7 +210,7 @@ func _build_world() -> void:
 	_place("crate", BIN_BASE, 1.3)
 	_add_wall(BIN)
 	_place("barrel", Vector2(546, 190))
-	_place("pond", Vector2(110, 590))
+	ponds.append(_place_flat("pond", Vector2(110, 590)))
 	_add_wall(Rect2(30, 480, 160, 95))
 	_place("well", Vector2(390, 150))
 	_add_wall(Rect2(370, 128, 40, 24))
@@ -245,7 +249,7 @@ func _build_world() -> void:
 ## The new land: east meadows and the rocky rise (north-east), the forest
 ## (south-east), and the south meadow with a second pond.
 func _build_east_and_south() -> void:
-	_place("pond", Vector2(560, 1030))
+	ponds.append(_place_flat("pond", Vector2(560, 1030)))
 	_add_wall(Rect2(480, 920, 160, 95))
 	_place("signboard", Vector2(1040, 250))
 	_place("lamp", Vector2(1030, 1150))
@@ -508,6 +512,32 @@ func _exit_building() -> void:
 
 
 ## Adds a sprite whose bottom-centre sits at `base` (so y-sorting uses its feet).
+## The fishing spot at world position `p`: "pond", "river", "sea", or "" if
+## it isn't water you can fish in.
+func water_spot(p: Vector2) -> String:
+	if location == "town" and town:
+		return town.water_at(p)
+	if location != "outside":
+		return ""
+	for pond in ponds:
+		if pond_image == null:
+			pond_image = pond.texture.get_image()
+		var local := Vector2i((p - pond.position + Vector2(pond_image.get_width() / 2.0, 0)).floor())
+		if local.x >= 0 and local.y >= 0 and local.x < pond_image.get_width() and local.y < pond_image.get_height():
+			return "pond" if Game.is_water_color(pond_image.get_pixelv(local)) else ""
+	return ""
+
+
+## Places something flat on the ground (a pond): you're always drawn over it,
+## so a fishing line reaches over the water.
+func _place_flat(sprite_name: String, base: Vector2) -> Sprite2D:
+	var spr := _place(sprite_name, base)
+	var h := spr.texture.get_height()
+	spr.position.y -= h
+	spr.offset.y += h
+	return spr
+
+
 func _place(sprite_name: String, base: Vector2, scale_factor := 1.0) -> Sprite2D:
 	var spr := Sprite2D.new()
 	spr.texture = load("res://assets/sprites/%s.png" % sprite_name)

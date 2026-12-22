@@ -7,13 +7,14 @@ const SeedMenuScript := preload("res://scripts/seed_menu.gd")
 const LivestockMenuScript := preload("res://scripts/livestock_menu.gd")
 const DialogueScript := preload("res://scripts/dialogue_box.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
-const SLOT := 48.0
+const SLOT := 44.0
 const AXE_ICON := preload("res://assets/sprites/tool_axe.png")
 const FENCE_ICON := preload("res://assets/sprites/fence_rail.png")
 const GATE_ICON := preload("res://assets/sprites/gate_closed.png")
 const WALL_ICON := preload("res://assets/sprites/wall_rail.png")
 const MALLET_ICON := preload("res://assets/sprites/tool_mallet.png")
 const SCYTHE_ICON := preload("res://assets/sprites/tool_scythe.png")
+const ROD_ICON := preload("res://assets/sprites/tool_rod.png")
 const HOTBAR := Vector2(8, 585)
 
 var player: Node
@@ -37,9 +38,9 @@ func _ready() -> void:
 	_make_panel(Rect2(0, 0, 960, 28))
 	_make_panel(Rect2(0, 640 - 62, 960, 62))
 	top_label = _make_label(Vector2(8, 4))
-	for i in 9:
-		var x := HOTBAR.x + i * (SLOT + 6) + (10 if i == 8 else 0)
-		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 8 else str(i + 1)))
+	for i in 10:
+		var x := HOTBAR.x + i * (SLOT + 4) + (8 if i == 9 else 0)
+		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 9 else str(i + 1)))
 	bottom_label = _make_label(Vector2(510, 584))
 	hint_label = _make_label(Vector2(510, 612))
 	hint_label.add_theme_font_size_override("font_size", 13)
@@ -195,12 +196,13 @@ func _update_hotbar() -> void:
 		MALLET_ICON,
 		MALLET_ICON,
 		SCYTHE_ICON,
+		ROD_ICON,
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
 	]
 	for i in slots.size():
 		var slot: Dictionary = slots[i]
 		slot["icon"].texture = icons[i]
-		var active: bool = i == player.tool or (i == 8 and player.blocking)
+		var active: bool = i == player.tool or (i == 9 and player.blocking)
 		slot["style"].border_color = Color(1.0, 0.8, 0.35) if active else Color(0.35, 0.3, 0.25)
 		slot["count"].text = ""
 	slots[2]["count"].text = "x%d" % Game.seeds[crop]
@@ -215,7 +217,15 @@ func _update_hotbar() -> void:
 		"Axe: chop trees and stumps, take down fences",
 		_build_text(),
 		"Mallet: break rocks, flatten soil, take down walls",
-		"Scythe: cut down crops (harvests ripe ones)"]
+		"Scythe: cut down crops (harvests ripe ones)",
+		"Fishing Rod: face the water and cast (Space)"]
 	bottom_label.text = names[player.tool]
+	match player.fish_state:
+		"wait":
+			bottom_label.text = "Waiting for a bite...  (walk away to stop)"
+		"bite":
+			bottom_label.text = "A bite! Press Space!"
+		"reel":
+			bottom_label.text = "Reeling it in..."
 	if player.riding():
 		bottom_label.text = "Riding %s  (F: get off)" % player.mount["name"]

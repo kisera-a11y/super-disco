@@ -161,6 +161,35 @@ const PRODUCTS := {
 	"egg": {"name": "Egg", "sell": 30}, "egg_large": {"name": "Large Egg", "sell": 50},
 	"milk": {"name": "Milk", "sell": 110}, "milk_rich": {"name": "Rich Milk", "sell": 170},
 }
+## Fish you can catch with the rod. spots: "pond" (the farm ponds), "river"
+## (under the town's waterfall) and "sea" (off the town docks). hours: the
+## clock hours they bite in [from, to). weight: how often they bite compared
+## with the others there. window: seconds you have to hook it once it bites.
+const FISH := {
+	"bluegill": {"name": "Bluegill", "sell": 40, "spots": ["pond"], "seasons": ["spring", "summer"],
+		"hours": [6, 24], "weight": 5.0, "window": 0.9},
+	"carp": {"name": "Carp", "sell": 35, "spots": ["pond", "river"], "seasons": ["spring", "summer", "fall", "winter"],
+		"hours": [6, 24], "weight": 4.0, "window": 0.9},
+	"catfish": {"name": "Catfish", "sell": 120, "spots": ["pond", "river"], "seasons": ["summer", "fall"],
+		"hours": [17, 24], "weight": 2.0, "window": 0.6},
+	"perch": {"name": "Perch", "sell": 60, "spots": ["pond"], "seasons": ["fall", "winter"],
+		"hours": [6, 24], "weight": 4.0, "window": 0.8},
+	"trout": {"name": "Trout", "sell": 80, "spots": ["river"], "seasons": ["spring", "fall", "winter"],
+		"hours": [6, 18], "weight": 4.0, "window": 0.7},
+	"salmon": {"name": "Salmon", "sell": 150, "spots": ["river"], "seasons": ["fall"],
+		"hours": [6, 24], "weight": 2.0, "window": 0.55},
+	"sardine": {"name": "Sardine", "sell": 30, "spots": ["sea"], "seasons": ["spring", "summer", "fall", "winter"],
+		"hours": [6, 24], "weight": 5.0, "window": 0.9},
+	"sea_bass": {"name": "Sea Bass", "sell": 90, "spots": ["sea"], "seasons": ["spring", "summer", "fall"],
+		"hours": [6, 24], "weight": 3.0, "window": 0.7},
+	"squid": {"name": "Squid", "sell": 110, "spots": ["sea"], "seasons": ["winter"],
+		"hours": [17, 24], "weight": 3.0, "window": 0.6},
+	"golden_koi": {"name": "Golden Koi", "sell": 500, "spots": ["pond", "river"],
+		"seasons": ["spring", "summer", "fall", "winter"], "hours": [6, 24], "weight": 0.3, "window": 0.45},
+}
+## Seconds you wait for a bite: at least the first, at most the second.
+const FISH_WAIT := [1.5, 5.0]
+
 const FODDER_PRICE := 10
 ## Nights an egg spends in the nest box before it hatches, and fed nights a chick needs to grow up.
 const EGG_HATCH_DAYS := 3
@@ -198,6 +227,8 @@ var seeds := {"turnip": 6, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 
 ## Your basket: harvested crops and animal goods, shipped from the bin.
 var produce := {"turnip": 0, "carrot": 0, "potato": 0, "strawberry": 0, "tomato": 0, "corn": 0, "cabbage": 0,
 	"egg": 0, "egg_large": 0, "milk": 0, "milk_rich": 0}
+## How many of each fish you've ever caught.
+var fish_caught := {}
 var weapon := "rusty_sword"
 var owned_weapons := ["rusty_sword"]
 ## Equipped shield id, or "" for none.
@@ -252,7 +283,7 @@ const SAVED_VARS := ["day", "minutes", "gold", "max_health", "health", "selected
 	"weapon", "owned_weapons", "shield", "owned_shields", "wood", "stone", "build_item", "house_level",
 	"animals", "next_animal_id", "fodder", "incubating", "shipped_value", "events_done", "last_town_raid_day",
 	"friendship", "talked_today", "gifted_today", "met", "heart_events_done", "heart_event_today",
-	"story_done", "flags", "objective", "shipped_total", "raids_beaten"]
+	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught"]
 
 ## The save slot being played (1-3; 0 = none, e.g. when the game scene is run
 ## on its own). Saves go here.
@@ -327,6 +358,7 @@ func setup_input() -> void:
 		"tool_6": [KEY_6],
 		"tool_7": [KEY_7],
 		"tool_8": [KEY_8],
+		"tool_9": [KEY_9],
 		"tool_next": [KEY_TAB],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
@@ -498,11 +530,51 @@ func produce_count() -> int:
 
 ## Sale price of anything in the basket (crop or animal product).
 func sell_price(item: String) -> int:
+	if FISH.has(item):
+		return FISH[item]["sell"]
 	return CROPS[item]["sell"] if CROPS.has(item) else PRODUCTS[item]["sell"]
 
 
 func item_name(item: String) -> String:
+	if FISH.has(item):
+		return FISH[item]["name"]
 	return CROPS[item]["name"] if CROPS.has(item) else PRODUCTS[item]["name"]
+
+
+## The fish biting at `spot` right now (season and hour), to pick from by weight.
+func fish_here(spot: String) -> Array[String]:
+	var out: Array[String] = []
+	var hour := minutes / 60
+	for f in FISH:
+		var data: Dictionary = FISH[f]
+		if spot in data["spots"] and season() in data["seasons"] and hour >= data["hours"][0] and hour < data["hours"][1]:
+			out.append(f)
+	return out
+
+
+## Picks the fish that bites at `spot`, weighted. "" if nothing bites there now.
+func pick_fish(spot: String, rng: RandomNumberGenerator) -> String:
+	var options := fish_here(spot)
+	var total := 0.0
+	for f in options:
+		total += FISH[f]["weight"]
+	var roll := rng.randf() * total
+	for f in options:
+		roll -= FISH[f]["weight"]
+		if roll <= 0.0:
+			return f
+	return options.back() if not options.is_empty() else ""
+
+
+## True for the blues of painted water (ponds, the river, the sea).
+func is_water_color(c: Color) -> bool:
+	return c.a > 0.5 and c.b8 > c.r8 + 50 and c.b8 > c.g8 + 20 and c.b8 > 80
+
+
+## Puts a caught fish in your basket.
+func add_fish(fish: String) -> void:
+	produce[fish] = produce.get(fish, 0) + 1
+	fish_caught[fish] = fish_caught.get(fish, 0) + 1
 
 
 func animals_in(home: String) -> Array[Dictionary]:

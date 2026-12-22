@@ -490,6 +490,102 @@ func _ready() -> void:
 		check(player.anim == "kneel", "planting kneels down")
 	player.one_shot_time = 0.0
 
+	# --- Fishing --------------------------------------------------------------
+	player.swing_time = 0.0
+	player.one_shot_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.ROD
+	player.global_position = Vector2(400, 300)
+	player.facing = Vector2.DOWN
+	await get_tree().physics_frame
+	check(not player.cast() and player.fish_state == "", "no casting onto dry land")
+	check(main.water_spot(Vector2(150, 530)) == "pond" and main.water_spot(Vector2(250, 530)) == "",
+		"the farm pond's water is fishable, the grass beside it isn't")
+	# Stand east of the first pond, facing it.
+	player.global_position = Vector2(205, 530)
+	player.facing = Vector2.LEFT
+	await get_tree().physics_frame
+	check(player.cast() and player.fish_state == "wait" and player.fish_spot == "pond"
+		and main.water_spot(player.bobber) == "pond", "casting into the pond floats the bobber on the water")
+	await get_tree().physics_frame
+	check(player.anim == "fish_wait", "he holds the rod out while waiting")
+	player.use_tool()
+	check(player.fish_state == "", "pressing too soon reels in an empty line")
+	var basket_before: int = Game.produce_count()
+	player.cast()
+	player.fish_timer = 0.0
+	await get_tree().physics_frame
+	check(player.fish_state == "bite" and player.fish_on in Game.fish_here("pond"), "a fish bites (%s)" % player.fish_on)
+	await get_tree().physics_frame
+	check(player.anim == "fish_bite", "the rod bends when a fish bites")
+	var caught: String = player.fish_on
+	player.use_tool()
+	check(player.fish_state == "reel", "Space on a bite hooks it")
+	for i in int(player.REEL_TIME * 60) + 4:
+		await get_tree().physics_frame
+	check(player.fish_state == "" and Game.produce.get(caught, 0) >= 1 and Game.produce_count() == basket_before + 1
+		and Game.fish_caught.get(caught, 0) >= 1, "the %s goes in your basket" % caught)
+	player.cast()
+	player.fish_timer = 0.0
+	await get_tree().physics_frame
+	player.fish_timer = 0.0
+	await get_tree().physics_frame
+	check(player.fish_state == "" and Game.produce_count() == basket_before + 1, "too slow: it gets away")
+	player.cast()
+	Input.action_press("move_right")
+	await get_tree().physics_frame
+	Input.action_release("move_right")
+	check(player.fish_state == "", "walking away puts the rod down")
+	# Fish depend on the spot, season and time of day.
+	var minutes_was: int = Game.minutes
+	Game.minutes = 20 * 60
+	check("catfish" in Game.fish_here("pond") or Game.season() in ["spring", "winter"], "catfish bite in the evening")
+	Game.minutes = 8 * 60
+	check(not "catfish" in Game.fish_here("pond"), "catfish don't bite in the morning")
+	check(Game.fish_here("sea").has("sardine") and not Game.fish_here("sea").has("bluegill"), "sea fish are different")
+	Game.minutes = minutes_was
+	var rng_f := RandomNumberGenerator.new()
+	var koi := 0
+	for i in 2000:
+		if Game.pick_fish("pond", rng_f) == "golden_koi":
+			koi += 1
+	check(koi > 0 and koi < 200, "the golden koi is rare (%d in 2000)" % koi)
+	# Town: the sea off the docks.
+	var sea_spot := Vector2.ZERO
+	var stand_spot := Vector2.ZERO
+	var r: Rect2 = main.TownLayout.FISHING["sea"]
+	for x in range(int(r.position.x), int(r.end.x), 12):
+		for y in range(int(r.position.y), int(r.end.y), 6):
+			var p: Vector2 = main.TOWN_ORIGIN + Vector2(x, y)
+			if sea_spot == Vector2.ZERO and main.town.water_at(p) == "sea" and main.town.is_walkable(p + Vector2(0, -50)) \
+					and main.town.water_at(p + Vector2(0, 6)) == "sea":
+				sea_spot = p
+				stand_spot = p + Vector2(0, -50)
+	check(sea_spot != Vector2.ZERO, "there's sea you can reach from the docks")
+	main.location = "town"
+	player.area = "town"
+	player.global_position = stand_spot
+	player.facing = Vector2.DOWN
+	await get_tree().physics_frame
+	check(player.cast() and player.fish_spot == "sea", "casting into the sea from the town")
+	player.stop_fishing()
+	main.location = "outside"
+	player.area = "farm"
+	main.location = "town"
+	check(main.water_spot(main.TOWN_ORIGIN + main.TownLayout.DOORS["shop"]) == "", "streets aren't water")
+	main.location = "outside"
+	var gold_f: int = Game.gold
+	var fish_value: int = Game.sell_price(caught)
+	Game.produce[caught] -= 1
+	Game.produce[caught] += 1
+	check(fish_value == Game.FISH[caught]["sell"] and Game.item_name(caught) == Game.FISH[caught]["name"],
+		"fish have a price and a name for the shipping bin")
+	Game.produce[caught] = 0
+	Game.gold = gold_f
+	player.tool = player.Tool.HOE
+	player.global_position = Vector2(400, 300)
+	await get_tree().physics_frame
+
 	# --- Wood, chopping and fences -----------------------------------------
 	var woods = main.woodland
 	var fences = main.fences

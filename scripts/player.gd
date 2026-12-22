@@ -6,9 +6,13 @@ signal died
 ## F pressed: get on a horse nearby, or off the one you're riding.
 signal ride_requested
 
-enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET, SCYTHE }
-const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet", "Scythe"]
-const TOOL_COUNT := 8
+enum Tool { HOE, WATER, SEEDS, SWORD, AXE, BUILD, MALLET, SCYTHE, ROD }
+const TOOL_NAMES := ["Hoe", "Watering Can", "Seeds", "Weapon", "Axe", "Build", "Mallet", "Scythe", "Fishing Rod"]
+const TOOL_COUNT := 9
+## How far ahead the line can land (pixels from his feet), nearest first.
+const CAST_REACH := [34.0, 90.0]
+## Seconds the catch takes to pull out (the fish shown over his head).
+const REEL_TIME := 0.7
 
 const SPEED := 140.0
 ## Movement speed multiplier while holding a shield up.
@@ -101,6 +105,20 @@ var hand_pos := Vector2(0, -12)
 ## Where the watering can pours (local), for the droplets.
 var pour_target := Vector2.ZERO
 var tex_cache := {}
+## Fishing: "" (not fishing), "wait" (line out), "bite" (a fish is on: press
+## Space now!), "reel" (pulling a catch out).
+var fish_state := ""
+var fish_timer := 0.0
+## Where the bobber floats (world position), and the spot it's in.
+var bobber := Vector2.ZERO
+var fish_spot := ""
+## The fish on the line (set when it bites).
+var fish_on := ""
+## The fish just caught, held up over his head for a moment.
+var catch_shown := ""
+var catch_time := 0.0
+## Finds the fishing spot at a world position ("" if not fishable water); set by main.
+var water_check: Callable
 
 
 func _ready() -> void:
@@ -148,6 +166,8 @@ func _physics_process(delta: float) -> void:
 		velocity = roll_dir * SPEED * ROLL_SPEED + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 900 * delta)
 	move_and_slide()
+	if fish_state != "":
+		_update_fishing(delta, dir)
 
 	action_cooldown = maxf(action_cooldown - delta, 0.0)
 	swing_time = maxf(swing_time - delta, 0.0)
@@ -159,6 +179,7 @@ func _physics_process(delta: float) -> void:
 	one_shot_time = maxf(one_shot_time - delta, 0.0)
 	dismount_time = maxf(dismount_time - delta, 0.0)
 	combo_clock = maxf(combo_clock - delta, 0.0)
+	catch_time = maxf(catch_time - delta, 0.0)
 	anim_clock += delta
 
 	if not frozen:
@@ -245,6 +266,7 @@ func roll(dir: Vector2) -> bool:
 	roll_dir = dir.normalized() if dir != Vector2.ZERO else facing
 	if roll_dir.x != 0.0:
 		ride_side = signf(roll_dir.x)
+	stop_fishing()
 	roll_time = ROLL_TIME
 	roll_cooldown = ROLL_COOLDOWN
 	return true
@@ -269,6 +291,8 @@ func view() -> String:
 func current_anim(moving: bool) -> String:
 	if riding():
 		return "ride" if moving else "ride_still"
+	if fish_state != "":
+		return "fish_" + fish_state
 	if dismount_time > 0.0:
 		return "dismount"
 	if roll_time > 0.0:
@@ -294,6 +318,8 @@ func _action_progress(name: String) -> float:
 		return 1.0 - dismount_time / 0.3
 	if name == swing_anim and swing_time > 0.0:
 		return 1.0 - swing_time / swing_total
+	if name == "fish_reel":
+		return 1.0 - fish_timer / REEL_TIME
 	if name == one_shot and one_shot_total > 0.0:
 		return 1.0 - one_shot_time / one_shot_total
 	return 0.0
@@ -347,6 +373,9 @@ func target_cell() -> Vector2i:
 func use_tool() -> void:
 	action_cooldown = 0.25
 	var cell := target_cell()
+	if fish_state != "":
+		_tug_line()
+		return
 	match tool:
 		Tool.HOE:
 			_start_swing("hoe", 0.3)
@@ -374,6 +403,8 @@ func use_tool() -> void:
 				play_action("kneel", 0.3)
 		Tool.SWORD:
 			attack()
+		Tool.ROD:
+			cast()
 		Tool.AXE:
 			chop()
 		Tool.MALLET:
@@ -555,6 +586,88 @@ func _start_swing(kind: String, duration: float) -> void:
 	anim_clock = 0.0
 
 
+## Casts the line into the water ahead. Returns false (with a hint) if there's
+## no water to fish in there.
+func cast() -> bool:
+	if not water_check.is_valid():
+		return false
+	var feet := global_position + Vector2(0, 4)
+	var d: float = CAST_REACH[0]
+	while d <= CAST_REACH[1]:
+		var p := feet + facing * d
+		var spot: String = water_check.call(p)
+		if spot != "" and water_check.call(p + facing * 6.0) == spot:
+			bobber = p + facing * 6.0
+			fish_spot = spot
+			fish_state = "wait"
+			fish_timer = rng.randf_range(Game.FISH_WAIT[0], Game.FISH_WAIT[1])
+			fish_on = ""
+			if facing.x != 0.0:
+				ride_side = facing.x
+			return true
+		d += 4.0
+	Game.notify("Face the water to cast your line.")
+	return false
+
+
+## Space while fishing: hooks the fish if one's biting, else reels in empty.
+func _tug_line() -> void:
+	match fish_state:
+		"bite":
+			fish_state = "reel"
+			fish_timer = REEL_TIME
+		"wait":
+			Game.notify("Too soon! You reeled in an empty line.")
+			stop_fishing()
+
+
+## Puts the rod away (walking off, getting hit, ...).
+func stop_fishing() -> void:
+	fish_state = ""
+	fish_on = ""
+	fish_timer = 0.0
+
+
+func _update_fishing(delta: float, dir: Vector2) -> void:
+	if dir != Vector2.ZERO or frozen or riding() or tool != Tool.ROD:
+		stop_fishing()
+		return
+	fish_timer -= delta
+	if fish_timer > 0.0:
+		return
+	match fish_state:
+		"wait":
+			fish_on = Game.pick_fish(fish_spot, rng)
+			if fish_on == "":
+				# Nothing biting here now: keep waiting.
+				fish_timer = rng.randf_range(Game.FISH_WAIT[0], Game.FISH_WAIT[1])
+				return
+			fish_state = "bite"
+			fish_timer = Game.FISH[fish_on]["window"]
+			fish_texture(fish_on)
+		"bite":
+			Game.notify("It got away...")
+			stop_fishing()
+		"reel":
+			Game.add_fish(fish_on)
+			Game.notify("You caught a %s! (sells for %dG)" % [Game.item_name(fish_on), Game.sell_price(fish_on)])
+			catch_shown = fish_on
+			catch_time = 0.9
+			stop_fishing()
+			play_action("cheer", 0.9)
+
+
+## Where the line leaves the rod tip now (local position), or the hand if the
+## frame has no rod.
+func rod_tip() -> Vector2:
+	if not Frames.TIPS.has(anim_frame):
+		return hand_pos
+	var t: Vector2 = Frames.TIPS[anim_frame]
+	if sprite.flip_h:
+		t.x = sprite.texture.get_width() - t.x
+	return sprite.position + t
+
+
 ## Where along each weapon's sprite (from the top, 0..1) his hand grips it.
 const GRIPS := {"rusty_sword": 0.8, "dagger": 0.78, "steel_sword": 0.8, "spear": 0.72,
 	"axe": 0.82, "greatsword": 0.84}
@@ -646,6 +759,7 @@ func hurt(amount: int, from: Vector2, attacker: Node = null) -> bool:
 			attacker.shoved((attacker.global_position - global_position).normalized() * Game.shield_data()["bash"])
 		return false
 	Game.health = maxi(Game.health - amount, 0)
+	stop_fishing()
 	invulnerable = 1.0
 	hurt_time = HURT_TIME
 	swing_time = 0.0
@@ -667,6 +781,11 @@ func _draw() -> void:
 			var phase := fmod(t * 2.0 + i * 0.2, 1.0)
 			var d := pour_target + Vector2((i - 2) * 4.0, -16.0 + phase * 18.0)
 			draw_line(d, d + Vector2(0, 4), Color(0.55, 0.8, 1.0, 1.0 - phase * 0.5), 2.0)
+	if fish_state != "":
+		_draw_fishing()
+	elif catch_time > 0.0:
+		var bounce := absf(sin(catch_time * 9.0)) * 2.0
+		_draw_fish(catch_shown, FEET + Vector2(0, -52 - bounce), 0.0)
 	if weapon_sprite and weapon_sprite.visible and swing_anim != "thrust":
 		# A light swoosh following the tip of the blade.
 		var arc: Array = SWING_ARCS[swing_anim]
@@ -688,3 +807,67 @@ func _draw() -> void:
 		for i in 6:
 			var d := Vector2.RIGHT.rotated(i * TAU / 6.0 + facing.angle())
 			draw_line(c + d * 3.0, c + d * (6.0 + 8.0 * k), Color(1, 1, 0.7, k), 2.0)
+
+
+## The line, the bobber (dipping when a fish bites), the "!" when it bites,
+## and the catch coming out of the water.
+func _draw_fishing() -> void:
+	var tip := rod_tip()
+	var b := bobber - global_position
+	var t := Time.get_ticks_msec() / 1000.0
+	if fish_state == "reel":
+		# The fish comes up out of the water to his hands.
+		# The fish flies up out of the water, over his head.
+		var k := 1.0 - fish_timer / REEL_TIME
+		var over_head := FEET + Vector2(0, -52)
+		var fish_pos := b.lerp(over_head, clampf(k * 1.3, 0.0, 1.0)) + Vector2(0, -sin(clampf(k * 1.3, 0.0, 1.0) * PI) * 22.0)
+		draw_line(tip, fish_pos, Color(0.95, 0.95, 0.95, 0.8), 1.0)
+		_draw_fish(fish_on, fish_pos, sin(t * 30.0) * 0.4)
+		if k < 0.2:
+			_draw_splash(b, k / 0.2)
+		return
+	var bob := b + Vector2(0, sin(t * 3.0) * 1.0)
+	if fish_state == "bite":
+		bob = b + Vector2(0, 3.0 + sin(t * 40.0) * 1.5)
+	# A slack line sagging between the rod tip and the bobber.
+	var pts := PackedVector2Array()
+	for i in 13:
+		var f := i / 12.0
+		pts.append(tip.lerp(bob, f) + Vector2(0, sin(f * PI) * 6.0))
+	draw_polyline(pts, Color(0.95, 0.95, 0.95, 0.85), 1.0)
+	# Ripples, then the bobber: red over white.
+	var ripple := fmod(t * 0.8, 1.0) if fish_state == "wait" else fmod(t * 3.0, 1.0)
+	draw_arc(b + Vector2(0, 2), 3.0 + ripple * 8.0, 0, TAU, 20, Color(1, 1, 1, 0.6 * (1.0 - ripple)), 1.0)
+	draw_circle(bob, 2.5, Color(0.95, 0.95, 0.95))
+	draw_circle(bob + Vector2(0, -1.5), 2.0, Color(0.85, 0.15, 0.15))
+	if fish_state == "bite":
+		_draw_splash(b, fmod(t * 4.0, 1.0))
+		# "!" over his head.
+		var head := sprite.position + Vector2(sprite.texture.get_width() / 2.0, -10.0)
+		head.x = FEET.x
+		draw_circle(head + Vector2(0, -2), 7.0, Color(1, 1, 1, 0.95))
+		draw_rect(Rect2(head + Vector2(-1.5, -7), Vector2(3, 6)), Color(0.85, 0.1, 0.1))
+		draw_rect(Rect2(head + Vector2(-1.5, 1), Vector2(3, 2)), Color(0.85, 0.1, 0.1))
+
+
+func _draw_splash(at: Vector2, k: float) -> void:
+	for i in 5:
+		var a := -PI / 2.0 + (i - 2) * 0.45
+		var d := Vector2(cos(a), sin(a))
+		draw_line(at + d * (2.0 + k * 4.0), at + d * (4.0 + k * 8.0), Color(0.8, 0.9, 1.0, 1.0 - k), 1.5)
+
+
+## A fish's sprite (loaded ahead of drawing: a texture first loaded while
+## drawing shows up blank for that frame).
+func fish_texture(fish: String) -> Texture2D:
+	var key := "fish_" + fish
+	if not tex_cache.has(key):
+		tex_cache[key] = load("res://assets/sprites/%s.png" % key)
+	return tex_cache[key]
+
+
+func _draw_fish(fish: String, at: Vector2, angle: float) -> void:
+	var tex := fish_texture(fish)
+	draw_set_transform(at, angle, Vector2.ONE * 1.3)
+	draw_texture(tex, -tex.get_size() / 2.0)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)

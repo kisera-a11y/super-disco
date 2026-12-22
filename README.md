@@ -171,7 +171,7 @@ The sample story is placeholder writing:
 | WASD / Arrows | Move |
 | Space / J | Use the selected tool on the tile you face |
 | E / K | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay or at the inn |
-| 1–8 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet, Scythe |
+| 1–9 / Tab | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet, Scythe, Fishing Rod |
 | Q | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
@@ -270,6 +270,41 @@ The Build tool's hammer is the same farm-sheet hammer as the mallet. All numbers
 in `STRUCTURES` and `HOUSE_LEVELS` in `scripts/game_state.gd`.
 
 ![Ruined barn and house expansion](docs/buildings_ruin.png)
+
+## Fishing
+
+![Waiting for a bite, a bite, and reeling in a golden koi](docs/fishing.png)
+
+Pick the **Fishing Rod** (9), face water and press **Space** to cast. The
+bobber floats where the line lands, and after a few seconds a fish bites:
+the bobber dips, the rod bends and a **!** pops up over your head. Press
+**Space** quickly to hook it. Too slow and it gets away; press too soon and
+you reel in an empty line. Walking off, rolling, getting hit or switching
+tools puts the rod down. The fish goes in your basket, to sell from the
+shipping bin like crops (or give as a gift).
+
+You can fish in the two **farm ponds**, the **river** under the town's
+waterfall (from the wooden bridge) and the **sea** off the town docks. What
+bites depends on where, the season and the time of day:
+
+| Fish | Where | Season | When | Sells for |
+| --- | --- | --- | --- | --- |
+| Bluegill | Pond | Spring, Summer | All day | 40G |
+| Carp | Pond, River | All year | All day | 35G |
+| Perch | Pond | Fall, Winter | All day | 60G |
+| Catfish | Pond, River | Summer, Fall | From 17:00 | 120G |
+| Trout | River | Spring, Fall, Winter | Until 18:00 | 80G |
+| Salmon | River | Fall | All day | 150G |
+| Sardine | Sea | All year | All day | 30G |
+| Sea Bass | Sea | Spring, Summer, Fall | All day | 90G |
+| Squid | Sea | Winter | From 17:00 | 110G |
+| Golden Koi | Pond, River | All year, rare | All day | 500G |
+
+Pricier fish give you less time to hook them once they bite. The fish list
+is `FISH` in `scripts/game_state.gd`; the town's fishing water is `FISHING`
+in `tools/build_town.py`. The fish sprites are placeholders drawn by
+`tools/make_fish_sprites.py` until there's fish art; the rod icon is cut from
+the farmer's own casting frame.
 
 ## Livestock
 
@@ -454,6 +489,8 @@ scripts/hud.gd          on-screen status
 assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets (farm_sheet_* have real transparency)
 tools/slice_sprites.py  regenerates assets/sprites from art/source
+tools/slice_player.py   cuts the farmer's frames from art/source/player_sheet.png
+tools/make_fish_sprites.py  placeholder fish sprites and the rod icon
 tools/screenshot.tscn   renders a staged screenshot (needs a display)
 tools/title_shot.tscn   renders the title screen (needs a display)
 tests/smoke_test.tscn   headless logic test

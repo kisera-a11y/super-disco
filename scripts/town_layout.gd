@@ -29,6 +29,11 @@ const STALLS := {
 	"builder": {"center": Vector2(594, 828), "seller": Vector2(594, 750)},
 	"market": {"center": Vector2(817.5, 828), "seller": Vector2(817.5, 750)},
 }
+## Where you can fish: the painted water inside these boxes.
+const FISHING := {
+	"river": Rect2(847.5, 225, 255, 150),
+	"sea": Rect2(1155, 1057.5, 1149, 202.5),
+}
 ## Hidden treasure chests.
 const CHESTS := {
 	"oak": Vector2(339, 546),

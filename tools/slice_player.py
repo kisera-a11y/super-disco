@@ -93,6 +93,10 @@ ANIMS = {
     "spin": (["point_1", "idle_13", "point_1", "idle_3"], 0.0, False),
     # Only one bow, so the sheet's bow frames are kept as drawn.
     "bow": (["bow_aim_1", "bow_draw_0", "bow_shoot_0"], 0.0, False),
+    # Fishing: line out and waiting, a fish on (rod bent), and pulling it out.
+    "fish_wait": (["fish_0"], 1.0, True),
+    "fish_bite": (["fish_1", "fish_0"], 8.0, True),
+    "fish_reel": (["fish_1", "net_0"], 0.0, False),
     # Shield raised, seen from the side: braced, both hands forward.
     "block_side": (["push_0"], 1.0, True),
     # Reactions and actions.
@@ -114,6 +118,9 @@ ANIMS = {
 HANDS = {
     "emote_4": (3, 20), "point_1": (35, 30), "use_0": (28, 36), "pull_0": (27, 32), "push_0": (33, 20),
 }
+
+# Where the fishing line leaves the rod in the fishing frames (pixels, facing right).
+TIPS = {"fish_0": (88, 18), "fish_1": (109, 35), "net_0": (52, 4)}
 
 
 def difference(im):
@@ -338,6 +345,11 @@ def main():
         g.write("const HANDS := {\n")
         for k, (hx, hy) in HANDS.items():
             g.write(f'\t"{k}": Vector2({hx}, {hy}),\n')
+        g.write("}\n\n")
+        g.write("## Where the fishing line leaves the rod in the fishing frames (pixels).\n")
+        g.write("const TIPS := {\n")
+        for k, (tx, ty) in TIPS.items():
+            g.write(f'\t"{k}": Vector2({tx}, {ty}),\n')
         g.write("}\n\n")
         g.write("## The animations the game plays: frames, frames per second (0: spread over\n")
         g.write("## the action's length), and whether it loops.\n")

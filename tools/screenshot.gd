@@ -6,7 +6,7 @@ extends Node
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
-##      [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
+##      [SHOT_FISH=wait|bite|reel (fishing at the farm pond)] [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points [SHOT_HEART=lila_2 SHOT_PAGE=n]] | map (whole town) | raid (bandits, a wrecked cottage)] \
 ##      godot --path . res://tools/screenshot.tscn
@@ -125,6 +125,17 @@ func _ready() -> void:
 		main.player.global_position = Vector2(520, 212)
 		main.player.get_on(steed)
 		main._refresh_animals()
+	var fish_shot := OS.get_environment("SHOT_FISH")
+	if fish_shot != "":
+		var p: CharacterBody2D = main.player
+		p.tool = p.Tool.ROD
+		p.global_position = Vector2(205, 520)
+		p.facing = Vector2.LEFT
+		p.cast()
+		p.fish_timer = 99.0
+		if fish_shot == "bite":
+			p.fish_on = "bluegill"
+			p.fish_state = "bite"
 	var till_shot := OS.get_environment("SHOT_TILL") != ""
 	if till_shot:
 		for x in range(24, 29):
@@ -228,7 +239,14 @@ func _ready() -> void:
 		main.player.use_tool()
 		for i in 5:
 			await get_tree().physics_frame
-	elif room == "" and shield == "":
+	elif fish_shot == "reel":
+		# The catch coming out of the water (started late: it only takes a moment).
+		main.player.fish_on = "golden_koi"
+		main.player.fish_texture("golden_koi")
+		main.player.fish_state = "reel"
+		main.player.fish_timer = main.player.REEL_TIME * 0.55
+		await get_tree().physics_frame
+	elif room == "" and shield == "" and fish_shot == "":
 		main.player.use_tool()
 		for i in 4:
 			await get_tree().physics_frame

@@ -124,6 +124,8 @@ CANOPIES = {                  # canopies you walk behind: (box x0, y0, x1, y1, t
 }
 RAID_SPAWNS = [(30, 514), (1000, 780), (300, 815), (1400, 232), (1400, 495)]
 SHRINE = (237, 118)           # in front of the portal
+# Where you can fish: the painted water inside these boxes (x0, y0, x1, y1).
+FISHING = {"river": (565, 150, 735, 250), "sea": (770, 705, 1536, 840)}
 CHEST_SRC = (1492, 857, 1527, 895)
 
 
@@ -224,6 +226,9 @@ def main():
     lines += ["## Market stalls: the stall's centre and where its seller stands.", "const STALLS := {"]
     lines += ['\t"%s": {"center": %s, "seller": %s},' % (k, v(s["center"]), v(s["seller"]))
               for k, s in STALLS.items()] + ["}"]
+    lines += ["## Where you can fish: the painted water inside these boxes.", "const FISHING := {"]
+    lines += ['\t"%s": Rect2(%s, %s),' % (k, v((b[0], b[1]))[8:-1], v((b[2] - b[0], b[3] - b[1]))[8:-1])
+              for k, b in FISHING.items()] + ["}"]
     lines += ["## Hidden treasure chests.", "const CHESTS := {"]
     lines += ['\t"%s": %s,' % (k, v(p)) for k, p in CHESTS.items()] + ["}"]
     cans = []

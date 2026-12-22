@@ -258,6 +258,13 @@ const HANDS := {
 	"push_0": Vector2(33, 20),
 }
 
+## Where the fishing line leaves the rod in the fishing frames (pixels).
+const TIPS := {
+	"fish_0": Vector2(88, 18),
+	"fish_1": Vector2(109, 35),
+	"net_0": Vector2(52, 4),
+}
+
 ## The animations the game plays: frames, frames per second (0: spread over
 ## the action's length), and whether it loops.
 const ANIMS := {
@@ -284,6 +291,9 @@ const ANIMS := {
 	"thrust": {"frames": ["pull_0", "point_1", "point_1"], "fps": 0.0, "loop": false},
 	"spin": {"frames": ["point_1", "idle_13", "point_1", "idle_3"], "fps": 0.0, "loop": false},
 	"bow": {"frames": ["bow_aim_1", "bow_draw_0", "bow_shoot_0"], "fps": 0.0, "loop": false},
+	"fish_wait": {"frames": ["fish_0"], "fps": 1.0, "loop": true},
+	"fish_bite": {"frames": ["fish_1", "fish_0"], "fps": 8.0, "loop": true},
+	"fish_reel": {"frames": ["fish_1", "net_0"], "fps": 0.0, "loop": false},
 	"block_side": {"frames": ["push_0"], "fps": 1.0, "loop": true},
 	"hurt": {"frames": ["hurt_5", "hurt_6", "hurt_7"], "fps": 10.0, "loop": false},
 	"kneel": {"frames": ["kneel_1", "kneel_2"], "fps": 6.0, "loop": false},
