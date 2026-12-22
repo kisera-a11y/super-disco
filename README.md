@@ -175,8 +175,8 @@ controller Godot recognises works).
 | Space / J | X | Use the selected tool on the tile you face |
 | E / K | A | Interact: harvest a ripe crop, use the shipping bin, enter a building, sleep in bed, buy seeds at the counter, rest in the hay or at the inn, pet a cat |
 | 1–9 / Tab | LB / RB | Pick a tool: Hoe, Watering Can, Seeds, Weapon, Axe, Build, Mallet, Scythe, Fishing Rod (LB / RB step back and forward) |
-| Q | (inventory) | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
-| R | (inventory) | Switch between the weapons you own |
+| Q | Right stick left / right (or the inventory) | Change seed type; with the Build tool, pick what to build (fence, gate, stone wall, barn, stable, house) |
+| R | Right stick up / down (or the inventory) | Switch between the weapons you own |
 | Shift / L (hold) | LT (hold) | Raise your shield |
 | C (hold) | RT (hold) or click the left stick | Run |
 | V | B | Dodge roll: a quick dash nothing can hit you during |
@@ -185,7 +185,14 @@ controller Godot recognises works).
 | Esc / P | Start | Pause menu: inventory, save, load, quit to title |
 
 In menus: move with WASD / arrows / d-pad / stick, pick with E / Enter / A,
-and go back with Esc / B.
+and go back with Esc / B. In the seed shop and the animal catalog, R / Y buys
+more at once (5 seeds, 10 fodder).
+
+**On-screen hints follow what you're using:** press a key and they name keys
+(Space, E, Shift...); press a controller button and they name buttons (X, A,
+LT...). That covers the controls line under the hotbar, the shield slot,
+every menu's hint, and messages like "Press X!" when a fish bites. On a
+controller the hotbar hides its 1-9 numbers, since LB / RB step through it.
 
 ### Inventory
 
@@ -203,8 +210,8 @@ pause menu. The game is paused while it's open. Its pages, switched with
 | Seeds | Every seed type, with how many you have and whether it's in season | Gets those seeds ready to plant |
 | Items | Your basket (crops, eggs, milk, fish), wood and stone | Tells you what it's for |
 
-The box below the slots describes the one you're on. On a controller the
-inventory replaces Q and R: pick seeds and weapons there.
+The box below the slots describes the one you're on. On a controller you
+can also pick seeds and weapons here instead of with the right stick.
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
 - **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).

@@ -65,8 +65,12 @@ func _ready() -> void:
 		})
 
 	desc_label = _label(panel, "", Vector2(20, PANEL.size.y - 64), 15, Color(0.92, 0.95, 0.8))
-	_label(panel, "W/S choose    E buy 1    R buy 5    Esc / Space leave",
-		Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
+	var hint := _label(panel, "", Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
+	var set_hint := func():
+		hint.text = "%s choose    %s buy 1    %s buy 5    %s leave" % [Game.btn("choose"), Game.btn("pick"),
+			Game.btn("buy_more"), "B" if Game.using_pad else "Esc / Space"]
+	set_hint.call()
+	Game.input_device_changed.connect(set_hint)
 
 
 func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Color) -> Label:
@@ -107,7 +111,7 @@ func _process(_delta: float) -> void:
 		_refresh()
 	elif Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
 		buy(Game.CROP_ORDER[selected], 1)
-	elif Input.is_action_just_pressed("cycle_weapon"):
+	elif Input.is_action_just_pressed("buy_more"):
 		buy(Game.CROP_ORDER[selected], 5)
 	elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("use"):
 		close()

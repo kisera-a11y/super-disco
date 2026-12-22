@@ -191,7 +191,7 @@ func _ready() -> void:
 		SaveSystem.restore(self, data)
 		Game.notify.call_deferred("Welcome back! %s, %s." % [Game.date_text(), Game.clock_text()])
 	else:
-		Game.notify.call_deferred("Day 1. Till, plant and water daily. Shops are in town, east. Sleep in bed with E. Esc: menu.")
+		Game.notify.call_deferred("Day 1. Till, plant and water daily. Shops are in town, east. Sleep in bed with %s. %s: menu." % [Game.btn("interact"), Game.btn("menu")])
 
 
 func _setup_input() -> void:
@@ -734,7 +734,7 @@ func _start_raid() -> void:
 		boar.speed = 55.0 + Game.day * 2.0
 		boar.max_hp = 3 + int((Game.day - 1) / 4.0)  # tougher thieves as the weeks go by
 		world.add_child(boar)
-	Game.notify("Hooded thieves are raiding the farm! Grab your sword (4)!")
+	Game.notify("Hooded thieves are raiding the farm! Grab your sword%s!" % Game.slot_hint(4))
 
 
 ## Sets up a town raid event for tonight (story code can call this; the
@@ -995,7 +995,7 @@ func toggle_ride() -> void:
 		var horse: Dictionary = player.get_off()
 		if outdoors():
 			horse["outside"] = player.global_position
-			Game.notify("You get off %s. It grazes here until you come back (F)." % horse["name"])
+			Game.notify("You get off %s. It grazes here until you come back (%s)." % [horse["name"], Game.btn("ride")])
 		else:
 			horse.erase("outside")
 			Game.notify("You put %s back in its stall." % horse["name"])
@@ -1013,12 +1013,12 @@ func toggle_ride() -> void:
 				best = node
 				best_d = d
 	if best == null:
-		Game.notify("Stand next to a horse to ride it (F)." if location == "stable" or Game.animals_in("stable").size() > 0
+		Game.notify("Stand next to a horse to ride it (%s)." % Game.btn("ride") if location == "stable" or Game.animals_in("stable").size() > 0
 			else "You don't have a horse. Buy one from the catalog board in the stable.")
 		return
 	var horse: Dictionary = best.data
 	if Game.mood_level(horse) == 0:
-		Game.notify("%s is too miserable to be ridden. Feed it and brush it (E)." % horse["name"])
+		Game.notify("%s is too miserable to be ridden. Feed it and brush it (%s)." % [horse["name"], Game.btn("interact")])
 		return
 	horse.erase("outside")
 	player.get_on(horse)

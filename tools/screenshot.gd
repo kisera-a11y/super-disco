@@ -1,7 +1,7 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
 ## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy|stable]
-##      [SHOT_INVENTORY=tools|weapons|shields|seeds|items] [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
+##      [SHOT_PAD=1 (controller hints)] [SHOT_INVENTORY=tools|weapons|shields|seeds|items] [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
@@ -31,6 +31,9 @@ func _ready() -> void:
 			farm.tiles[c]["age"] = (x * 5 + y * 2) % (Game.CROPS[crop]["days"] + 1)
 			if x % 2 == 0:
 				farm.water(c)
+	# SHOT_PAD=1: hints show controller buttons.
+	if OS.get_environment("SHOT_PAD") != "":
+		Game.set_using_pad(true)
 	var season_shot := OS.get_environment("SHOT_SEASON")
 	if season_shot != "":
 		Game.day = Game.SEASONS.find(season_shot) * Game.DAYS_PER_SEASON + 1

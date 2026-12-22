@@ -49,7 +49,11 @@ func _ready() -> void:
 		var l := _label(panel, Vector2(706, 12 + i * 22), 16, Color.WHITE)
 		option_labels.append(l)
 	var hint := _label(panel, Vector2(180, 160), 11, Color(0.6, 0.6, 0.6))
-	hint.text = "W/S choose    E pick    Esc / Space leave"
+	var set_hint := func():
+		hint.text = "%s choose    %s pick    %s leave" % [Game.btn("choose"), Game.btn("pick"),
+			"B" if Game.using_pad else "Esc / Space"]
+	set_hint.call()
+	Game.input_device_changed.connect(set_hint)
 
 
 func _label(parent: Node, pos: Vector2, font_size: int, color: Color) -> Label:

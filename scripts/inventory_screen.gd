@@ -51,6 +51,7 @@ func _ready() -> void:
 	style.set_corner_radius_all(6)
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
+	Game.input_device_changed.connect(func(): if visible: _refresh())
 
 	_label(panel, "Inventory", Vector2(24, 12), 24, Color(1.0, 0.85, 0.5))
 	var x := 24.0
@@ -267,7 +268,7 @@ func _entries_for(page_id: String) -> Array[Dictionary]:
 				var owned: bool = id in Game.owned_shields
 				var on: bool = owned and id == Game.shield
 				out.append({"id": id, "name": s["name"], "icon": load("res://assets/sprites/shield_%s.png" % id),
-					"desc": s["desc"] + " Hold block (Shift / LT) to raise it.", "owned": owned, "price": s["price"],
+					"desc": s["desc"] + " Hold %s to raise it." % Game.btn("block"), "owned": owned, "price": s["price"],
 					"active": on, "status": "Guards %d°" % roundi(s["guard"] * 2) if owned else "Not owned: %dG at the forge" % s["price"],
 					"count": "", "mark": "EQUIPPED" if on else "", "locked": not owned})
 		"seeds":
@@ -326,7 +327,9 @@ func _refresh() -> void:
 		box.bg_color = Color(0.26, 0.22, 0.16) if i == selected else Color(0.16, 0.14, 0.2)
 	var action: String = {"tools": "Put in hand", "weapons": "Equip", "shields": "Equip / put away",
 		"seeds": "Get ready to plant", "items": "About"}[PAGES[page]]
-	detail_hint.text = "Move: WASD / d-pad    Page: Q R / LB RB    %s: E / A    Back: Esc / B    Close: I / Back" % action
+	detail_hint.text = "Move: %s    Page: %s    %s: %s    Back: %s    Close: %s" % [
+		"d-pad / L-stick" if Game.using_pad else "WASD", Game.btn("page"), action, Game.btn("pick"),
+		Game.btn("back"), Game.btn("inventory")]
 	if entries.is_empty():
 		detail_icon.texture = null
 		detail_name.text = ""

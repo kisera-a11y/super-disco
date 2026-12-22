@@ -73,8 +73,12 @@ func _ready() -> void:
 		})
 
 	desc_label = _label(panel, "", Vector2(20, PANEL.size.y - 66), 15, Color(0.95, 0.88, 0.75))
-	_label(panel, "W/S choose    A/D switch tab    E buy / equip / upgrade    Esc / Space leave",
-		Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
+	var hint := _label(panel, "", Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
+	var set_hint := func():
+		hint.text = "%s choose    %s switch tab    %s buy / equip / upgrade    %s leave" % [Game.btn("choose"),
+			Game.btn("tabs"), Game.btn("pick"), "B" if Game.using_pad else "Esc / Space"]
+	set_hint.call()
+	Game.input_device_changed.connect(set_hint)
 
 
 func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Color) -> Label:
@@ -238,7 +242,7 @@ func _refresh() -> void:
 			status.add_theme_color_override("font_color", Color(1, 0.9, 0.4) if afford else Color(0.7, 0.4, 0.4))
 	var desc: String = (Game.WEAPONS if tab == 0 else Game.SHIELDS)[order[selected]]["desc"]
 	if tab == 1:
-		desc += " Hold Shift to block."
+		desc += " Hold %s to block." % Game.btn("block")
 	desc_label.text = desc
 
 

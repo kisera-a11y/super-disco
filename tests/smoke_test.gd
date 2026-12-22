@@ -557,6 +557,33 @@ func _ready() -> void:
 	player.tool = tool_keep
 	Game.weapon = weapon_keep
 	Game.selected_crop = crop_keep
+	# Hints follow the device: a controller button switches them to controller names.
+	check(not Game.using_pad and main.hud.hint_label.text.begins_with("Space use"), "keyboard hints to start with")
+	var pad_press := InputEventJoypadButton.new()
+	pad_press.button_index = JOY_BUTTON_RIGHT_STICK
+	pad_press.pressed = true
+	Game._input(pad_press)
+	check(Game.using_pad, "pressing a controller button switches to controller hints")
+	check(main.hud.hint_label.text.begins_with("X use  A act") and main.hud.hint_label.text.contains("LT block")
+		and main.hud.slots[9]["key"].text == "LT" and main.hud.slots[0]["key"].text == "",
+		"the hint line and hotbar name controller buttons (%s)" % main.hud.hint_label.text)
+	main.hud.pause_menu.open_inventory()
+	check(main.hud.pause_menu.inventory.detail_hint.text.contains("LB / RB") and main.hud.pause_menu.inventory.detail_hint.text.contains("Close: Back"),
+		"the inventory's hint names LB / RB, A and B")
+	main.hud.pause_menu.close()
+	player.tool = player.Tool.SEEDS
+	main.hud._update_hotbar()
+	check(main.hud.bottom_label.text.contains("R-stick"), "the seed hint says how to change seeds on a controller")
+	check(InputMap.action_get_events("buy_more").any(func(ev): return ev is InputEventJoypadButton)
+		and InputMap.action_get_events("cycle_seed").any(func(ev): return ev is InputEventJoypadMotion),
+		"buy-more and seed / build-piece switching have controller buttons")
+	var key_press := InputEventKey.new()
+	key_press.physical_keycode = KEY_SHIFT
+	key_press.pressed = true
+	Game._input(key_press)
+	check(not Game.using_pad and main.hud.hint_label.text.begins_with("Space use") and main.hud.slots[0]["key"].text == "1",
+		"pressing a key switches back to keyboard hints")
+	player.tool = tool_keep
 
 	# --- Tool upgrades at Ronan's forge ------------------------------------------
 	var gold_keep: int = Game.gold

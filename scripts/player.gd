@@ -229,7 +229,7 @@ func _handle_actions() -> void:
 		roll(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0 and not blocking:
 		if riding():
-			Game.notify("Get off the horse (F) to use your tools.")
+			Game.notify("Get off the horse (%s) to use your tools." % Game.btn("ride"))
 		else:
 			use_tool()
 	if Input.is_action_just_pressed("interact"):
@@ -419,7 +419,7 @@ func use_tool() -> void:
 		Tool.SEEDS:
 			var crop := Game.selected_crop
 			if Game.seeds[crop] <= 0:
-				Game.notify("Out of %s seeds. Buy more at the shop (Q switches seed type)." % Game.crop_name(crop))
+				Game.notify("Out of %s seeds. Buy more at the shop (%s switches seed type)." % [Game.crop_name(crop), Game.btn("cycle_seed")])
 			elif not Game.in_season(crop):
 				if farm.tiles.has(cell) and farm.tiles[cell]["tilled"] and not farm.has_crop(cell):
 					Game.notify("%s won't grow in %s. Plant them in %s." % [Game.crop_name(crop), Game.season(), Game.crop_seasons_text(crop)])
@@ -486,7 +486,7 @@ func build() -> void:
 			action_cooldown = 0.35
 			Game.notify(construction.start_house_upgrade())
 		else:
-			Game.notify("Face your house and press Space to expand it.")
+			Game.notify("Face your house and press %s to expand it." % Game.btn("use"))
 		return
 	if Game.STRUCTURES.has(item):
 		problem = construction.place(item, construction.footprint(item, cell, facing))
@@ -511,7 +511,7 @@ func chop() -> void:
 	if fences and fences.has_fence(cell):
 		var kind: String = fences.fences[cell].kind
 		if Game.BUILDABLES[kind]["tool"] != "axe":
-			Game.notify("The axe won't cut stone. Use the mallet (7) to take down a wall.")
+			Game.notify("The axe won't cut stone. Use the mallet%s to take down a wall." % Game.slot_hint(7))
 			return
 		fences.dismantle(cell)
 		Game.notify("Took down the %s. +%d wood (%d)" % [kind, Game.BUILDABLES[kind]["wood"], Game.wood])
@@ -538,7 +538,7 @@ func smash() -> void:
 	if fences and fences.has_fence(cell):
 		var kind: String = fences.fences[cell].kind
 		if Game.BUILDABLES[kind]["tool"] != "mallet":
-			Game.notify("Use the axe (5) to take down wooden fences and gates.")
+			Game.notify("Use the axe%s to take down wooden fences and gates." % Game.slot_hint(5))
 			return
 		fences.dismantle(cell)
 		Game.notify("Took down the stone wall. +%d stone (%d)" % [Game.BUILDABLES[kind]["stone"], Game.stone])

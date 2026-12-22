@@ -68,8 +68,12 @@ func _ready() -> void:
 	desc_label = _label(panel, "", Vector2(20, PANEL.size.y - 84), 15, Color(0.95, 0.9, 0.8))
 	desc_label.size = Vector2(PANEL.size.x - 40, 36)
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_label(panel, "W/S choose    E buy / sell    R buy 10 fodder    Esc / Space leave",
-		Vector2(20, PANEL.size.y - 30), 13, Color(0.7, 0.7, 0.7))
+	var hint := _label(panel, "", Vector2(20, PANEL.size.y - 30), 13, Color(0.7, 0.7, 0.7))
+	var set_hint := func():
+		hint.text = "%s choose    %s buy / sell    %s buy 10 fodder    %s leave" % [Game.btn("choose"),
+			Game.btn("pick"), Game.btn("buy_more"), "B" if Game.using_pad else "Esc / Space"]
+	set_hint.call()
+	Game.input_device_changed.connect(set_hint)
 
 
 func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Color) -> Label:
@@ -86,7 +90,7 @@ func open() -> void:
 	visible = true
 	opened_frame = Engine.get_process_frames()
 	_refresh()
-	desc_label.text = "Animals arrive right away. Feed them every day and pet them (E) to keep them happy. Happy animals give more."
+	desc_label.text = "Animals arrive right away. Feed them every day and pet them (%s) to keep them happy. Happy animals give more." % Game.btn("interact")
 
 
 func close() -> void:
@@ -105,7 +109,7 @@ func _process(_delta: float) -> void:
 		_refresh()
 	elif Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
 		choose(ROWS[selected])
-	elif Input.is_action_just_pressed("cycle_weapon") and ROWS[selected] == "fodder":
+	elif Input.is_action_just_pressed("buy_more") and ROWS[selected] == "fodder":
 		buy_fodder(10)
 	elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("use"):
 		close()

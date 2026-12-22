@@ -41,13 +41,14 @@ func _ready() -> void:
 	for i in 10:
 		var x := HOTBAR.x + i * (SLOT + 4) + (8 if i == 9 else 0)
 		slots.append(_make_slot(Vector2(x, HOTBAR.y), "Shift" if i == 9 else str(i + 1)))
+	Game.input_device_changed.connect(_update_hints)
 	bottom_label = _make_label(Vector2(510, 584))
 	hint_label = _make_label(Vector2(510, 612))
 	hint_label.add_theme_font_size_override("font_size", 13)
 	bottom_label.add_theme_font_size_override("font_size", 15)
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
-	hint_label.text = "Space use  E act  Q seed  R weapon  Shift block  C run  V roll  F ride"
+	_update_hints()
 	objective_label = _make_label(Vector2(8, 30))
 	objective_label.add_theme_font_size_override("font_size", 14)
 	objective_label.modulate = Color(1.0, 0.92, 0.6)
@@ -117,7 +118,7 @@ func _make_slot(pos: Vector2, key: String) -> Dictionary:
 	badge.position = Vector2(SLOT - 25, 3)
 	badge.size = Vector2(23, 23)
 	panel.add_child(badge)
-	return {"panel": panel, "style": style, "icon": icon, "count": count, "badge": badge}
+	return {"panel": panel, "style": style, "icon": icon, "count": count, "badge": badge, "key": key_label}
 
 
 func _make_label(pos: Vector2) -> Label:
@@ -177,14 +178,14 @@ func _build_text() -> String:
 	var item := Game.build_item
 	var site: Node = player._work_target()
 	if site:
-		return "Space: hammer the %s (%d/%d)" % [site.display_name(), site.work, site.work_needed] \
-			if site.state != "ruined" else "Space: rebuild the %s (%d wood)" % [site.display_name(), site.rebuild_cost()]
+		return "%s: hammer the %s (%d/%d)" % [Game.btn("use"), site.display_name(), site.work, site.work_needed] \
+			if site.state != "ruined" else "%s: rebuild the %s (%d wood)" % [Game.btn("use"), site.display_name(), site.rebuild_cost()]
 	if item == "house":
 		if Game.house_level + 1 >= Game.HOUSE_LEVELS.size():
-			return "House fully expanded  (Q: next)"
+			return "House fully expanded  (%s: next)" % Game.btn("cycle_seed")
 		var next: Dictionary = Game.HOUSE_LEVELS[Game.house_level + 1]
-		return "Expand house to %s (%d wood, have %d): face it  (Q)" % [next["name"], next["wood"], Game.wood]
-	return "Build %s (%s)  (Q: next)" % [Game.build_name(item), Game.build_cost_text(item)]
+		return "Expand house to %s (%d wood, have %d): face it  (%s)" % [next["name"], next["wood"], Game.wood, Game.btn("cycle_seed")]
+	return "Build %s (%s)  (%s: next)" % [Game.build_name(item), Game.build_cost_text(item), Game.btn("cycle_seed")]
 
 
 func _update_hotbar() -> void:
@@ -214,20 +215,38 @@ func _update_hotbar() -> void:
 	slots[5]["icon"].size = Vector2(26, 26)
 
 	var names := [Game.tool_name("hoe") + ": till soil", Game.tool_name("can") + ": water crops",
-		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
-		Game.weapon_data()["name"] + "  (R: switch)",
+		"%s Seeds x%d  (%s: change type)" % [Game.crop_name(crop), Game.seeds[crop], Game.btn("cycle_seed")],
+		Game.weapon_data()["name"] + "  (%s: switch)" % Game.btn("cycle_weapon"),
 		Game.tool_name("axe") + ": chop trees and stumps, take down fences",
 		_build_text(),
 		Game.tool_name("mallet") + ": break rocks, flatten soil, take down walls",
 		Game.tool_name("scythe") + ": cut down crops (harvests ripe ones)",
-		"Fishing Rod: face the water and cast (Space)"]
+		"Fishing Rod: face the water and cast (%s)" % Game.btn("use")]
 	bottom_label.text = names[player.tool]
 	match player.fish_state:
 		"wait":
 			bottom_label.text = "Waiting for a bite...  (walk away to stop)"
 		"bite":
-			bottom_label.text = "A bite! Press Space!"
+			bottom_label.text = "A bite! Press %s!" % Game.btn("use")
 		"reel":
 			bottom_label.text = "Reeling it in..."
 	if player.riding():
 		bottom_label.text = "Riding %s  (F: get off)" % player.mount["name"]
+
+
+## The controls line under the hotbar, and the shield slot's button, in the
+## names of the device in use (keyboard or controller).
+func _update_hints() -> void:
+	var parts := [["use", "use"], ["interact", "act"], ["block", "block"], ["run", "run"], ["roll", "roll"],
+		["ride", "ride"], ["inventory", "items"]]
+	if not Game.using_pad:
+		parts.insert(2, ["cycle_seed", "seed"])
+		parts.insert(3, ["cycle_weapon", "weapon"])
+	var text := ""
+	for p in parts:
+		text += "%s %s  " % [Game.btn(p[0]), p[1]]
+	hint_label.text = text.strip_edges()
+	if slots.size() > 9:
+		slots[9]["key"].text = Game.btn("block")
+	for i in mini(slots.size(), 9):
+		slots[i]["key"].text = "" if Game.using_pad else str(i + 1)

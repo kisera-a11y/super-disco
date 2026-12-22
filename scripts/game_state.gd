@@ -2,6 +2,8 @@ extends Node
 ## Global game state (autoloaded as `Game`): calendar, money, inventory, health.
 
 signal message(text: String)
+## The player switched between keyboard and controller (hints change to match).
+signal input_device_changed
 
 ## Crops, cheapest first. `stages` = number of growth sprites (crop_<id>_<n>.png),
 ## from seed to ripe. `days` = watered days until ripe.
@@ -316,6 +318,8 @@ var _defaults := {}
 
 
 func _ready() -> void:
+	# Keeps noticing keyboard / controller while the game is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	setup_input()
 	for v in SAVED_VARS:
 		_defaults[v] = _copy(get(v))
@@ -425,7 +429,62 @@ const PAD_BINDINGS := {
 	"inventory": [JOY_BUTTON_BACK],
 	"page_prev": [JOY_BUTTON_LEFT_SHOULDER],
 	"page_next": [JOY_BUTTON_RIGHT_SHOULDER],
+	"buy_more": [JOY_BUTTON_Y],
+	"cycle_seed": [[JOY_AXIS_RIGHT_X, 1.0], [JOY_AXIS_RIGHT_X, -1.0]],
+	"cycle_weapon": [[JOY_AXIS_RIGHT_Y, 1.0], [JOY_AXIS_RIGHT_Y, -1.0]],
 }
+
+## True when the last thing pressed was on a controller: hints then name
+## controller buttons instead of keys.
+var using_pad := false
+
+## What each control is called on screen, on the keyboard and on a controller.
+## Besides the input actions: "move", "choose" (up/down in menus), "tabs"
+## (left/right in menus), "pick", "leave" (close a shop or chat), "back"
+## (a step back in the pause menu), "tools" (the hotbar).
+const KEY_NAMES := {
+	"use": "Space", "interact": "E", "menu": "Esc", "inventory": "I", "cycle_seed": "Q", "cycle_weapon": "R",
+	"block": "Shift", "run": "C", "roll": "V", "ride": "F", "tool_next": "Tab", "tool_prev": "Tab",
+	"page_prev": "Q", "page_next": "R", "page": "Q / R", "buy_more": "R",
+	"move": "WASD", "choose": "W/S", "tabs": "A/D", "pick": "E", "leave": "Esc", "back": "Esc", "tools": "1-9",
+}
+const PAD_NAMES := {
+	"use": "X", "interact": "A", "menu": "Start", "inventory": "Back", "cycle_seed": "R-stick ←→",
+	"cycle_weapon": "R-stick ↑↓", "block": "LT", "run": "RT", "roll": "B", "ride": "Y", "tool_next": "RB",
+	"tool_prev": "LB", "page_prev": "LB", "page_next": "RB", "page": "LB / RB", "buy_more": "Y",
+	"move": "L-stick", "choose": "↑↓", "tabs": "←→", "pick": "A", "leave": "B", "back": "B", "tools": "LB / RB",
+}
+
+
+## The on-screen name of a control for the device in use: btn("use") is
+## "Space" on the keyboard and "X" on a controller.
+func btn(control: String) -> String:
+	return (PAD_NAMES if using_pad else KEY_NAMES).get(control, control)
+
+
+func _input(event: InputEvent) -> void:
+	var pad := using_pad
+	if event is InputEventJoypadButton and event.pressed:
+		pad = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
+		pad = true
+	elif (event is InputEventKey and event.pressed) or event is InputEventMouseButton:
+		pad = false
+	if pad != using_pad:
+		set_using_pad(pad)
+
+
+## " (4)": a hotbar slot's number to put after a tool's name, or "" on a
+## controller (which steps through the hotbar with LB / RB instead).
+func slot_hint(slot: int) -> String:
+	return "" if using_pad else " (%d)" % slot
+
+
+func set_using_pad(on: bool) -> void:
+	if on == using_pad:
+		return
+	using_pad = on
+	input_device_changed.emit()
 
 
 func setup_input() -> void:
@@ -457,6 +516,7 @@ func setup_input() -> void:
 		"inventory": [KEY_I],
 		"page_prev": [KEY_Q],
 		"page_next": [KEY_R],
+		"buy_more": [KEY_R],
 	}
 	for action in bindings:
 		if InputMap.has_action(action):
