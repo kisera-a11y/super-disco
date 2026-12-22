@@ -2338,8 +2338,97 @@ func _ready() -> void:
 		"and you start at the front door")
 	check(saves.capture(loaded)["farm_layout"] == saves.FARM_LAYOUT, "new saves note the farm layout they were made on")
 
+	# --- ENV-001 ground art (the environmental test area) ----------------------
+	var Lib = load("res://scripts/env_library.gd")
+	var env_map: Array = load("res://scripts/env_test.gd").MAP
+	var missing: Array = []
+	for mat in ["maintained", "meadow", "shaded", "wild", "flowered", "rocky", "mossy", "worn", "dirt", "cobble"]:
+		if not ResourceLoader.exists(Lib.ground(mat)):
+			missing.append(mat)
+	for mat in Lib.BLENDS:
+		if not ResourceLoader.exists(Lib.blend(mat)):
+			missing.append("blend " + mat)
+	for kind in Lib.SOIL:
+		if not ResourceLoader.exists(Lib.soil(kind)):
+			missing.append(kind)
+	for mat in Lib.DECOR:
+		for dec in Lib.DECOR[mat][1]:
+			if not ResourceLoader.exists(Lib.overlay(dec)):
+				missing.append(dec)
+	check(missing.is_empty(), "every ENV-001 texture, blend and decoration is there %s" % [missing])
+	# Any two variations of a ground can sit side by side or one above the
+	# other without a seam: the step across the join is no bigger than the
+	# texture's own pixel-to-pixel steps.
+	var worst := 0.0
+	for mat in ["maintained", "meadow", "shaded", "wild", "flowered", "rocky", "mossy", "worn", "dirt", "cobble"]:
+		var img: Image = load(Lib.ground(mat)).get_image()
+		var inner := 0.0
+		for y in 32:
+			for x in range(1, 31):
+				inner += _color_step(img.get_pixel(x, y), img.get_pixel(x + 1, y))
+		inner /= 32.0 * 30.0
+		for va in 4:
+			for vb in 4:
+				var across := 0.0
+				var down := 0.0
+				for k in 32:
+					across += _color_step(img.get_pixel(va * 32 + 31, k), img.get_pixel(vb * 32, k))
+					down += _color_step(img.get_pixel(va * 32 + k, 31), img.get_pixel(vb * 32 + k, 0))
+				worst = maxf(worst, maxf(across, down) / 32.0 / maxf(inner, 0.001))
+	check(worst < 1.6, "ground variations join without seams (worst join %.2f x a normal pixel step)" % worst)
+	# Blend shapes agree along every side they share with a neighbour.
+	var mismatched := 0
+	for mat in ["dirt", "meadow"]:
+		var bimg: Image = load(Lib.blend(mat)).get_image()
+		for m in range(1, 16):
+			for n in range(1, 16):
+				# m's right side (its top-right and bottom-right corners) meets
+				# n's left side (its top-left and bottom-left).
+				if ((m >> 1) & 1) != (n & 1) or ((m >> 3) & 1) != ((n >> 2) & 1):
+					continue
+				var diff := 0
+				for k in 32:
+					if (bimg.get_pixel(m * 32 + 31, k).a > 0.5) != (bimg.get_pixel(n * 32, k).a > 0.5):
+						diff += 1
+				mismatched = maxi(mismatched, diff)
+	check(mismatched <= 3, "path and meadow edges line up tile to tile (at most %d stray pixels)" % mismatched)
+	var GL = load("res://scripts/ground_layers.gd")
+	var g1 = GL.new()
+	var g2 = GL.new()
+	add_child(g1)
+	add_child(g2)
+	g1.build(env_map)
+	g2.build(env_map)
+	var same := true
+	var counts := [0, 0, 0, 0]
+	for y in env_map.size():
+		for x in env_map[0].length():
+			var at: Vector2i = g1.layers["maintained"].get_cell_atlas_coords(Vector2i(x, y))
+			counts[at.x] += 1
+			if at != g2.layers["maintained"].get_cell_atlas_coords(Vector2i(x, y)):
+				same = false
+	var d1: Array = g1.decor.get_children().map(func(c): return [c.position, c.texture.resource_path])
+	var d2: Array = g2.decor.get_children().map(func(c): return [c.position, c.texture.resource_path])
+	check(same and d1 == d2 and d1.size() > 40, "variations and decorations land in the same places every time (%d decorations)" % d1.size())
+	check(counts.min() > 0 and counts.max() < env_map.size() * env_map[0].length() * 0.4, "all four grass variations are used, none too often %s" % [counts])
+	var solid: Array = g1.find_children("*", "CollisionObject2D", true, false)
+	check(solid.is_empty() and g1.tile_set.get_physics_layers_count() == 0, "ground art and decorations have no collision")
+	var on_paths: Array = g1.decor.get_children().filter(func(c): return g1.material_at(c.get_meta("cell")) in ["dirt", "cobble", "soil_dry", "soil_wet"])
+	check(on_paths.is_empty(), "no decorations on paths or tilled soil")
+	var g3 = GL.new()
+	g3.old_art = true
+	add_child(g3)
+	g3.build(env_map)
+	check(g3.layers.has("dirt") and g3.layers["maintained"].get_used_cells().size() == 600, "the test area can also be drawn in the old art, for comparison")
+	for g in [g1, g2, g3]:
+		g.queue_free()
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
+
+
+func _color_step(a: Color, b: Color) -> float:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
 
 
 func _spawn_thief(main: Node, pos: Vector2, hp: int) -> Node:
