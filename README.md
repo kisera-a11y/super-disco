@@ -230,7 +230,11 @@ pause menu. The game is paused while it's open. Its pages, switched with
 | Seeds | Every seed type, with how many you have and whether it's in season | Gets those seeds ready to plant |
 | Items | Your basket (crops, eggs, milk, fish), wood and stone | Tells you what it's for |
 
-The box below the slots describes the one you're on. On a controller you
+The box below the slots describes the one you're on.
+
+**With a mouse:** point at a slot to see it, click it to pick it, click a
+page's name (or turn the wheel) to change page, right-click to go back to
+the pause menu, and use the **Back** and **Close** buttons at the top. On a controller you
 can also pick seeds and weapons here instead of with the right stick.
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.

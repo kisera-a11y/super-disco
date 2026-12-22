@@ -5,6 +5,9 @@ extends Control
 ##   Page: Q / R, or LB / RB.
 ##   Pick (equip / put in hand): E, Enter, or A.
 ##   Back to the pause menu: Esc or B.  Close (back to the game): I or Back/Select.
+## With a mouse: point at a slot to see it, click to pick it, click a page's
+## name (or turn the wheel) to change page, right-click to go back, and the
+## Back / Close buttons at the top.
 
 signal back_requested
 signal close_requested
@@ -34,6 +37,8 @@ var detail_status: Label
 var detail_desc: Label
 var detail_hint: Label
 var feedback := ""
+var back_button: Label
+var close_button: Label
 
 
 func _ready() -> void:
@@ -51,14 +56,20 @@ func _ready() -> void:
 	style.set_corner_radius_all(6)
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
+	panel.gui_input.connect(_on_panel_input)
 	Game.input_device_changed.connect(func(): if visible: _refresh())
 
 	_label(panel, "Inventory", Vector2(24, 12), 24, Color(1.0, 0.85, 0.5))
 	var x := 24.0
 	for i in PAGES.size():
 		var l := _label(panel, PAGE_TITLES[i], Vector2(x, 52), 17, Color.WHITE)
+		_make_clickable(l, show_page.bind(i))
 		tab_labels.append(l)
 		x += 128.0
+	back_button = _label(panel, "Back", Vector2(PANEL.size.x - 150, 16), 16, Color(0.85, 0.8, 0.7))
+	_make_clickable(back_button, func(): back_requested.emit())
+	close_button = _label(panel, "Close", Vector2(PANEL.size.x - 82, 16), 16, Color(0.85, 0.8, 0.7))
+	_make_clickable(close_button, func(): close_requested.emit())
 
 	for i in COLS * ROWS:
 		var root := Panel.new()
@@ -69,6 +80,12 @@ func _ready() -> void:
 		box.set_border_width_all(2)
 		box.set_corner_radius_all(4)
 		root.add_theme_stylebox_override("panel", box)
+		# Clicks and hovering are handled here; the wheel and right-click pass
+		# on to the panel.
+		root.mouse_filter = Control.MOUSE_FILTER_PASS
+		root.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		root.mouse_entered.connect(hover.bind(i))
+		root.gui_input.connect(_on_slot_input.bind(i))
 		panel.add_child(root)
 		var icon := TextureRect.new()
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -76,6 +93,7 @@ func _ready() -> void:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.position = Vector2(8, 6)
 		icon.size = Vector2(SLOT - 16, SLOT - 20)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(icon)
 		var count := _label(root, "", Vector2(4, SLOT - 22), 13, Color.WHITE)
 		count.size = Vector2(SLOT - 8, 18)
@@ -108,12 +126,57 @@ func _ready() -> void:
 
 func _label(parent: Node, text: String, pos: Vector2, font_size: int, color: Color) -> Label:
 	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.text = text
 	l.position = pos
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	parent.add_child(l)
 	return l
+
+
+## A label that does `action` when clicked (and lights up under the pointer).
+func _make_clickable(l: Label, action: Callable) -> void:
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	l.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			l.accept_event()
+			action.call())
+	l.mouse_entered.connect(func(): l.modulate = Color(1.3, 1.2, 0.8))
+	l.mouse_exited.connect(func(): l.modulate = Color.WHITE)
+
+
+## The pointer moved onto slot `i`: show it.
+func hover(i: int) -> void:
+	if i < entries.size() and i != selected:
+		selected = i
+		feedback = ""
+		_refresh()
+
+
+func _on_slot_input(event: InputEvent, i: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and i < entries.size():
+		slots[i]["root"].accept_event()
+		selected = i
+		pick()
+
+
+## Wheel: change page. Right-click: back to the pause menu.
+func _on_panel_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP:
+			show_page(page - 1)
+		MOUSE_BUTTON_WHEEL_DOWN:
+			show_page(page + 1)
+		MOUSE_BUTTON_RIGHT:
+			back_requested.emit()
+		_:
+			return
+	panel.accept_event()
 
 
 func open(start_page := 0) -> void:
@@ -327,9 +390,11 @@ func _refresh() -> void:
 		box.bg_color = Color(0.26, 0.22, 0.16) if i == selected else Color(0.16, 0.14, 0.2)
 	var action: String = {"tools": "Put in hand", "weapons": "Equip", "shields": "Equip / put away",
 		"seeds": "Get ready to plant", "items": "About"}[PAGES[page]]
-	detail_hint.text = "Move: %s    Page: %s    %s: %s    Back: %s    Close: %s" % [
-		"D-pad / left stick" if Game.using_pad else "WASD", Game.btn("page"), action, Game.btn("pick"),
-		Game.btn("back"), Game.btn("inventory")]
+	if Game.using_pad:
+		detail_hint.text = "Move: D-pad / left stick    Page: %s    %s: %s    Back: %s    Close: %s" % [
+			Game.btn("page"), action, Game.btn("pick"), Game.btn("back"), Game.btn("inventory")]
+	else:
+		detail_hint.text = "Move: WASD    Page: Q / R or wheel    %s: E or click    Back: Esc or right-click    Close: I" % action
 	if entries.is_empty():
 		detail_icon.texture = null
 		detail_name.text = ""

@@ -557,6 +557,49 @@ func _ready() -> void:
 	player.tool = tool_keep
 	Game.weapon = weapon_keep
 	Game.selected_crop = crop_keep
+	# Mouse: hover shows a slot, click picks it, tabs and the wheel change page.
+	player.tool = player.Tool.AXE
+	pause_scr.open_inventory()
+	await get_tree().process_frame
+	var vp := get_viewport()
+	var slot_at := func(i: int) -> Vector2:
+		return (inv.slots[i]["root"] as Control).get_global_rect().get_center()
+	var mouse_to := func(p: Vector2) -> void:
+		var mv := InputEventMouseMotion.new()
+		mv.position = p
+		mv.global_position = p
+		vp.push_input(mv, true)
+	var click := func(p: Vector2, button: int) -> void:
+		for down in [true, false]:
+			var mb := InputEventMouseButton.new()
+			mb.position = p
+			mb.global_position = p
+			mb.button_index = button
+			mb.pressed = down
+			vp.push_input(mb, true)
+	mouse_to.call(slot_at.call(1))
+	await get_tree().process_frame
+	check(inv.selected == 1 and inv.detail_name.text.begins_with(Game.tool_name("can")), "pointing at a slot shows it")
+	click.call(slot_at.call(0), MOUSE_BUTTON_LEFT)
+	await get_tree().process_frame
+	check(inv.selected == 0 and player.tool == player.Tool.HOE, "clicking a slot picks it (the hoe goes in hand)")
+	click.call((inv.tab_labels[3] as Control).get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	await get_tree().process_frame
+	check(inv.page == 3, "clicking a page's name opens it (Seeds)")
+	click.call(slot_at.call(0), MOUSE_BUTTON_WHEEL_DOWN)
+	await get_tree().process_frame
+	check(inv.page == 4, "the wheel turns the page")
+	click.call(slot_at.call(0), MOUSE_BUTTON_RIGHT)
+	await get_tree().process_frame
+	check(not inv.visible and pause_scr.menu.visible, "right-click goes back to the pause menu")
+	pause_scr.menu.choose_label("Inventory")
+	await get_tree().process_frame
+	click.call((inv.close_button as Control).get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	await get_tree().process_frame
+	check(not pause_scr.visible and not get_tree().paused, "the Close button returns to the game")
+	Game.set_using_pad(false)
+	player.tool = tool_keep
+
 	# Hints follow the device: a controller button switches them to controller names.
 	check(not Game.using_pad and main.hud.hint_label.text.begins_with("Space use"), "keyboard hints to start with")
 	var pad_press := InputEventJoypadButton.new()
