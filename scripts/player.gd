@@ -307,6 +307,8 @@ func current_anim(moving: bool) -> String:
 		return one_shot
 	if blocking and view() == "side":
 		return "block_side"
+	if blocking and view() == "down":
+		return "block_front"
 	if moving and not blocking:
 		return ("run_" if running else "walk_") + view()
 	return "idle_" + view()
@@ -373,15 +375,23 @@ const SWING_TOOLS := {"hoe": "hoe", "water": "can", "axe": "axe", "mallet": "mal
 ## The frame to show for this frame name: while swinging an upgraded tool,
 ## its iron or gold copy (made by tools/tool_frames.py), if there is one.
 func _upgraded_frame(name: String) -> String:
+	# The front-view shield frames draw the Blue Buckler: other shields have
+	# repainted copies.
+	if name.begins_with("front_shield_") and Game.shield not in ["", "buckler"]:
+		return _variant(name + "_" + Game.shield, name)
 	if swing_time <= 0.0 or not SWING_TOOLS.has(swing_kind):
 		return name
 	var level := Game.tool_level(SWING_TOOLS[swing_kind])
 	if level == 0:
 		return name
-	var upgraded: String = name + ["", "_iron", "_gold"][level]
-	if not _has_frame.has(upgraded):
-		_has_frame[upgraded] = ResourceLoader.exists("res://assets/sprites/player/%s.png" % upgraded)
-	return upgraded if _has_frame[upgraded] else name
+	return _variant(name + ["", "_iron", "_gold"][level], name)
+
+
+## `wanted` if there's a frame by that name, else `fallback`.
+func _variant(wanted: String, fallback: String) -> String:
+	if not _has_frame.has(wanted):
+		_has_frame[wanted] = ResourceLoader.exists("res://assets/sprites/player/%s.png" % wanted)
+	return wanted if _has_frame[wanted] else fallback
 
 
 func frame_texture(name: String) -> Texture2D:
@@ -609,7 +619,8 @@ func attack() -> void:
 		elif facing == Vector2.UP:
 			swing_anim = "slash_up"
 		elif facing == Vector2.DOWN:
-			swing_anim = "slash_down"
+			# The front-view slash has a sword drawn in: only for swords.
+			swing_anim = "sword_front" if Game.weapon in FRONT_SWORDS else "slash_down"
 		else:
 			swing_anim = "slash_b" if combo == 1 else "slash"
 	if kind == "bow":
@@ -636,6 +647,9 @@ func _start_swing(kind: String, duration: float) -> void:
 	swing_total = duration
 	swing_time = duration
 	swing_anim = SWING_ANIMS.get(kind, "slash")
+	# Facing down, use the front-view version where there is one.
+	if facing == Vector2.DOWN and Frames.ANIMS.has(swing_anim + "_front"):
+		swing_anim += "_front"
 	anim_clock = 0.0
 
 
@@ -727,6 +741,9 @@ const GRIPS := {"rusty_sword": 0.8, "dagger": 0.78, "steel_sword": 0.8, "spear":
 
 ## How the weapon turns over a swing: start and end angles in degrees
 ## (0 = pointing up, 90 = pointing the way he faces, 180 = down).
+## Weapons the front-view slash frames suit (they draw a sword in his hands).
+const FRONT_SWORDS := ["rusty_sword", "steel_sword"]
+
 const SWING_ARCS := {
 	"slash": [-40.0, 150.0], "slash_b": [150.0, -20.0],
 	"slash_up": [150.0, -30.0], "slash_down": [-40.0, 170.0],
@@ -767,7 +784,8 @@ func _update_weapon() -> void:
 ## Puts the shield on the farmer's arm while blocking: in front of him from the
 ## side and the front, on his back arm (behind him) seen from behind.
 func _update_shield() -> void:
-	shield_sprite.visible = blocking and sprite.visible
+	# The front-view block frames have the shield drawn in.
+	shield_sprite.visible = blocking and sprite.visible and anim != "block_front"
 	if not shield_sprite.visible:
 		return
 	shield_sprite.texture = load("res://assets/sprites/shield_%s.png" % Game.shield)

@@ -572,6 +572,15 @@ lines each one up by his feet, evens out his size from row to row, and writes
   run (60% faster). Facing down uses his true front view, an eight-frame walk
   towards you from its own sheet (`art/source/player_front_walk.png`, cut as
   `front_walk_0..7`; it's never mirrored). Running down plays the same walk faster.
+- **Front-view actions:** facing down, the hoe swing, the sword slash and
+  holding up the shield also use front-view sheets in the newer style
+  (`art/source/player_front_hoe.png`, `player_front_sword.png`,
+  `player_front_shield.png`, cut as `front_hoe_*`, `front_sword_*`,
+  `front_shield_*`). The sword sheet has the sword drawn in, so only the rusty
+  and steel swords use it; other weapons keep the side-on swing facing down.
+  The shield sheet draws the Blue Buckler, and `tools/tool_frames.py` repaints
+  it in the other shields' colours; it also makes the iron and gold hoe.
+  `art/source/player_front_plan.png` is the planned full front-view set.
 - **Dodge roll (V):** a quick dash; nothing can hit you while you roll. You can
   roll again after 0.7 seconds.
 - **Tools:** hoeing, watering, chopping with the axe, the scythe, and the
@@ -598,6 +607,7 @@ ready in `assets/sprites/player/` for when the game has a use for them.
 **Limits of the sheet:**
 - Actions (tools, weapons, reactions) are only drawn from the side, so facing
   up or down he does them side-on, turned to the way you last moved sideways.
+  The exceptions are the front-view hoe, sword slash and shield above.
 - The sheet's own sword attacks have a sword drawn in, so weapon swings use
   his empty-handed poses (reaching back, pointing, reaching forward) with your
   weapon drawn in his hand and turned through the swing. The hand positions in

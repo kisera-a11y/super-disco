@@ -18,12 +18,20 @@ from PIL import Image
 from scipy import ndimage
 
 SRC = "art/source/player_sheet.png"
-# His true front view walking towards you: a separate sheet with real
-# transparency, eight frames in two rows (cut as front_walk_0..7).
-FRONT_SRC = "art/source/player_front_walk.png"
-# How tall he stands in it (sheet pixels), and the game height to match the
-# main sheet's frames.
-FRONT_REF, FRONT_STAND = 398, 46
+# His true front view (facing you), from separate sheets with real
+# transparency, in the newer art style. Each sheet: its frames in rows, left
+# to right, cut as <name>_0, <name>_1... and how tall he stands in it (sheet
+# pixels; a standing frame, hair to boots), so every sheet comes out the same
+# size as the walk. art/source/player_front_plan.png is the planned full set
+# (a reference, not cut).
+FRONT_SHEETS = {
+    "front_walk": ("art/source/player_front_walk.png", 411),
+    "front_hoe": ("art/source/player_front_hoe.png", 332),
+    "front_shield": ("art/source/player_front_shield.png", 328),
+    "front_sword": ("art/source/player_front_sword.png", 276),
+}
+# Standing height in game pixels (the walk is scaled by 46/398).
+FRONT_HEIGHT = 411 * 46 / 398
 OUT = "assets/sprites/player"
 GD = "scripts/player_frames.gd"
 # Height of the farmer standing, in game pixels.
@@ -81,6 +89,13 @@ ANIMS = {
     "run_down": ([f"front_walk_{i}" for i in range(8)], 16.0, True),
     "run_up": (["walk_12", "walk_13", "walk_14", "walk_15", "walk_16", "walk_17"], 15.0, True),
     "roll": (["roll_0", "roll_1", "roll_2", "roll_4"], 0.0, False),
+    # Front view (facing down), from the newer front sheets. The sword sheet has
+    # its sword drawn in, so the game uses it only for swords (see player.gd),
+    # and the shield sheet draws the Blue Buckler (tools/tool_frames.py makes
+    # copies in the other shields' colours).
+    "hoe_front": (["front_hoe_5", "front_hoe_7", "front_hoe_9", "front_hoe_10", "front_hoe_11", "front_hoe_12"], 0.0, False),
+    "sword_front": (["front_sword_4", "front_sword_6", "front_sword_7", "front_sword_8", "front_sword_9", "front_sword_11"], 0.0, False),
+    "block_front": (["front_shield_8", "front_shield_9"], 2.0, True),
     # Tools (played over the length of the swing).
     "hoe": (["hoe_0", "hoe_1", "hoe_3"], 0.0, False),
     "water": (["water_2", "water_3", "water_4"], 0.0, False),
@@ -306,37 +321,79 @@ def anchor(rgb, m):
     return float(np.median(xs)), float(bottom + 1), float(bottom - top + 1)
 
 
+def front_frames(im):
+    """Finds the frames on a front sheet by its transparency: everything
+    joined up (a swoosh, the tool, dirt flying) goes with the nearest figure.
+    Returns (row, mask) for each, top row first, left to right."""
+    solid = im[..., 3] > 160
+    lab, n = ndimage.label(ndimage.binary_dilation(solid, iterations=5))
+    slices = ndimage.find_objects(lab)
+    tall = [i for i, sl in enumerate(slices, 1) if sl[0].stop - sl[0].start > im.shape[0] // 4]
+    owner = {i: i for i in tall}
+    for i, sl in enumerate(slices, 1):
+        if i in owner:
+            continue
+        cy, cx = (sl[0].start + sl[0].stop) / 2, (sl[1].start + sl[1].stop) / 2
+        def dist(j):
+            t = slices[j - 1]
+            return abs(cy - (t[0].start + t[0].stop) / 2) + abs(cx - (t[1].start + t[1].stop) / 2)
+        nearest = min(tall, key=dist)
+        if dist(nearest) < im.shape[0] / 3:
+            owner[i] = nearest
+    frames = []
+    for j in tall:
+        mask = solid & np.isin(lab, [i for i, o in owner.items() if o == j])
+        ys, xs = np.where(mask)
+        frames.append(((ys.mean() > im.shape[0] / 2) * 1, xs.mean(), mask))
+    frames.sort(key=lambda f: (f[0], f[1]))
+    return [(row, mask) for row, _, mask in frames]
+
+
+def body_x(mask):
+    """The middle of his body: his chest and hips (the headband's tail sticks
+    out to one side, and tools and swooshes stick out further)."""
+    ys = np.where(mask.any(1))[0]
+    top, bottom = ys[0], ys[-1]
+    rows = mask[top + int((bottom - top) * 0.35):top + int((bottom - top) * 0.7)]
+    return float(np.median(np.where(rows)[1]))
+
+
 def cut_front(anchors):
-    """The front-view walk: frames found by the sheet's own transparency, all
-    scaled alike (so his bob as he steps is kept)."""
-    im = np.asarray(Image.open(FRONT_SRC).convert("RGBA"))
-    solid = im[..., 3] > 128
-    lab, _ = ndimage.label(ndimage.binary_dilation(solid, iterations=6))
-    boxes = [(s[1].start, s[0].start, s[1].stop, s[0].stop) for s in ndimage.find_objects(lab)
-             if s[0].stop - s[0].start > im.shape[0] // 4]
-    boxes.sort(key=lambda b: (b[1] // (im.shape[0] // 3), b[0]))
-    scale = FRONT_STAND / FRONT_REF
-    for i, (x0, y0, x1, y1) in enumerate(boxes):
-        part = im[y0:y1, x0:x1].copy()
-        m = part[..., 3] > 160
-        parts, n = ndimage.label(m)
-        sizes = ndimage.sum(np.ones_like(parts), parts, range(1, n + 1))
-        m = np.isin(parts, [k + 1 for k, v in enumerate(sizes) if v >= sizes.max() * 0.02])
-        part[..., 3] = np.where(m, 255, 0)
-        img = Image.fromarray(part, "RGBA")
-        img = img.crop(img.getbbox())
-        a = np.asarray(img)[..., 3] > 0
-        # Feet: the bottom, under the middle of his body (the headband's tail
-        # sticks out to one side, so go by his chest and hips).
-        rows = a[int(a.shape[0] * 0.35):int(a.shape[0] * 0.7)]
-        ax = float(np.median(np.where(rows)[1]))
-        w, h = max(1, round(img.width * scale)), max(1, round(img.height * scale))
-        img = img.resize((w, h), Image.LANCZOS)
-        px = np.asarray(img).copy()
-        px[..., 3] = np.where(px[..., 3] > 110, 255, 0)
-        Image.fromarray(px, "RGBA").save(f"{OUT}/front_walk_{i}.png")
-        anchors[f"front_walk_{i}"] = (round(ax * scale, 1), float(h))
-    print(f"cut {len(boxes)} front-view frames")
+    """Cuts the front-view sheets, all to the same scale as the walk.
+
+    The walk's feet are where his boots touch the ground under his body. On
+    the other sheets everything in a row stands on the same line (the lowest
+    figure bottom in the row: tools and dirt only reach lower), and each frame
+    keeps its place in the sheet's grid, so a swing doesn't jitter."""
+    for name, (path, stand) in FRONT_SHEETS.items():
+        im = np.asarray(Image.open(path).convert("RGBA"))
+        scale = FRONT_HEIGHT / stand
+        frames = front_frames(im)
+        per_row = max(1, len(frames) // (1 + max(r for r, _ in frames)))
+        cell = im.shape[1] / per_row
+        bottoms = {}
+        for row, m in frames:
+            b = np.where(m.any(1))[0][-1] + 1
+            bottoms[row] = min(bottoms.get(row, b), b)
+        shift = body_x(frames[0][1]) - cell / 2
+        for i, (row, m) in enumerate(frames):
+            part = im.copy()
+            part[..., 3] = np.where(m, 255, 0)
+            img = Image.fromarray(part, "RGBA")
+            box = img.getbbox()
+            img = img.crop(box)
+            if name == "front_walk":
+                ax, ay = body_x(m) - box[0], float(img.height)
+            else:
+                ax = (i % per_row) * cell + cell / 2 + shift - box[0]
+                ay = bottoms[row] - box[1]
+            w, h = max(1, round(img.width * scale)), max(1, round(img.height * scale))
+            img = img.resize((w, h), Image.LANCZOS)
+            px = np.asarray(img).copy()
+            px[..., 3] = np.where(px[..., 3] > 110, 255, 0)
+            Image.fromarray(px, "RGBA").save(f"{OUT}/{name}_{i}.png")
+            anchors[f"{name}_{i}"] = (round(ax * scale, 1), float(h) if name == "front_walk" else round(ay * scale, 1))
+        print(f"cut {len(frames)} {name} frames")
 
 
 def main():

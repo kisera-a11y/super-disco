@@ -388,7 +388,7 @@ func _ready() -> void:
 	Input.action_release("move_left")
 	await get_tree().physics_frame
 	player.global_position = Vector2(400, 300)
-	var expected := {Vector2.RIGHT: "slash", Vector2.LEFT: "slash", Vector2.DOWN: "slash_down", Vector2.UP: "slash_up"}
+	var expected := {Vector2.RIGHT: "slash", Vector2.LEFT: "slash", Vector2.DOWN: "sword_front", Vector2.UP: "slash_up"}
 	Game.weapon = "steel_sword"
 	for f in expected:
 		player.facing = f
@@ -397,9 +397,34 @@ func _ready() -> void:
 		player.attack()
 		await get_tree().physics_frame
 		check(player.anim == expected[f], "%s attack plays %s" % [f, expected[f]])
+		if f == Vector2.DOWN:
+			check(player.anim_frame.begins_with("front_sword_") and not player.weapon_sprite.visible,
+				"facing down he slashes with the front-view frames (sword drawn in, none floating)")
+			continue
 		check(player.weapon_sprite.visible and player.weapon_sprite.texture.resource_path.ends_with("weapon_steel_sword.png")
 			and player.weapon_sprite.position.distance_to(player.hand_pos) < 9.0,
 			"%s attack swings the steel sword in his hand" % f)
+	# Weapons other than swords keep the old down-slash with the weapon in hand.
+	Game.weapon = "dagger"
+	player.facing = Vector2.DOWN
+	player.action_cooldown = 0.0
+	player.combo_clock = 0.0
+	player.attack()
+	await get_tree().physics_frame
+	check(player.anim == "slash_down" and player.weapon_sprite.visible, "facing down, a dagger swings in his hand")
+	Game.weapon = "steel_sword"
+	player.swing_time = 0.0
+	# Front-view hoe, showing the upgraded head.
+	player.facing = Vector2.DOWN
+	Game.tool_levels["hoe"] = 1
+	player._start_swing("hoe", 0.3)
+	await get_tree().physics_frame
+	check(player.anim == "hoe_front" and player.anim_frame.begins_with("front_hoe_") and player.sprite.texture.resource_path.ends_with("_iron.png"),
+		"facing down he hoes with the front-view frames, iron head and all")
+	Game.tool_levels["hoe"] = 0
+	player.swing_time = 0.0
+	player.facing = Vector2.RIGHT
+	await get_tree().physics_frame
 	# Keep swinging: slash, slash back, then a spin that hits all round.
 	player.facing = Vector2.RIGHT
 	player.swing_time = 0.0
@@ -456,6 +481,16 @@ func _ready() -> void:
 		"blocking holds the shield up in front of him")
 	check(player.anim == "block_side" and player.shield_sprite.position.distance_to(player.hand_pos) < 4.0,
 		"from the side he braces behind the shield, held in his forward hand")
+	player.facing = Vector2.DOWN
+	await get_tree().physics_frame
+	check(player.anim == "block_front" and player.anim_frame.begins_with("front_shield_") and not player.shield_sprite.visible,
+		"facing down he holds the shield in front of him (drawn in the front-view frames)")
+	var bt_shield := Game.shield
+	Game.shield = "kite"
+	await get_tree().physics_frame
+	check(player.sprite.texture.resource_path.ends_with("_kite.png"), "the front-view shield shows the one he has (kite shield colours)")
+	Game.shield = bt_shield
+	player.facing = Vector2.RIGHT
 	Input.action_release("block")
 	await get_tree().physics_frame
 	check(not player.shield_sprite.visible, "lowering the shield puts it away")
