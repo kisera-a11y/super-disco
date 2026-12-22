@@ -19,6 +19,9 @@ const TILE := 32
 var map: Array = []
 var size := Vector2i.ZERO
 var old_art := false
+## A batch of supplied art to draw with ("spring"), or "" for the art cut
+## from the reference sheets (see EnvLibrary.art()).
+var batch := ""
 var tile_set: TileSet
 ## material -> TileMapLayer
 var layers := {}
@@ -41,24 +44,31 @@ func build(rows: Array) -> void:
 		_build_old()
 		return
 	# 1. Base ground: maintained grass everywhere, a variation per tile.
-	var base := _layer("maintained", _source(Lib.ground("maintained"), Vector2i(Lib.VARIANTS, 1)), Vector2.ZERO)
+	var base := _layer("maintained", _source(Lib.ground("maintained", batch), Vector2i(Lib.VARIANTS, 1)), Vector2.ZERO)
 	for y in size.y:
 		for x in size.x:
 			base.set_cell(Vector2i(x, y), 0, Vector2i(Lib.cell_hash(x, y, 1) % Lib.VARIANTS, 0))
 	# 2-3. Ground variations, then paths, each blended in on the dual grid.
-	var id := 1
 	for material in Lib.BLENDS:
-		var layer := _layer(material, _source(Lib.blend(material), Vector2i(16, Lib.VARIANTS)), Vector2(-TILE, -TILE) / 2.0)
-		_paint_dual(layer, id, material, func(i, j): return Lib.cell_hash(i, j, 7 + id) % Lib.VARIANTS)
-		id += 1
-	# Tilled soil, on the plain grid.
+		var sid := _source(Lib.blend(material, batch), Vector2i(16, Lib.VARIANTS))
+		var layer := _layer(material, sid, Vector2(-TILE, -TILE) / 2.0)
+		# A supplied full-ground sheet (ground_dirt_<batch>) fills the tiles
+		# that are all path; it matches the blend sheet's shape 15.
+		var fill := -1
+		var fill_path := Lib.ground(material, batch)
+		if batch != "" and fill_path.contains("/%s/" % batch):
+			fill = _source(fill_path, Vector2i(Lib.VARIANTS, 1))
+		_paint_dual(layer, sid, material, func(i, j): return Lib.cell_hash(i, j, 7 + sid) % Lib.VARIANTS, fill)
+	# Tilled soil, on the plain grid: a variation per tile when the art has several.
 	for kind in Lib.SOIL:
-		var soil := _layer(kind, _source(Lib.soil(kind), Vector2i.ONE), Vector2.ZERO)
+		var path := Lib.soil(kind, batch)
+		var count: int = maxi(1, int(load(path).get_width() / TILE))
+		var sid := _source(path, Vector2i(count, 1))
+		var soil := _layer(kind, sid, Vector2.ZERO)
 		for y in size.y:
 			for x in size.x:
 				if material_at(Vector2i(x, y)) == kind:
-					soil.set_cell(Vector2i(x, y), id, Vector2i.ZERO)
-		id += 1
+					soil.set_cell(Vector2i(x, y), sid, Vector2i(Lib.cell_hash(x, y, 71) % count, 0))
 	# 4. Decorations.
 	decor = Node2D.new()
 	decor.name = "Decorations"
@@ -94,14 +104,16 @@ func _layer(name_: String, _source_id: int, offset: Vector2) -> TileMapLayer:
 
 ## Lays `material` on the dual grid: each tile sits where four map tiles
 ## meet and takes one of 16 shapes from which of them have the material.
-func _paint_dual(layer: TileMapLayer, source_id: int, material: String, variant: Callable) -> void:
+func _paint_dual(layer: TileMapLayer, source_id: int, material: String, variant: Callable, fill_source := -1) -> void:
 	for j in size.y + 1:
 		for i in size.x + 1:
 			var shape := int(material_at(Vector2i(i - 1, j - 1)) == material) \
 				| int(material_at(Vector2i(i, j - 1)) == material) << 1 \
 				| int(material_at(Vector2i(i - 1, j)) == material) << 2 \
 				| int(material_at(Vector2i(i, j)) == material) << 3
-			if shape != 0:
+			if shape == 15 and fill_source >= 0:
+				layer.set_cell(Vector2i(i, j), fill_source, Vector2i(variant.call(i, j), 0))
+			elif shape != 0:
 				layer.set_cell(Vector2i(i, j), source_id, Vector2i(shape, variant.call(i, j)))
 
 

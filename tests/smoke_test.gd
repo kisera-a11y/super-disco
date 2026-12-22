@@ -2409,7 +2409,8 @@ func _ready() -> void:
 				same = false
 	var d1: Array = g1.decor.get_children().map(func(c): return [c.position, c.texture.resource_path])
 	var d2: Array = g2.decor.get_children().map(func(c): return [c.position, c.texture.resource_path])
-	check(same and d1 == d2 and d1.size() > 40, "variations and decorations land in the same places every time (%d decorations)" % d1.size())
+	check(same and d1 == d2 and d1.size() > 15 and d1.size() < 50,
+		"variations and decorations land in the same places every time, and there are fewer of them (%d)" % d1.size())
 	check(counts.min() > 0 and counts.max() < env_map.size() * env_map[0].length() * 0.4, "all four grass variations are used, none too often %s" % [counts])
 	var solid: Array = g1.find_children("*", "CollisionObject2D", true, false)
 	check(solid.is_empty() and g1.tile_set.get_physics_layers_count() == 0, "ground art and decorations have no collision")
@@ -2422,6 +2423,107 @@ func _ready() -> void:
 	check(g3.layers.has("dirt") and g3.layers["maintained"].get_used_cells().size() == 600, "the test area can also be drawn in the old art, for comparison")
 	for g in [g1, g2, g3]:
 		g.queue_free()
+
+	# --- ENV-001 spring batch: supplied art, used exactly as delivered --------
+	var untouched := true
+	for rel in Lib.SUPPLIED_MD5:
+		if FileAccess.get_md5(Lib.DIR + rel) != Lib.SUPPLIED_MD5[rel]:
+			untouched = false
+	check(untouched, "the five supplied spring files are byte-for-byte as delivered")
+	var sp := {}
+	for nm in ["ground_maintained", "ground_dirt", "blend_dirt", "soil_dry", "soil_wet"]:
+		sp[nm] = load(Lib.art(nm, "spring")).get_image()
+	check(sp["ground_maintained"].get_size() == Vector2i(128, 32) and sp["ground_dirt"].get_size() == Vector2i(128, 32)
+		and sp["blend_dirt"].get_size() == Vector2i(512, 128) and sp["soil_dry"].get_size() == Vector2i(128, 32)
+		and sp["soil_wet"].get_size() == Vector2i(128, 32), "the spring files are the requested sizes")
+	var distinct := true
+	for nm in ["ground_maintained", "ground_dirt", "soil_dry", "soil_wet"]:
+		var tiles := []
+		for v in 4:
+			tiles.append(sp[nm].get_region(Rect2i(v * 32, 0, 32, 32)).get_data())
+		for a_i in 4:
+			for b_i in range(a_i + 1, 4):
+				if tiles[a_i] == tiles[b_i]:
+					distinct = false
+	check(distinct, "each spring sheet has four different variations")
+	var sp_worst := 0.0
+	for nm in ["ground_maintained", "ground_dirt"]:
+		var img: Image = sp[nm]
+		var inner := 0.0
+		for y in 32:
+			for x in range(1, 31):
+				inner += _color_step(img.get_pixel(x, y), img.get_pixel(x + 1, y))
+		inner /= 32.0 * 30.0
+		for va in 4:
+			for vb in 4:
+				var across := 0.0
+				var down := 0.0
+				for k in 32:
+					across += _color_step(img.get_pixel(va * 32 + 31, k), img.get_pixel(vb * 32, k))
+					down += _color_step(img.get_pixel(va * 32 + k, 31), img.get_pixel(vb * 32 + k, 0))
+				sp_worst = maxf(sp_worst, maxf(across, down) / 32.0 / maxf(inner, 0.001))
+	check(sp_worst < 1.6, "spring grass and dirt variations join without seams in any order (worst %.2f)" % sp_worst)
+	var bd: Image = sp["blend_dirt"]
+	var col0_empty := true
+	var corners_ok := true
+	var sides_bad := 0
+	var fill_ok := true
+	for v in 4:
+		for y in 32:
+			for x in 32:
+				if bd.get_pixel(x, v * 32 + y).a > 0.0:
+					col0_empty = false
+		for m in range(1, 16):
+			var ox := m * 32
+			var oy := v * 32
+			var bits := [m & 1, (m >> 1) & 1, (m >> 2) & 1, (m >> 3) & 1]
+			var seen := [bd.get_pixel(ox, oy).a > 0.5, bd.get_pixel(ox + 31, oy).a > 0.5,
+				bd.get_pixel(ox, oy + 31).a > 0.5, bd.get_pixel(ox + 31, oy + 31).a > 0.5]
+			for k in 4:
+				if bool(bits[k]) != seen[k]:
+					corners_ok = false
+		for y in 32:
+			for x in 32:
+				var bc: Color = bd.get_pixel(15 * 32 + x, v * 32 + y)
+				var dc: Color = sp["ground_dirt"].get_pixel(v * 32 + x, y)
+				if not Color(bc.r, bc.g, bc.b).is_equal_approx(Color(dc.r, dc.g, dc.b)):
+					fill_ok = false
+	for m in range(1, 16):
+		for n in range(1, 16):
+			for va in 4:
+				for vb in 4:
+					if ((m >> 1) & 1) == (n & 1) and ((m >> 3) & 1) == ((n >> 2) & 1):
+						for k in 32:
+							if (bd.get_pixel(m * 32 + 31, va * 32 + k).a > 0.5) != (bd.get_pixel(n * 32, vb * 32 + k).a > 0.5):
+								sides_bad += 1
+					if ((m >> 2) & 1) == (n & 1) and ((m >> 3) & 1) == ((n >> 1) & 1):
+						for k in 32:
+							if (bd.get_pixel(m * 32 + k, va * 32 + 31).a > 0.5) != (bd.get_pixel(n * 32 + k, vb * 32).a > 0.5):
+								sides_bad += 1
+	check(col0_empty and corners_ok, "all 16 dirt shapes are in the documented order (column 0 empty, corners match their bits)")
+	check(sides_bad == 0, "every dirt shape meets every compatible neighbour exactly, sideways and up-down (%d stray pixels)" % sides_bad)
+	check(fill_ok, "the all-dirt shape matches the plain dirt sheet, so filled paths have no seams")
+	var soil_same := true
+	for y in 32:
+		for x in 128:
+			if (sp["soil_dry"].get_pixel(x, y).a > 0.5) != (sp["soil_wet"].get_pixel(x, y).a > 0.5):
+				soil_same = false
+	check(soil_same, "dry and watered soil have exactly the same outline")
+	var g4 = GL.new()
+	g4.batch = "spring"
+	add_child(g4)
+	g4.build(env_map)
+	var shapes := {}
+	var dirt_layer: TileMapLayer = g4.layers["dirt"]
+	for c in dirt_layer.get_used_cells():
+		var tex_path: String = g4.tile_set.get_source(dirt_layer.get_cell_source_id(c)).texture.resource_path
+		shapes[15 if tex_path.contains("ground_dirt") else dirt_layer.get_cell_atlas_coords(c).x] = true
+	check(shapes.size() == 15, "the test area shows all 15 dirt shapes (the 16th is no dirt) %s" % [shapes.keys()])
+	check(g4.layers["maintained"].tile_set.get_source(g4.layers["maintained"].get_cell_source_id(Vector2i(0, 0))).texture.resource_path.ends_with("spring/ground_maintained_spring.png")
+		and g4.tile_set.get_source(g4.layers["soil_wet"].get_cell_source_id(Vector2i(4, 11))).texture.resource_path.ends_with("spring/soil_wet_spring.png"),
+		"the test area draws the supplied spring grass, path and soil")
+	check(g4.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest-neighbour filtering (no smoothing)")
+	g4.queue_free()
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)

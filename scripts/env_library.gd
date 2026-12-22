@@ -13,6 +13,18 @@ extends RefCounted
 ##    objects stay where they are for now: farm_terrain.gd, main.gd.)
 
 const DIR := "res://assets/env/env001/"
+## Hand-delivered production art, one folder per batch, used exactly as
+## supplied (never regenerated): <DIR><batch>/<name>_<batch>.png. Anything a
+## batch doesn't include falls back to the art cut from the reference sheets.
+const BATCHES := ["spring"]
+## Checksums of the supplied files, so a test can prove they're untouched.
+const SUPPLIED_MD5 := {
+	"spring/ground_maintained_spring.png": "a2536a78111737a558d15c62cf81041e",
+	"spring/ground_dirt_spring.png": "d380f0bf6f7c0ed086cc28127635b1bd",
+	"spring/blend_dirt_spring.png": "c178caa47e8743c2f3bad4443c126f8a",
+	"spring/soil_dry_spring.png": "0c5f792173dd21ea3830aa82a8d46541",
+	"spring/soil_wet_spring.png": "8fc786762d141014fe8ecabe9f2cadc0",
+}
 const TILE := 32
 ## Variations per ground material (all share one border, so any can touch any).
 const VARIANTS := 4
@@ -29,30 +41,41 @@ const PATHS := ["dirt", "cobble"]
 const SOIL := ["soil_dry", "soil_wet"]
 
 ## Decorations scattered over each material: chance per tile, and which ones.
+## (Halved from the first trial, which was too busy.)
 const DECOR := {
-	"maintained": [0.08, ["sprout_a", "sprout_b", "sprout_c", "grass_low", "tuft_clump_c"]],
-	"meadow": [0.35, ["flowers_white", "flowers_daisy", "flowers_buttercup", "sprout_a", "tuft_fern", "grass_low"]],
-	"flowered": [0.28, ["flowers_pink", "flowers_yellow", "flowers_marigold", "flowers_blue", "lavender"]],
-	"wild": [0.45, ["tuft_tall_a", "tuft_tall_b", "grass_blades_a", "grass_blades_b", "tuft_fern"]],
-	"shaded": [0.12, ["tuft_fern", "sprout_b", "shrub_low"]],
-	"rocky": [0.3, ["pebbles", "rock_flowers", "tuft_clump_a", "grass_low"]],
-	"mossy": [0.25, ["shrub_low", "sprout_c", "tuft_fern"]],
-	"worn": [0.06, ["pebbles", "grass_low"]],
+	"maintained": [0.04, ["sprout_a", "sprout_b", "sprout_c", "grass_low", "tuft_clump_c"]],
+	"meadow": [0.16, ["flowers_white", "flowers_daisy", "flowers_buttercup", "sprout_a", "tuft_fern", "grass_low"]],
+	"flowered": [0.14, ["flowers_pink", "flowers_yellow", "flowers_marigold", "flowers_blue", "lavender"]],
+	"wild": [0.22, ["tuft_tall_a", "tuft_tall_b", "grass_blades_a", "grass_blades_b", "tuft_fern"]],
+	"shaded": [0.06, ["tuft_fern", "sprout_b", "shrub_low"]],
+	"rocky": [0.14, ["pebbles", "rock_flowers", "tuft_clump_a", "grass_low"]],
+	"mossy": [0.12, ["shrub_low", "sprout_c", "tuft_fern"]],
+	"worn": [0.03, ["pebbles", "grass_low"]],
 }
 ## Extra tufts along path edges, so the grass looks like it grows over them.
-const PATH_EDGE_DECOR := [0.3, ["tuft_clump_a", "tuft_clump_b", "grass_low", "sprout_a"]]
+const PATH_EDGE_DECOR := [0.12, ["tuft_clump_a", "tuft_clump_b", "grass_low", "sprout_a"]]
 
 
-static func ground(material: String) -> String:
-	return DIR + "ground_%s.png" % material
+## The file for `name` (e.g. "ground_maintained"): the batch's supplied file
+## if it has one, else the cut-from-reference one.
+static func art(name: String, batch := "") -> String:
+	if batch != "":
+		var supplied := DIR + "%s/%s_%s.png" % [batch, name, batch]
+		if ResourceLoader.exists(supplied):
+			return supplied
+	return DIR + "%s.png" % name
 
 
-static func blend(material: String) -> String:
-	return DIR + "blend_%s.png" % material
+static func ground(material: String, batch := "") -> String:
+	return art("ground_" + material, batch)
 
 
-static func soil(kind: String) -> String:
-	return DIR + "%s.png" % kind
+static func blend(material: String, batch := "") -> String:
+	return art("blend_" + material, batch)
+
+
+static func soil(kind: String, batch := "") -> String:
+	return art(kind, batch)
 
 
 static func overlay(name: String) -> String:

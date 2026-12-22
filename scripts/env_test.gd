@@ -3,8 +3,15 @@ extends Node2D
 ## 960 x 640) of the ENV-001 ground art, with the farmer, a tree, a crate and
 ## tilled soil for scale. Nothing here is part of the game.
 ##
+## It draws the supplied spring batch (assets/env/env001/spring/) where there
+## is one, and the art cut from the reference sheets for the rest. The dirt
+## dots and blocks in the bottom-left corner put every one of the 16 path
+## shapes on screen.
+##
 ## Run it from the editor, or for a screenshot:
-##   ENV_SHOT=out.png [ENV_OLD=1 (the previous art)] godot --path . res://scenes/env_test.tscn
+##   ENV_SHOT=out.png [ENV_BATCH=cut (only the cut-from-reference art)]
+##   [ENV_OLD=1 (the farm's previous art)] [ENV_ZOOM=x,y,w,h (a close-up, scaled up)]
+##   godot --path . res://scenes/env_test.tscn
 
 const GroundLayers := preload("res://scripts/ground_layers.gd")
 const FRAMES := preload("res://scripts/player_frames.gd")
@@ -26,12 +33,12 @@ const MAP := [
 	"....SSSsss..ddd.........ggrrr.",
 	"....SSSsss...ddd........grrrr.",
 	"....ssssss....dd.........rrr..",
-	"..............dd..............",
-	"...nn.........dd......hhh.....",
-	"..nnnn........dd.....hhhhh....",
-	"...nn.........dd....hhhhhhh..w",
-	"mmm...........dd.....hhhhh..ww",
-	"mmmm..........dd............ww",
+	".....dd.......dd..............",
+	".d.d..........dd......hhh.....",
+	"..d...........dd.....hhhhh....",
+	".....dd.......dd....hhhhhhh..w",
+	"mm...d..d.....dd.....hhhhh..ww",
+	"mmmm...dd.....dd............ww",
 ]
 
 var ground: Node2D
@@ -41,6 +48,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ground = GroundLayers.new()
 	ground.old_art = OS.get_environment("ENV_OLD") != ""
+	ground.batch = "" if OS.get_environment("ENV_BATCH") == "cut" else "spring"
 	add_child(ground)
 	ground.build(MAP)
 	# Things from the game, for scale: trees over the shaded ground, a crate
@@ -58,6 +66,13 @@ func _ready() -> void:
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
 	cam.make_current()
+	var zoom := OS.get_environment("ENV_ZOOM")
+	if zoom != "":
+		var z := zoom.split(",")
+		var rect := Rect2(float(z[0]), float(z[1]), float(z[2]), float(z[3]))
+		var k := minf(960.0 / rect.size.x, 640.0 / rect.size.y)
+		cam.zoom = Vector2(k, k)
+		cam.position = rect.position
 	var shot := OS.get_environment("ENV_SHOT")
 	if shot != "":
 		for i in 4:
