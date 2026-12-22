@@ -9,6 +9,9 @@ Each object is cut out of its box on the sheet (the sheet's dark background
 taken away), then scaled to the size the game already uses for that sprite,
 so swapping art doesn't change anything's footprint.
 
+It also cuts the sheet's farm objects and tools that the game didn't have
+yet (OBJECTS) into assets/sprites/.
+
 Run: python3 tools/slice_seasons.py   (needs Pillow, NumPy and SciPy)
 """
 from pathlib import Path
@@ -60,6 +63,35 @@ SPRITES = {
 # tinted normal rocks.)
 GROUND = {
     "grass": (0.75, [(277, 199, 329, 245), (277, 199, 329, 245), (476, 198, 527, 246), (673, 198, 724, 246)]),
+}
+
+
+# Farm objects and tools that the game didn't have yet (no seasons): written
+# to assets/sprites/<name>.png. name: (height in the game, box on the sheet).
+OBJECTS = {
+    "prop_mailbox": (30, (1219, 596, 1261, 669)),
+    "prop_lantern": (24, (1331, 594, 1369, 666)),
+    "prop_hay": (26, (1446, 594, 1514, 669)),
+    "prop_pot_blue": (26, (1046, 681, 1096, 763)),
+    "prop_pot_pink": (26, (1099, 681, 1146, 763)),
+    "prop_planter": (24, (1151, 678, 1212, 749)),
+    "prop_mushroom": (13, (1221, 689, 1256, 737)),
+    "butterfly_orange": (10, (1269, 688, 1319, 727)),
+    "butterfly_yellow": (10, (1328, 688, 1376, 727)),
+    "butterfly_blue": (10, (1386, 683, 1442, 726)),
+    "cat_orange": (17, (1461, 678, 1509, 726)),
+    "cat_ginger": (18, (1218, 746, 1264, 796)),
+    "cat_grey": (18, (1276, 744, 1319, 796)),
+    "cat_blue": (19, (1326, 739, 1373, 796)),
+    "prop_pot": (11, (1049, 764, 1094, 796)),
+    "prop_sack": (11, (1104, 764, 1143, 796)),
+    "prop_vase": (14, (1149, 753, 1186, 796)),
+    "prop_cart": (30, (1381, 739, 1449, 793)),
+    "prop_shovel": (22, (1195, 373, 1229, 426)),
+    "prop_rake": (22, (1243, 373, 1284, 429)),
+    "prop_pickaxe": (18, (1335, 313, 1380, 364)),
+    "prop_bucket_wood": (14, (1195, 495, 1238, 542)),
+    "prop_bucket_metal": (14, (1245, 495, 1282, 542)),
 }
 
 
@@ -132,7 +164,9 @@ def main():
         for season, box in zip(SEASONS, boxes):
             ground(im, box, scale).save(OUT / season / f"{name}.png")
             count += 1
-    print(f"wrote {count} seasonal sprites")
+    for name, (size, box) in OBJECTS.items():
+        cut(im, box, size).save(ROOT / "assets/sprites" / f"{name}.png")
+    print(f"wrote {count} seasonal sprites and {len(OBJECTS)} objects")
 
 
 if __name__ == "__main__":

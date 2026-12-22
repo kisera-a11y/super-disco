@@ -1283,6 +1283,32 @@ func _ready() -> void:
 	main._apply_season()
 	check(Game.season() == "winter" and main.grass_tex.resource_path.ends_with("seasons/winter/grass.png")
 		and main.ponds[0].texture.resource_path.ends_with("seasons/winter/pond.png"), "winter: snow on the ground and an icy pond")
+	var flutter: Array = get_tree().get_nodes_in_group("critters").filter(func(c): return c.kind == "butterfly")
+	check(not flutter.is_empty() and flutter.all(func(b): return not b.visible), "no butterflies in winter")
+	check(get_tree().get_nodes_in_group("seasonal_props").filter(func(p): return p is Sprite2D).all(func(p): return not p.visible),
+		"mushrooms are gone in winter")
+	Game.day = 1
+	main._apply_season()
+	check(flutter.all(func(b): return b.visible), "butterflies are back in spring")
+	var prop_names: Array = get_tree().get_nodes_in_group("props").map(func(p): return p.get_meta("sprite", p.texture.resource_path.get_file()))
+	check(get_tree().get_nodes_in_group("props").size() >= 20 and prop_names.has("prop_mailbox.png"), "the farm has its mailbox, pots, tools, hay and more")
+	var cats: Array = get_tree().get_nodes_in_group("cats")
+	check(cats.size() == 4, "a cat on the farm and three in town")
+	var farm_cat: Node2D = cats.filter(func(c): return c.look == "cat_orange")[0]
+	var pos_before: Vector2 = player.global_position
+	var loc_before: String = main.location
+	main.location = "outside"
+	player.global_position = farm_cat.global_position + Vector2(14, 0)
+	main._on_interact(player.target_cell())
+	check(farm_cat.petted_time > 0.0, "E next to a cat pets it")
+	player.global_position = pos_before
+	main.location = loc_before
+	var town_cats: Array = cats.filter(func(c): return c.walkable.is_valid())
+	for i in 600:
+		for c in town_cats:
+			c._process(1.0 / 30.0)
+	check(town_cats.all(func(c): return main.town.is_walkable(c.global_position) and c.global_position.distance_to(c.home) <= c.radius * 1.2),
+		"town cats wander about but stay on the streets")
 	Game.day = 57
 	main._apply_season()
 	Game.day = 1

@@ -28,6 +28,7 @@ const FARM_EXIT := Vector2(170, 250)
 const TOWN_ORIGIN := Vector2(0, 1700)
 const TownLayout := preload("res://scripts/town_layout.gd")
 const TownScript := preload("res://scripts/town.gd")
+const CritterScript := preload("res://scripts/critter.gd")
 const INN_PRICE := 30
 ## The seed shop and the forge close at 18:00 (their keepers live upstairs).
 const SHOP_CLOSE := 18 * 60
@@ -245,6 +246,7 @@ func _build_world() -> void:
 	_build_east_and_south()
 	_place("signboard", Vector2(1860, 196))
 	_build_town()
+	_build_props()
 
 
 ## The new land: east meadows and the rocky rise (north-east), the forest
@@ -264,6 +266,72 @@ func _build_east_and_south() -> void:
 		_place("bush" if int(p.x) % 2 == 0 else "bush_round", p)
 	_place("rocks", Vector2(1720, 140))
 	_add_wall(Rect2(1690, 122, 60, 18))
+
+
+## Farm objects and tools from the seasons sheet, and a few creatures, to make
+## the world feel lived in. Solid ones block walking (and tilling).
+func _build_props() -> void:
+	# Around the house: mailbox by the road, flower pots at the door, tools
+	# leaning by the side wall, a planter under the west window.
+	_prop("prop_mailbox", Vector2(252, 214), Rect2(244, 206, 16, 8))
+	_prop("prop_pot_blue", Vector2(238, 202), Rect2(230, 194, 16, 8))
+	_prop("prop_pot_pink", Vector2(222, 200), Rect2(214, 192, 16, 8))
+	_prop("prop_shovel", Vector2(216, 168))
+	_prop("prop_rake", Vector2(228, 170))
+	_prop("prop_planter", Vector2(66, 150), Rect2(54, 142, 24, 8))
+	# The well: buckets and a lantern.
+	_prop("prop_bucket_wood", Vector2(356, 160), Rect2(348, 152, 16, 8))
+	_prop("prop_bucket_metal", Vector2(424, 162), Rect2(416, 154, 16, 8))
+	_prop("prop_lantern", Vector2(366, 128))
+	# By the barrel: pots and a sack of grain.
+	_prop("prop_pot", Vector2(520, 194))
+	_prop("prop_sack", Vector2(532, 202))
+	_prop("prop_vase", Vector2(510, 200))
+	# Hay bales out past the big tree.
+	_prop("prop_hay", Vector2(722, 198), Rect2(706, 186, 32, 12))
+	_prop("prop_hay", Vector2(748, 204), Rect2(732, 192, 32, 12))
+	# A cart by the road out to town, and a pickaxe left by the rocky rise.
+	_prop("prop_cart", Vector2(1770, 206), Rect2(1748, 192, 44, 14))
+	_prop("prop_pickaxe", Vector2(1762, 152))
+	_prop("prop_lantern", Vector2(1896, 160))
+	# Mushrooms in the forest (not in winter).
+	for p in [Vector2(1250, 860), Vector2(1420, 980), Vector2(1610, 870), Vector2(1330, 1150),
+			Vector2(1760, 1060), Vector2(1500, 1190), Vector2(1180, 1020)]:
+		var m := _prop("prop_mushroom", p)
+		m.set_meta("seasons", ["spring", "summer", "fall"])
+		m.add_to_group("seasonal_props")
+	# Butterflies over the flowers in spring and summer.
+	var homes := [Vector2(270, 250), Vector2(584, 188), Vector2(780, 300), Vector2(1180, 300),
+		Vector2(1450, 520), Vector2(420, 860), Vector2(1600, 260), Vector2(760, 1180)]
+	for i in homes.size():
+		var b := _critter("butterfly", ["butterfly_orange", "butterfly_yellow", "butterfly_blue"][i % 3], homes[i], 36.0)
+		b.set_meta("seasons", ["spring", "summer"])
+		b.add_to_group("seasonal_props")
+	# Cats: one on the farm, three in town.
+	_critter("cat", "cat_orange", Vector2(300, 196), 24.0)
+	var in_town := func(p: Vector2) -> bool: return town.is_walkable(p)
+	for c in [["cat_ginger", Vector2(1290, 860)], ["cat_grey", Vector2(840, 870)], ["cat_blue", Vector2(1530, 1210)]]:
+		var spot: Vector2 = town.cell_center(town.nearest_open(TOWN_ORIGIN + c[1]))
+		var cat := _critter("cat", c[0], spot, 40.0)
+		cat.walkable = in_town
+
+
+func _prop(sprite_name: String, base: Vector2, solid := Rect2()) -> Sprite2D:
+	var spr := _place(sprite_name, base)
+	spr.add_to_group("props")
+	if solid.size != Vector2.ZERO:
+		_add_wall(solid)
+	return spr
+
+
+func _critter(kind: String, look: String, home: Vector2, radius: float) -> Node2D:
+	var c: Node2D = CritterScript.new()
+	c.kind = kind
+	c.look = look
+	c.home = home
+	c.radius = radius
+	world.add_child(c)
+	return c
 
 
 ## The painted town (its ground, walls, stalls, chests and hidden paths).
@@ -571,6 +639,8 @@ func _apply_season() -> void:
 	for f in get_tree().get_nodes_in_group("fences"):
 		f.refresh()
 	pond_image = null
+	for p in get_tree().get_nodes_in_group("seasonal_props"):
+		p.visible = Game.season() in p.get_meta("seasons")
 	grass_tex = Game.season_texture("grass")
 	grass_layer.material = Game.season_material_for("grass")
 	grass_layer.queue_redraw()
@@ -734,6 +804,11 @@ func _on_interact(cell: Vector2i) -> void:
 	if person:
 		talk(person.id)
 		return
+	if outdoors():
+		for cat in get_tree().get_nodes_in_group("cats"):
+			if cat.global_position.distance_to(pos) < 28.0:
+				Game.notify(cat.pet())
+				return
 	match location:
 		"outside", "town":
 			if location == "outside" and farm.is_ripe(cell):

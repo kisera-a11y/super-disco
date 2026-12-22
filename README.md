@@ -228,6 +228,20 @@ The year runs **spring, summer, fall, winter**, 28 days each (day 113 starts Yea
 
   The cut-outs live in `assets/sprites/seasons/<season>/`, scaled to the size the game already used for each sprite. Anything without seasonal art (the flower patches, the pines outside winter, summer's smaller rocks) keeps the stand-in tint from `shaders/season.gdshader`. To change a piece, edit its box in `tools/slice_seasons.py` and run it.
 
+## Around the farm and town
+
+![Mailbox, pots, tools, hay and a cat outside the house](docs/props.png)
+
+Objects and tools from the seasons sheet that the game didn't already have dress up the world (cut by `tools/slice_seasons.py`, placed in `_build_props()` in `scripts/main.gd`):
+
+- **By the house:** a mailbox at the road, flower pots by the door, a shovel and rake against the wall, a window planter.
+- **By the well and barrel:** buckets, a lantern, clay pots, a vase and a sack of grain.
+- **Out on the farm:** hay bales past the big tree, a cart and a pickaxe by the road out to town, and mushrooms in the south-east forest (gone in winter).
+- **Butterflies** flutter over the flowers in spring and summer.
+- **Cats:** one lives on the farm and three roam the town streets. Press **E** next to one to pet it.
+
+The bigger objects (mailbox, pots, buckets, hay, cart) block walking; the small ones don't.
+
 ## Wood, fences and gates
 
 ![Fences and gates](docs/fences.png)
