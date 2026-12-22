@@ -75,6 +75,7 @@ func _main_page(text := "") -> void:
 			{"label": "Save game", "action": _slots_page.bind("save")},
 			{"label": "Load game", "action": _slots_page.bind("load")},
 			{"label": "Delete a save", "action": _slots_page.bind("delete")},
+			{"label": "Controller buttons: %s" % Game.PAD_STYLE_NAMES[Game.pad_style_setting], "action": _next_pad_style},
 			{"label": "Quit to title", "action": _confirm_quit},
 		]})
 
@@ -96,6 +97,16 @@ func _slots_page(mode: String, text := "") -> void:
 		"delete": "Choose a save to delete. (* = the slot you're playing)"}
 	menu.show_menu({"title": titles[mode], "text": text if text != "" else texts[mode],
 		"back": _main_page, "options": opts})
+
+
+## Steps the controller button names through Automatic, Xbox, PlayStation, Switch.
+func _next_pad_style() -> void:
+	var i := Game.PAD_STYLES.find(Game.pad_style_setting)
+	Game.set_pad_style(Game.PAD_STYLES[(i + 1) % Game.PAD_STYLES.size()])
+	var shown := "from your controller" if Game.pad_style_setting == "auto" else "always"
+	_main_page("Controller buttons: %s (%s)." % [Game.PAD_STYLE_NAMES[Game.pad_style_setting], shown])
+	menu.selected = 5
+	menu._refresh()
 
 
 func _confirm_delete(slot: int) -> void:

@@ -39,7 +39,7 @@ func _ready() -> void:
 	var hint := _label(Vector2(24, rect.size.y - 28), 12, Color(0.6, 0.6, 0.65))
 	var set_hint := func():
 		hint.text = "%s choose    %s pick    %s back" % [Game.btn("choose"),
-			"A" if Game.using_pad else "E / Enter", Game.btn("back")]
+			Game.btn("pick") if Game.using_pad else "E / Enter", Game.btn("back")]
 	set_hint.call()
 	Game.input_device_changed.connect(set_hint)
 

@@ -321,6 +321,7 @@ func _ready() -> void:
 	# Keeps noticing keyboard / controller while the game is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	setup_input()
+	_load_settings()
 	for v in SAVED_VARS:
 		_defaults[v] = _copy(get(v))
 
@@ -448,28 +449,95 @@ const KEY_NAMES := {
 	"page_prev": "Q", "page_next": "R", "page": "Q / R", "buy_more": "R",
 	"move": "WASD", "choose": "W/S", "tabs": "A/D", "pick": "E", "leave": "Esc", "back": "Esc", "tools": "1-9",
 }
+## Controller names are written with Xbox labels; BUTTON_LABELS renames them
+## for the controller in use. (Plain words, not symbols: the game's font has
+## no PlayStation shapes or arrows.)
 const PAD_NAMES := {
-	"use": "X", "interact": "A", "menu": "Start", "inventory": "Back", "cycle_seed": "R-stick ←→",
-	"cycle_weapon": "R-stick ↑↓", "block": "LT", "run": "RT", "roll": "B", "ride": "Y", "tool_next": "RB",
+	"use": "X", "interact": "A", "menu": "Start", "inventory": "Back", "cycle_seed": "RS left/right",
+	"cycle_weapon": "RS up/down", "block": "LT", "run": "RT", "roll": "B", "ride": "Y", "tool_next": "RB",
 	"tool_prev": "LB", "page_prev": "LB", "page_next": "RB", "page": "LB / RB", "buy_more": "Y",
-	"move": "L-stick", "choose": "↑↓", "tabs": "←→", "pick": "A", "leave": "B", "back": "B", "tools": "LB / RB",
+	"move": "Left stick", "choose": "Up/Down", "tabs": "Left/Right", "pick": "A", "leave": "B", "back": "B",
+	"tools": "LB / RB",
 }
+## What each Xbox label is called on other controllers. Buttons are matched by
+## where they sit: the bottom face button is A on Xbox, Cross on PlayStation
+## and B on Switch.
+const BUTTON_LABELS := {
+	"xbox": {},
+	"playstation": {"A": "Cross", "B": "Circle", "X": "Square", "Y": "Triangle", "LB": "L1", "RB": "R1",
+		"LT": "L2", "RT": "R2", "Start": "Options", "Back": "Share", "RS": "R-stick"},
+	"switch": {"A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR",
+		"Start": "(+)", "Back": "(-)", "RS": "R-stick"},
+}
+const PAD_STYLES := ["auto", "xbox", "playstation", "switch"]
+const PAD_STYLE_NAMES := {"auto": "Automatic", "xbox": "Xbox", "playstation": "PlayStation", "switch": "Switch"}
+const SETTINGS_PATH := "user://settings.cfg"
+## Button names to show: "auto" (from the controller's name), or a fixed
+## "xbox", "playstation" or "switch" (pause menu > Controller buttons).
+var pad_style_setting := "auto"
+## The kind of controller last used (from its name), for "auto".
+var detected_pad := "xbox"
 
 
 ## The on-screen name of a control for the device in use: btn("use") is
 ## "Space" on the keyboard and "X" on a controller.
 func btn(control: String) -> String:
-	return (PAD_NAMES if using_pad else KEY_NAMES).get(control, control)
+	if not using_pad:
+		return KEY_NAMES.get(control, control)
+	var labels: Dictionary = BUTTON_LABELS[pad_style()]
+	var words: PackedStringArray = (PAD_NAMES.get(control, control) as String).split(" ")
+	for i in words.size():
+		words[i] = labels.get(words[i], words[i])
+	return " ".join(words)
+
+
+## Which controller's button names to show: "xbox", "playstation" or "switch".
+func pad_style() -> String:
+	return detected_pad if pad_style_setting == "auto" else pad_style_setting
+
+
+## The kind of controller a device name belongs to.
+static func pad_style_for(device_name: String) -> String:
+	var n := device_name.to_lower()
+	for word in ["playstation", "dualshock", "dualsense", "sony", "ps3", "ps4", "ps5"]:
+		if n.contains(word):
+			return "playstation"
+	for word in ["nintendo", "switch", "pro controller", "joy-con", "joycon"]:
+		if n.contains(word):
+			return "switch"
+	return "xbox"
+
+
+## Sets the button names to show ("auto", "xbox", "playstation", "switch") and
+## remembers the choice.
+func set_pad_style(style: String) -> void:
+	pad_style_setting = style
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("controls", "button_names", style)
+	cfg.save(SETTINGS_PATH)
+	input_device_changed.emit()
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		var style: String = cfg.get_value("controls", "button_names", "auto")
+		pad_style_setting = style if style in PAD_STYLES else "auto"
 
 
 func _input(event: InputEvent) -> void:
 	var pad := using_pad
-	if event is InputEventJoypadButton and event.pressed:
+	var style := detected_pad
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		pad = true
-	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
-		pad = true
+		style = pad_style_for(Input.get_joy_name(event.device))
 	elif (event is InputEventKey and event.pressed) or event is InputEventMouseButton:
 		pad = false
+	if style != detected_pad:
+		detected_pad = style
+		if pad == using_pad and using_pad:
+			input_device_changed.emit()
 	if pad != using_pad:
 		set_using_pad(pad)
 

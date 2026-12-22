@@ -246,6 +246,11 @@ func _update_hints() -> void:
 	for p in parts:
 		text += "%s %s  " % [Game.btn(p[0]), p[1]]
 	hint_label.text = text.strip_edges()
+	# Longer button names (PlayStation's) get smaller text to fit the bar.
+	for font_size in [13, 12, 11]:
+		hint_label.add_theme_font_size_override("font_size", font_size)
+		if hint_label.get_minimum_size().x <= 960 - hint_label.position.x - 6:
+			break
 	if slots.size() > 9:
 		slots[9]["key"].text = Game.btn("block")
 	for i in mini(slots.size(), 9):

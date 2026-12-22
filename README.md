@@ -194,6 +194,25 @@ LT...). That covers the controls line under the hotbar, the shield slot,
 every menu's hint, and messages like "Press X!" when a fish bites. On a
 controller the hotbar hides its 1-9 numbers, since LB / RB step through it.
 
+**PlayStation and Switch:** the button names match the controller you use,
+recognised by its name (Xbox names for anything else). The pause menu's
+**Controller buttons** option fixes them to Xbox, PlayStation or Switch
+instead of Automatic, and the game remembers the choice. Buttons go by where
+they sit on the pad, so the bottom face button does the same thing on all
+three:
+
+| Position | Xbox | PlayStation | Switch | Does |
+| --- | --- | --- | --- | --- |
+| Bottom | A | Cross | B | Interact / pick |
+| Right | B | Circle | A | Roll / back |
+| Left | X | Square | Y | Use tool |
+| Top | Y | Triangle | X | Ride / buy more |
+| Shoulders | LB / RB | L1 / R1 | L / R | Tools / pages |
+| Triggers | LT / RT | L2 / R2 | ZL / ZR | Block / run |
+| Menu buttons | Start / Back | Options / Share | (+) / (-) | Pause / inventory |
+
+![Controller hints for Xbox, PlayStation and Switch](docs/controller_hints.png)
+
 ### Inventory
 
 ![The inventory's Tools page](docs/inventory.png)

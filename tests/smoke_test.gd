@@ -573,7 +573,37 @@ func _ready() -> void:
 	main.hud.pause_menu.close()
 	player.tool = player.Tool.SEEDS
 	main.hud._update_hotbar()
-	check(main.hud.bottom_label.text.contains("R-stick"), "the seed hint says how to change seeds on a controller")
+	check(main.hud.bottom_label.text.contains("RS left/right"), "the seed hint says how to change seeds on a controller")
+	# PlayStation and Switch names.
+	check(Game.pad_style_for("PS5 Controller") == "playstation" and Game.pad_style_for("Sony DualShock 4") == "playstation"
+		and Game.pad_style_for("Nintendo Switch Pro Controller") == "switch" and Game.pad_style_for("Xbox Series Controller") == "xbox"
+		and Game.pad_style_for("Generic USB Gamepad") == "xbox", "controllers are recognised by name")
+	var style_keep: String = Game.pad_style_setting
+	Game.pad_style_setting = "auto"
+	Game.detected_pad = "playstation"
+	main.hud._update_hints()
+	check(main.hud.hint_label.text.begins_with("Square use  Cross act  L2 block  R2 run  Circle roll  Triangle ride  Share items")
+		and main.hud.slots[9]["key"].text == "L2", "PlayStation names: %s" % main.hud.hint_label.text)
+	check(main.hud.hint_label.position.x + main.hud.hint_label.get_minimum_size().x <= 960,
+		"the longer PlayStation hint line still fits on screen")
+	check(Game.btn("page") == "L1 / R1" and Game.btn("menu") == "Options" and Game.btn("cycle_seed") == "R-stick left/right",
+		"PlayStation shoulders, Options and the right stick")
+	Game.detected_pad = "switch"
+	main.hud._update_hints()
+	check(main.hud.hint_label.text.begins_with("Y use  B act  ZL block  ZR run  A roll  X ride  (-) items")
+		and Game.btn("pick") == "B" and Game.btn("leave") == "A" and Game.btn("menu") == "(+)",
+		"Switch names (buttons by position: the bottom one is B): %s" % main.hud.hint_label.text)
+	Game.detected_pad = "xbox"
+	Game.set_pad_style("playstation")
+	check(Game.btn("interact") == "Cross", "the pause menu setting can force PlayStation names on any controller")
+	var cfg_check := ConfigFile.new()
+	cfg_check.load(Game.SETTINGS_PATH)
+	check(cfg_check.get_value("controls", "button_names", "") == "playstation", "and the choice is remembered")
+	main.hud.pause_menu.open()
+	check(main.hud.pause_menu.menu.choose_label("Controller buttons") and Game.pad_style_setting == "switch",
+		"Controller buttons on the pause menu steps to the next style")
+	main.hud.pause_menu.close()
+	Game.set_pad_style(style_keep)
 	check(InputMap.action_get_events("buy_more").any(func(ev): return ev is InputEventJoypadButton)
 		and InputMap.action_get_events("cycle_seed").any(func(ev): return ev is InputEventJoypadMotion),
 		"buy-more and seed / build-piece switching have controller buttons")

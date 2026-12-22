@@ -328,7 +328,7 @@ func _refresh() -> void:
 	var action: String = {"tools": "Put in hand", "weapons": "Equip", "shields": "Equip / put away",
 		"seeds": "Get ready to plant", "items": "About"}[PAGES[page]]
 	detail_hint.text = "Move: %s    Page: %s    %s: %s    Back: %s    Close: %s" % [
-		"d-pad / L-stick" if Game.using_pad else "WASD", Game.btn("page"), action, Game.btn("pick"),
+		"D-pad / left stick" if Game.using_pad else "WASD", Game.btn("page"), action, Game.btn("pick"),
 		Game.btn("back"), Game.btn("inventory")]
 	if entries.is_empty():
 		detail_icon.texture = null
