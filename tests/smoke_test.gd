@@ -2030,6 +2030,168 @@ func _ready() -> void:
 	for slot in range(1, saves.SLOTS + 1):
 		saves.delete(slot)
 
+	# ---- Turn-based battles ----
+	var bt = loaded.battle
+	bt.fast = true
+	bt.rng.seed = 12345
+	Game.levels["farmer"] = 1
+	Game.xp["farmer"] = 0
+	Game.weapon = "rusty_sword"
+	Game.shield = ""
+	Game.restore_party()
+	check(Game.stat("farmer", "atk") == 5 + 3 and Game.stat("farmer", "hp") == 28, "level 1 battle stats, with the rusty sword")
+	Game.weapon = "greatsword"
+	check(Game.stat("farmer", "atk") == 5 + 13 and Game.skills_of("farmer")[0] == "sweep", "a better weapon adds attack")
+	Game.weapon = "spear"
+	check(Game.skills_of("farmer")[0] == "pierce", "each weapon has its own skill")
+	Game.shield = "kite"
+	check(Game.stat("farmer", "def") == 2 + 4 and Game.block_chance("farmer") > 0.0, "a shield adds defence and a chance to block")
+	var bt_ups := Game.gain_xp("farmer", 30)
+	check(Game.levels["farmer"] == 2 and bt_ups.size() == 1 and Game.party_hp["farmer"] == Game.stat("farmer", "hp")
+		and Game.stat("farmer", "hp") == 35, "experience raises your level and HP")
+	Game.restore_party()
+	loaded.battle_grace = 0.0
+	var bt_gold: int = Game.gold
+	check(loaded.start_battle(["thornling"], {"backdrop": null}), "a battle starts")
+	check(bt.active and bt.visible and get_tree().paused and bt.phase == "command" and bt.foes.size() == 1,
+		"the battle screen opens, pauses the world and asks for a command")
+	check("Thornling appears" in bt.message.text or "What will you do" in bt.message.text, "the battle announces the foe")
+	for i in 10:
+		if not bt.active:
+			break
+		bt.act({"type": "attack", "target": 0})
+	check(not bt.active and not bt.visible and not get_tree().paused, "beating every foe ends the battle")
+	check(Game.gold == bt_gold + 4 and Game.xp["farmer"] == 30 + 5, "winning pays gold and experience")
+
+	# Skills use SP; food from the basket heals.
+	loaded.battle_grace = 0.0
+	loaded.start_battle(["mudling", "mudling"], {"backdrop": null})
+	check(bt.foes[0]["name"] == "Mudling A" and bt.foes[1]["name"] == "Mudling B", "two of a kind get letters")
+	var bt_sp: int = Game.party_sp["farmer"]
+	bt.act({"type": "skill", "skill": "sweep"})
+	check(Game.party_sp["farmer"] == bt_sp - 4, "a skill costs SP")
+	check(bt.foes[0]["hp"] < bt.foes[0]["max_hp"] and bt.foes[1]["hp"] < bt.foes[1]["max_hp"], "Sweeping Slash hits every foe")
+	Game.produce["turnip"] = 2
+	Game.party_hp["farmer"] = 5
+	bt.act({"type": "item", "item": "turnip"})
+	check(Game.produce["turnip"] == 1, "eating food in battle uses it up")
+	bt._open_list("item")
+	check(bt.list_entries.size() >= 1 and bt.list_entries[0]["id"] == "turnip", "the Item menu lists the food in your basket")
+	bt._cancel()
+	var bt_hp: int = Game.party_hp["farmer"]
+	bt.phase = "command"
+	await bt._heal("farmer", 10, 0)
+	check(Game.party_hp["farmer"] == mini(bt_hp + 10, Game.stat("farmer", "hp")), "healing restores HP, up to the maximum")
+	# Running away.
+	var bt_ran := false
+	for i in 20:
+		if not bt.active:
+			bt_ran = bt.result == "run"
+			break
+		Game.party_hp["farmer"] = Game.stat("farmer", "hp")
+		bt.act({"type": "run"})
+	check(bt_ran and not get_tree().paused and loaded.battle_grace > 0.0, "running away ends the battle, with a moment's grace")
+	check(not loaded.start_battle(["thornling"], {"backdrop": null}), "no new battle during the grace after running")
+	loaded.battle_grace = 0.0
+
+	# Menus: picking Attack asks which foe; Esc goes back.
+	loaded.battle_grace = 0.0
+	loaded.start_battle(["thornling", "dusk_crow"], {"backdrop": null})
+	bt.cmd_index = 0
+	bt._confirm()
+	check(bt.phase == "target" and bt.cursor.visible, "Attack asks which foe")
+	bt._move(1)
+	check(bt.target_index == 1 and "Dusk Crow" in bt.message.text, "left / right picks the foe")
+	bt._cancel()
+	check(bt.phase == "command", "Esc goes back to the commands")
+	bt.cmd_index = 1
+	bt._confirm()
+	check(bt.phase == "skill" and bt.list_entries.size() == 2, "the Skill menu lists your skills")
+	bt._cancel()
+
+	# Losing is game over.
+	Game.party_hp["farmer"] = 1
+	for i in 20:
+		if not bt.active:
+			break
+		bt.act({"type": "defend"})
+	check(bt.result == "lose" and bt.game_over.visible, "losing a battle is game over")
+	check(bt.game_over.menu.options[0].get("disabled", false) and bt.game_over.menu.options[1]["label"] == "Title screen",
+		"with no save, game over offers only the title screen")
+	bt.game_over.visible = false
+	bt.visible = false
+	get_tree().paused = false
+	Game.restore_party()
+
+	# The wilds: off the farm's south road, foes walk about; touching one is a battle.
+	loaded._exit_building() if not loaded.outdoors() else null
+	loaded.go_to_farm()
+	loaded.player.global_position = Vector2(1512, 1270)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(loaded.location == "wilds" and loaded.player.area == "wilds", "the forest road leads to the wilds")
+	Game.foes_beaten.clear()
+	loaded.wilds.spawn_foes()
+	check(get_tree().get_nodes_in_group("foes").size() == loaded.wilds.SPAWNS.size(), "foes roam the wilds")
+	var wfoe = loaded.wilds.foes[0]
+	wfoe.global_position = loaded.player.global_position + Vector2(8, 0)
+	loaded.player.facing = Vector2.RIGHT
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(bt.active and bt.foes.size() == wfoe.group.size(), "touching a foe starts a battle with its group")
+	for i in 20:
+		if not bt.active:
+			break
+		Game.party_hp["farmer"] = Game.stat("farmer", "hp")
+		bt.act({"type": "attack", "target": 0})
+	await get_tree().process_frame
+	check(not is_instance_valid(wfoe) and 0 in Game.foes_beaten, "a beaten foe is gone for the day")
+	loaded.wilds.spawn_foes()
+	check(loaded.wilds.foes.size() == loaded.wilds.SPAWNS.size() - 1, "beaten foes don't come back the same day")
+	check(not bt.active, "a beaten foe doesn't start another battle as it leaves")
+	loaded.battle_grace = 0.0
+	var foe2 = loaded.wilds.foes[0]
+	foe2.hit(1, Vector2.RIGHT)
+	check(bt.active and "strike first" in bt.message.text or bt.phase == "command", "hitting a foe first gives you a free round")
+	for i in 20:
+		if not bt.active:
+			break
+		Game.party_hp["farmer"] = Game.stat("farmer", "hp")
+		bt.act({"type": "attack", "target": 0})
+	await get_tree().process_frame
+	var wild_save := Game.export_state()
+	check(wild_save["levels"]["farmer"] == Game.levels["farmer"] and wild_save["foes_beaten"].size() == 2,
+		"levels and today's beaten foes are saved")
+	loaded.player.global_position = loaded.WILDS_ORIGIN + Vector2(800, 6)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(loaded.location == "outside" and get_tree().get_nodes_in_group("foes").is_empty(), "walking back north returns to the farm")
+	Game.party_hp["farmer"] = 3
+	loaded._end_day("You slept soundly.")
+	check(Game.party_hp["farmer"] == Game.stat("farmer", "hp") and Game.foes_beaten.is_empty(),
+		"sleeping restores HP and SP, and the foes are back tomorrow")
+
+	# Town raids: bandits you meet fight you turn by turn, with their friends close by.
+	loaded.go_to_town()
+	var b1 = _spawn_thief(loaded, loaded.player.global_position + Vector2(60, 0), 3)
+	var b2 = _spawn_thief(loaded, loaded.player.global_position + Vector2(90, 0), 3)
+	for bnd in [b1, b2]:
+		bnd.mode = "town"
+		bnd.main = loaded
+		bnd.town = loaded.town
+		bnd.battle_id = "bandit_scout"
+	loaded.battle_grace = 0.0
+	loaded.encounter_bandits(b1, false)
+	check(bt.active and bt.foes.size() == 2 and bt.foes[0]["id"] == "bandit_scout", "meeting a bandit fights it and those nearby")
+	for i in 30:
+		if not bt.active:
+			break
+		Game.party_hp["farmer"] = Game.stat("farmer", "hp")
+		bt.act({"type": "attack", "target": 0})
+	check(not b1.is_in_group("enemies") and not b2.is_in_group("enemies") and not loaded.townsfolk.raid_on(),
+		"beating the bandits drives them out of town")
+	await get_tree().process_frame
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

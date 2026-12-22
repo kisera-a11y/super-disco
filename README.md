@@ -79,7 +79,7 @@ Day 1 is a Monday. The fish shop is scenery for now.
 
 - **Hidden paths:** three paths are tucked out of sight. Each ends at a treasure chest that pays out once: behind the big oak west of Lila's cottage, behind the pines by the small steps, and in the nook past the wooden bridge. The two tree paths run under the trees' leaves, which hide you as you walk through.
 - **Town raids** are scripted events, never random. Each one in `TOWN_RAIDS` (`scripts/game_state.gd`) has a day (0 = only when the story sets it off), how many bandits come, which buildings they go for first, and its own warning and arrival lines. Story beats set them off with the `town_raid` effect, and other code can call `main.trigger_town_raid(event)`. Each happens once, and the farm isn't raided the same night. The two placeholder events (bandit scouts, and a gang after the inn and windmill) are both set off by the sample story.
-- **During a raid:** you're warned at 16:00. At 19:00 the bandits come in from the town's edges (the west road, the docks, the park, the hilltop and the east farm), find their way along the paths to their target (or the nearest standing building) and hack at its door until it's wrecked, then move on to the next. Drive them off with your weapons. Any still in town at the end of the night wreck one more building each on their way out. The shop, forge and castle are never attacked.
+- **During a raid:** you're warned at 16:00. At 19:00 the bandits come in from the town's edges (the west road, the docks, the park, the hilltop and the east farm), find their way along the paths to their target (or the nearest standing building) and hack at its door until it's wrecked, then move on to the next. Meeting a bandit (or hitting one) starts a turn-based battle against it and any bandits close by (see Battles). Beat them to drive them out of town. Any still in town at the end of the night wreck one more building each on their way out. The shop, forge and castle are never attacked.
 - **Rebuilding:** a wrecked building is darkened and can't be entered. Hammer it with the Build tool (6): the first blow pays half its wood, then keep hammering until it's back up. The town thanks you with gold.
 
 | Building | Rebuild wood | Hammer blows | Reward | Takes hits |
@@ -459,6 +459,68 @@ Ronan upgrades your farm tools on the forge's **Tools** tab: basic, then **Iron*
 
 - **Icons:** the iron and gold watering cans, the iron axe and mallet, and both scythes are from the seasons sheet; the others are the basic icon recoloured (`tools/slice_seasons.py`).
 
+## Battles
+
+Out in the wilds and during town raids, fights are turn-based, JRPG style.
+Touching a foe (or a bandit in town) switches to the battle screen; the world
+is paused until it's over. Raids on the farm are still fought live, as before.
+
+![A battle in the wilds](docs/battle_wilds.png)
+
+- **Each round** you pick a command, then everyone, foes included, acts in order of speed:
+  - **Attack** one foe (W/S or A/D to choose which).
+  - **Skill:** costs SP. Your weapon gives you one skill, and you always have **First Aid** (heals almost half your HP).
+  - **Item:** eat food from your basket: crops, eggs and milk heal HP, and milk, strawberries and tomatoes also give SP. The farm feeds the adventure.
+  - **Defend:** halve the damage you take this round (and block more often with a shield).
+  - **Run:** works more often the faster you are than the foes. Story battles can forbid it.
+- **First strike:** hit a foe with your weapon (or an arrow) before it touches you and you get a free round. If it catches you from behind, it gets one.
+- **Winning** pays experience and gold. Experience raises your **level**, which raises your HP, SP, attack, defence and speed.
+- **Gear counts:** your weapon adds attack and your shield adds defence and a chance to block (see the tables below).
+- **HP and SP** carry over between battles. Sleeping, the inn and the market's stew restore them.
+- **Losing is game over:** with you gone, there's no one left to stand up for the town. Load your last save or go back to the title.
+- **Controls:** W/S (d-pad) choose, E / Enter (A) picks, Esc (B) goes back. The mouse works too: point and click, right-click goes back.
+- **Your level** shows on the pause screen.
+
+| Weapon | Battle attack | Skill | SP | What it does |
+| --- | --- | --- | --- | --- |
+| Rusty Sword | +3 | Sweeping Slash | 4 | Hits every foe (0.8x) |
+| Dagger | +4 | Twin Strike | 3 | Two quick stabs (0.7x each) |
+| Steel Sword | +7 | Sweeping Slash | 4 | |
+| Spear | +8 | Pierce | 4 | 1.5x, ignores defence |
+| Bow | +6 | Arrow Rain | 4 | Hits every foe (0.7x) |
+| Battle Axe | +10 | Cleave | 5 | 1.9x on one foe |
+| Greatsword | +13 | Sweeping Slash | 4 | |
+
+| Shield | Battle defence | Block chance |
+| --- | --- | --- |
+| Blue Buckler | +2 | 8% |
+| Kite Shield | +4 | 12% |
+| Knight's Shield | +6 | 16% |
+| Warden's Shield | +8 | 20% |
+
+**The wilds:** follow the forest road off the bottom of the farm (south-east).
+Six groups of foes roam there: Thornlings, Mudlings and Dusk Crows. Beaten
+groups stay away until the next day. Walk back north to return to the farm.
+It's a stand-in area for trying the battles out; the story can gate it, and
+replace it, later.
+
+![The wilds](docs/wilds.png)
+
+**Town raids:** bandit scouts and bandits fight you in the town square. Each
+raid's `foe` (in `TOWN_RAIDS`) says which kind of bandit its raiders are.
+
+![Bandits in battle](docs/battle_town.png)
+
+**Party and comrades:** for now you fight alone, but the battle screen is
+built for a party of up to three. Comrades are defined in `COMRADES` in
+`scripts/battle_data.gd` (stats per level, skills, portrait), and a story
+beat adds one with the effect `"join": "<id>"`. There's a commented example.
+
+**Tuning:** foes, skills, food, gear bonuses and the experience curve are all
+plain data in `scripts/battle_data.gd`. The foe sprites are placeholders drawn
+by `tools/make_foe_sprites.py`; the bandits use Shade's sprite. The backdrop is
+a blurred picture of where the battle started.
+
 ## Weapons
 
 Bought at Ronan's Forge. Swords and axes swing in an arc in front of you, the
@@ -560,7 +622,12 @@ scripts/main.gd         world layout, clock, day/night, raids, buildings
 scripts/game_state.gd   autoload "Game": calendar, gold, inventory, crop data
 scripts/farm.gd         field grid: till / water / plant / harvest
 scripts/player.gd       farmer movement, tools, sword
-scripts/enemy.gd        hooded thief AI
+scripts/enemy.gd        hooded thief AI (farm raids live; town raids start battles)
+scripts/battle.gd       the turn-based battle screen
+scripts/battle_data.gd  party members, foes, skills, battle food and gear bonuses (edit me)
+scripts/game_over.gd    the game over screen, after losing a battle
+scripts/wilds.gd        the wilds: the first adventure area, and where its foes roam
+scripts/foe.gd          a foe walking about in the wilds
 scripts/interior.gd     building interiors: room art, walls, furniture, interaction spots
 scripts/player_frames.gd  generated by tools/slice_player.py: the farmer's frames and animations
 scripts/inventory_screen.gd  the inventory pages on the pause screen
@@ -594,6 +661,7 @@ art/source/             original art sheets (farm_sheet_* have real transparency
 tools/slice_sprites.py  regenerates assets/sprites from art/source
 tools/slice_player.py   cuts the farmer's frames from art/source/player_sheet.png
 tools/make_fish_sprites.py  placeholder fish sprites and the rod icon
+tools/make_foe_sprites.py   placeholder battle sprites for the wild foes
 tools/tool_frames.py  iron and gold copies of the farmer's tool frames
 tools/slice_seasons.py  cuts the four-season art from art/source/seasons_sheet.png
 tools/screenshot.tscn   renders a staged screenshot (needs a display)

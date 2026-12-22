@@ -14,7 +14,7 @@ func _physics_process(delta: float) -> void:
 	var step := direction * SPEED * delta
 	position += step
 	travelled += step.length()
-	for enemy in get_tree().get_nodes_in_group("enemies"):
+	for enemy in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("foes"):
 		if enemy.global_position.distance_to(global_position) < 18.0:
 			enemy.hit(damage, direction, knockback)
 			queue_free()

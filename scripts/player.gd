@@ -619,7 +619,7 @@ func attack() -> void:
 		arrow.position = position + facing * 14
 		get_parent().add_child(arrow)
 		return
-	for enemy in get_tree().get_nodes_in_group("enemies"):
+	for enemy in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("foes"):
 		var to: Vector2 = enemy.global_position - global_position
 		if to.length() > w["reach"] + 8.0:
 			continue

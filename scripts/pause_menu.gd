@@ -68,7 +68,10 @@ func _inventory_page(start_page := 0) -> void:
 
 func _main_page(text := "") -> void:
 	inventory.close()
-	menu.show_menu({"title": "Paused", "text": text if text != "" else Game.date_text() + "   " + Game.clock_text(),
+	var status := "%s   %s\nLv %d   HP %d/%d   SP %d/%d   Next level: %d XP" % [Game.date_text(), Game.clock_text(),
+		Game.levels["farmer"], Game.party_hp["farmer"], Game.stat("farmer", "hp"), Game.party_sp["farmer"],
+		Game.stat("farmer", "sp"), Game.xp_to_next("farmer")]
+	menu.show_menu({"title": "Paused", "text": text if text != "" else status,
 		"back": close, "options": [
 			{"label": "Resume", "action": close},
 			{"label": "Inventory", "action": _inventory_page.bind(0)},

@@ -18,7 +18,14 @@ const BIN_BASE := Vector2(52, 190)
 const BIN := Rect2(36, 162, 32, 26)
 const INTERACT_RANGE := 44.0
 ## Dirt roads: the lane past the house (east to the town road) and the road south.
-const PATHS := [Rect2(110, 198, 1810, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24)]
+const PATHS := [Rect2(110, 198, 1810, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24),
+	Rect2(1500, 1182, 24, 98)]
+## The farm's south edge opens onto the forest road to the wilds between these x.
+const SOUTH_EXIT := Vector2(1484, 1540)
+## The wilds: the first adventure area, where foes start turn-based battles.
+const WILDS_ORIGIN := Vector2(2600, 1700)
+const WildsScript := preload("res://scripts/wilds.gd")
+const BattleScript := preload("res://scripts/battle.gd")
 ## The farm's east edge opens onto the road to town between these heights.
 const FARM_EXIT := Vector2(170, 250)
 
@@ -90,6 +97,12 @@ var doors := {"house": DOOR, "shop": TOWN_ORIGIN + TownLayout.DOORS["shop"],
 	"smithy": TOWN_ORIGIN + TownLayout.DOORS["smithy"], "castle": TOWN_ORIGIN + TownLayout.DOORS["castle"]}
 ## "outside" or the name of the building the player is in.
 var location := "outside"
+var wilds: Node2D
+var battle: CanvasLayer
+## Seconds after running from a battle when touching foes doesn't start another.
+var battle_grace := 0.0
+## The foes or bandits out in the world that the battle on screen is with.
+var battle_nodes: Array = []
 var rested_today := false
 var rng := RandomNumberGenerator.new()
 ## This season's grass (loaded outside _draw so it's ready to draw), drawn by
@@ -178,6 +191,9 @@ func _ready() -> void:
 	hud.dialogue.closed.connect(func(): player.frozen = false)
 	hud.livestock_menu.animals_changed.connect(_refresh_animals)
 	hud.pause_menu.main = self
+	battle = BattleScript.new()
+	add_child(battle)
+	battle.finished.connect(_on_battle_finished)
 
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
@@ -203,7 +219,8 @@ func _build_world() -> void:
 	var h := MAP_SIZE.y * TILE
 	# Tree line around the edges blocks movement.
 	_add_wall(Rect2(0, 0, w, TILE))
-	_add_wall(Rect2(0, h - TILE, w, TILE))
+	_add_wall(Rect2(0, h - TILE, SOUTH_EXIT.x, TILE))
+	_add_wall(Rect2(SOUTH_EXIT.y, h - TILE, w - SOUTH_EXIT.y, TILE))
 	_add_wall(Rect2(0, 0, TILE, h))
 	# The east edge has a gap where the road leaves for town.
 	_add_wall(Rect2(w - TILE, 0, TILE, FARM_EXIT.x))
@@ -234,7 +251,8 @@ func _build_world() -> void:
 		x += 40
 	x = 20
 	while x < w:
-		_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, h))
+		if x < SOUTH_EXIT.x - 24 or x > SOUTH_EXIT.y + 20:
+			_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, h))
 		x += 44
 	var y := 80
 	while y < h:
@@ -247,6 +265,9 @@ func _build_world() -> void:
 	_place("signboard", Vector2(1860, 196))
 	_build_town()
 	_build_props()
+	wilds = WildsScript.new()
+	add_child(wilds)
+	wilds.setup(self)
 
 
 ## The new land: east meadows and the rocky rise (north-east), the forest
@@ -480,11 +501,16 @@ func _build_interiors() -> void:
 		i += 1
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	battle_grace = maxf(battle_grace - delta, 0.0)
 	if location == "outside" and player.global_position.x > MAP_SIZE.x * TILE - 12:
 		go_to_town()
+	elif location == "outside" and player.global_position.y > MAP_SIZE.y * TILE - 12:
+		go_to_wilds()
 	elif location == "town" and player.global_position.x < TOWN_ORIGIN.x + 12:
 		go_to_farm()
+	elif location == "wilds" and wilds.is_exiting(player.global_position):
+		leave_wilds()
 	if outdoors():
 		if Input.is_action_pressed("move_up"):
 			for key in doors:
@@ -496,9 +522,35 @@ func _physics_process(_delta: float) -> void:
 	_follow_player(false)
 
 
-## True on the farm or in town (not inside a building).
+## True on the farm, in town or in the wilds (not inside a building).
 func outdoors() -> bool:
-	return location == "outside" or location == "town"
+	return location == "outside" or location == "town" or location == "wilds"
+
+
+## Walks down the forest road off the farm's south edge into the wilds.
+func go_to_wilds() -> void:
+	location = "wilds"
+	player.area = "wilds"
+	player.global_position = WILDS_ORIGIN + WildsScript.ENTRY
+	player.facing = Vector2.DOWN
+	player.knockback = Vector2.ZERO
+	_follow_player(true)
+	camera.reset_smoothing()
+	wilds.spawn_foes()
+	Game.notify("The Wilds. Watch out: touching a foe starts a battle!")
+
+
+## Back up the forest road to the farm.
+func leave_wilds() -> void:
+	wilds.clear_foes()
+	location = "outside"
+	player.area = "farm"
+	player.global_position = Vector2((SOUTH_EXIT.x + SOUTH_EXIT.y) / 2.0, MAP_SIZE.y * TILE - 44)
+	player.facing = Vector2.UP
+	player.knockback = Vector2.ZERO
+	_follow_player(true)
+	camera.reset_smoothing()
+	Game.notify("Your farm")
 
 
 ## Walks off the farm's east road into town (a horse you're riding comes too).
@@ -537,6 +589,9 @@ func _follow_player(snap: bool) -> void:
 	if location == "town":
 		top_left = TOWN_ORIGIN
 		size = TownLayout.SIZE
+	elif location == "wilds":
+		top_left = WILDS_ORIGIN
+		size = WildsScript.SIZE
 	var want := player.global_position - VIEW / 2.0
 	want.x = clampf(want.x, top_left.x, top_left.x + size.x - VIEW.x)
 	want.y = clampf(want.y, top_left.y - HUD_TOP, top_left.y + size.y - VIEW.y + HUD_BOTTOM)
@@ -781,6 +836,8 @@ func _start_town_raid() -> void:
 		bandit.max_hp = town_raid["hp"] if town_raid["hp"] > 0 else 3 + int((Game.day - 1) / 4.0)
 		bandit.targets = town_raid["targets"]
 		bandit.town = town
+		bandit.main = self
+		bandit.battle_id = town_raid.get("foe", "bandit")
 		world.add_child(bandit)
 	Game.notify(town_raid["arrive"])
 
@@ -1179,6 +1236,8 @@ func apply_story_effects(effects: Dictionary) -> String:
 			reward[key] = effects[key]
 	if not reward.is_empty():
 		shown.append(_give_reward(reward))
+	if effects.has("join") and Game.join_party(effects["join"]):
+		shown.append("%s joins your party!" % Game.member_name(effects["join"]))
 	if effects.has("objective"):
 		Game.objective = effects["objective"]
 		if Game.objective != "":
@@ -1246,6 +1305,7 @@ func _give_reward(reward: Dictionary) -> String:
 			got.append("%d %s" % [reward[res], res])
 	if reward.get("heal", false):
 		Game.health = Game.max_health
+		Game.restore_party()
 		got.append("your health restored")
 	if reward.has("seeds"):
 		for crop in reward["seeds"]:
@@ -1275,13 +1335,14 @@ func _give_reward(reward: Dictionary) -> String:
 
 ## Pay to rest in one of the inn's beds: health restored (the day goes on).
 func _rest_at_inn() -> void:
-	if Game.health >= Game.max_health:
+	if Game.health >= Game.max_health and party_rested():
 		Game.notify("You're not tired. Come back when you need a rest (%dG)." % INN_PRICE)
 	elif Game.gold < INN_PRICE:
 		Game.notify("A rest at the inn costs %dG (you have %dG)." % [INN_PRICE, Game.gold])
 	else:
 		Game.gold -= INN_PRICE
 		Game.health = Game.max_health
+		Game.restore_party()
 		player.play_action("sit", 1.0)
 		Game.notify("You rest in a soft inn bed. Health restored! (-%dG)" % INN_PRICE)
 
@@ -1348,6 +1409,9 @@ func _end_day(reason: String, autosave := false) -> void:
 	Game.day += 1
 	Game.minutes = Game.DAY_START
 	Game.health = Game.max_health
+	Game.restore_party()
+	Game.foes_beaten.clear()
+	wilds.clear_foes()
 	var earned := Game.shipped_value
 	Game.gold += earned
 	Game.shipped_total += earned
@@ -1413,8 +1477,101 @@ func _tree_spot_blocked(spot: Vector2) -> bool:
 
 func _draw_grass() -> void:
 	grass_layer.draw_texture_rect(grass_tex, Rect2(Vector2.ZERO, Vector2(MAP_SIZE) * TILE), true)
+	grass_layer.draw_texture_rect(grass_tex, Rect2(WILDS_ORIGIN, WildsScript.SIZE), true)
 
 
 func _draw_roads(layer: Node2D) -> void:
 	for path in PATHS:
 		layer.draw_texture_rect(DIRT, path, true)
+	for path in WildsScript.PATHS:
+		layer.draw_texture_rect(DIRT, Rect2(WILDS_ORIGIN + path.position, path.size), true)
+
+
+# ---------------------------------------------------------------- battles
+
+## True if everyone in the party has full HP and SP.
+func party_rested() -> bool:
+	for m in Game.party:
+		if int(Game.party_hp[m]) < Game.stat(m, "hp") or int(Game.party_sp[m]) < Game.stat(m, "sp"):
+			return false
+	return true
+
+
+## Opens the turn-based battle screen against `foe_ids`, fought by `nodes`
+## out in the world (they go when you win). opts: see battle.gd's start().
+## Returns false if a battle can't start right now.
+func start_battle(foe_ids: Array, opts := {}, nodes: Array = []) -> bool:
+	if battle.active or battle_grace > 0.0 or hud.menu_open():
+		return false
+	player.stop_fishing()
+	player.knockback = Vector2.ZERO
+	player.velocity = Vector2.ZERO
+	battle_nodes = nodes
+	var o := opts.duplicate()
+	if not o.has("backdrop"):
+		o["backdrop"] = _snapshot()
+	battle.start(foe_ids, o)
+	return true
+
+
+## A foe in the wilds touched you, or you hit it (first_strike).
+## behind: it reached you from behind (it gets a free round).
+func encounter_foe(foe: Node, first_strike: bool, behind: bool) -> void:
+	if foe.is_queued_for_deletion():
+		return
+	var group: Array = foe.group if not foe.group.is_empty() else [foe.kind]
+	start_battle(group, {"first_strike": first_strike, "ambush": behind}, [foe])
+
+
+## A town-raid bandit and the bandits near it (up to four) fight you.
+func encounter_bandits(bandit: Node, first_strike: bool) -> void:
+	if bandit.is_queued_for_deletion():
+		return
+	var group: Array = [bandit]
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e != bandit and e.mode == "town" and e.stun <= 0.0 and group.size() < 4 \
+				and e.global_position.distance_to(bandit.global_position) < 150.0:
+			group.append(e)
+	var ids: Array = []
+	for b in group:
+		ids.append(b.battle_id)
+	var intro := "Bandits block your way!" if group.size() > 1 else "A %s blocks your way!" % \
+		Game.BattleData.FOES[ids[0]]["name"]
+	start_battle(ids, {"first_strike": first_strike, "intro": intro}, group)
+
+
+func _on_battle_finished(result: String) -> void:
+	var nodes := battle_nodes
+	battle_nodes = []
+	match result:
+		"win":
+			for n in nodes:
+				if is_instance_valid(n):
+					if n.get("spawn_index") != null and n.spawn_index >= 0:
+						Game.foes_beaten.append(n.spawn_index)
+					n.remove_from_group("enemies")
+					n.remove_from_group("foes")
+					n.queue_free()
+			player.invulnerable = 1.0
+			battle_grace = 0.5
+		"run":
+			battle_grace = 2.0
+			player.invulnerable = 2.0
+			for n in nodes:
+				if is_instance_valid(n):
+					n.daze(3.0, player.global_position)
+
+
+## The screen as it is now, zoomed in on the middle and blurred, for the
+## battle's backdrop.
+func _snapshot() -> Texture2D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return null
+	var scale_f := float(img.get_width()) / VIEW.x
+	var r := Rect2i(Vector2i(Vector2(200, 130) * scale_f), Vector2i(Vector2(560, 373) * scale_f))
+	var region := img.get_region(r)
+	region.resize(maxi(region.get_width() / 8, 1), maxi(region.get_height() / 8, 1), Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(region)

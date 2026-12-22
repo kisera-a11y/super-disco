@@ -9,6 +9,7 @@ extends Node
 ##      [SHOT_FISH=wait|bite|reel (fishing at the farm pond)] [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points [SHOT_HEART=lila_2 SHOT_PAGE=n]] | map (whole town) | raid (bandits, a wrecked cottage)] \
+##      [SHOT_WILDS=1 (the wilds, foes about)] [SHOT_BATTLE=wilds|target|skill|item|win|town (the battle screen)] \
 ##      godot --path . res://tools/screenshot.tscn
 
 func _ready() -> void:
@@ -352,6 +353,64 @@ func _ready() -> void:
 		if OS.get_environment("SHOT_PAUSE") == "delete":
 			main.hud.pause_menu.menu.choose_label("Delete a save")
 			main.hud.pause_menu.menu.choose_label("Slot 1")
+	var wilds_shot := OS.get_environment("SHOT_WILDS") != ""
+	var battle_shot := OS.get_environment("SHOT_BATTLE")
+	if wilds_shot or battle_shot in ["wilds", "target", "skill", "item", "win"]:
+		# The wilds, standing on the road in, with today's foes about.
+		main.go_to_wilds()
+		main.hud.dialogue.close()
+		main.player.global_position = main.WILDS_ORIGIN + Vector2(800, 380)
+		main.wilds.foes[5].global_position = main.WILDS_ORIGIN + Vector2(870, 440)
+		main.wilds.foes[0].global_position = main.WILDS_ORIGIN + Vector2(690, 300)
+		for f in main.wilds.foes:
+			f.set_physics_process(false)
+		for i in 3:
+			await get_tree().physics_frame
+		main._follow_player(true)
+		main.camera.reset_smoothing()
+	if battle_shot != "":
+		# SHOT_BATTLE=wilds|target|skill|item|win (a fight in the wilds) or town
+		# (bandits, during a raid).
+		Game.levels["farmer"] = 3
+		Game.xp["farmer"] = 80
+		Game.weapon = "steel_sword"
+		Game.shield = "kite"
+		Game.restore_party()
+		Game.party_hp["farmer"] = Game.stat("farmer", "hp") - 9
+		Game.produce["turnip"] = 3
+		Game.produce["egg"] = 2
+		Game.produce["milk"] = 1
+		if battle_shot == "town":
+			main.go_to_town()
+			main.hud.dialogue.close()
+			main.player.global_position = main.TOWN_ORIGIN + Vector2(900, 700)
+			for i in 3:
+				await get_tree().physics_frame
+			main._follow_player(true)
+			main.camera.reset_smoothing()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bt = main.battle
+		bt.rng.seed = 4
+		var group: Array = ["bandit_scout", "bandit", "bandit_scout"] if battle_shot == "town" else ["thornling", "mudling", "dusk_crow"]
+		main.start_battle(group)
+		await get_tree().create_timer(1.3).timeout
+		match battle_shot:
+			"target":
+				bt._confirm()
+				bt._move(1)
+			"skill":
+				bt.cmd_index = 1
+				bt._confirm()
+			"item":
+				bt.cmd_index = 2
+				bt._confirm()
+				bt._move(1)
+			"win":
+				for f in bt.foes:
+					f["hp"] = 1
+				bt.act({"type": "skill", "skill": "sweep"})
+				await get_tree().create_timer(9.0).timeout
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

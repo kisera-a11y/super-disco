@@ -45,6 +45,12 @@ var heading := Vector2.DOWN
 var anim_time := 0.0
 var sprite: Sprite2D
 var circle: CircleShape2D
+## Town raids: the game (bandits start a turn-based battle when they meet you),
+## which foe they are in battle (BattleData.FOES), and how long they stay
+## dazed after you run from one.
+var main: Node = null
+var battle_id := "bandit"
+var stun := 0.0
 
 
 func _ready() -> void:
@@ -68,6 +74,11 @@ func _physics_process(delta: float) -> void:
 	anim_time += delta
 
 	if mode == "town":
+		if stun > 0.0:
+			stun -= delta
+			sprite.visible = int(stun * 10.0) % 2 == 0
+			return
+		sprite.visible = true
 		_town_behaviour(delta)
 		return
 	if target_cell == null or not farm.has_crop(target_cell):
@@ -140,7 +151,10 @@ func _town_behaviour(delta: float) -> void:
 	if moving:
 		_hack_fences(delta)
 	if _can_chase() and global_position.distance_to(player.global_position) < 20.0:
-		player.hurt(1, global_position, self)
+		if main:
+			main.encounter_bandits(self, false)
+		else:
+			player.hurt(1, global_position, self)
 	_update_sprite(moving)
 	queue_redraw()
 
@@ -213,7 +227,18 @@ func shoved(force: Vector2) -> void:
 	steal_timer = 0.0
 
 
+## Dazed for `seconds` (after you run from a battle) and pushed away from `from`.
+func daze(seconds: float, from: Vector2) -> void:
+	stun = seconds
+	global_position += (global_position - from).normalized() * 24.0
+
+
 func hit(damage: int, direction: Vector2, knock := 380.0) -> void:
+	# In town, striking a bandit starts a battle (with your free round).
+	if mode == "town" and main:
+		if stun <= 0.0:
+			main.encounter_bandits(self, true)
+		return
 	hp -= damage
 	flash = 0.15
 	knockback = direction * knock

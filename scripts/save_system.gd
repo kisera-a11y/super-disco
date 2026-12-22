@@ -203,13 +203,15 @@ static func restore(main: Node, data: Dictionary) -> void:
 	var player: Node2D = main.player
 	player.tool = p["tool"]
 	var location: String = m["location"]
-	if location == "outside" or location == "town":
+	if location == "outside" or location == "town" or location == "wilds":
 		main.location = location
 		player.indoors = false
 		player.area = p["area"]
 		player.global_position = p["position"]
 		main._follow_player(true)
 		main.camera.reset_smoothing()
+		if location == "wilds":
+			main.wilds.spawn_foes()
 	else:
 		main._enter(location, false)
 		player.global_position = p["position"]

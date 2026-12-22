@@ -223,17 +223,21 @@ const STUMP_WOOD := 1
 ## `day`, or with day 0, only when a story beat (story_data.gd, effect
 ## "town_raid") or other code calls main.trigger_town_raid with it.
 ##   bandits: how many come.  hp: their health (0 = the usual for that day).
+##   foe: what they are in the turn-based battle you fight when you meet them
+##   (a key of BattleData.FOES in battle_data.gd).
 ##   targets: buildings they go for first (empty = whatever's nearest).
 ##   warning: said at 16:00.  arrive: said when they turn up at 19:00.
 ## Placeholder events, both set off by the sample story.
 const TOWN_RAIDS := [
-	{"id": "bandit_scouts", "day": 0, "bandits": 2, "hp": 0, "targets": [],
+	{"id": "bandit_scouts", "day": 0, "bandits": 2, "hp": 0, "targets": [], "foe": "bandit_scout",
 		"warning": "A messenger runs up: bandit scouts were seen on the road. They'll test the town tonight!",
 		"arrive": "Bandit scouts are prowling the town! Drive them off before they wreck the houses!"},
-	{"id": "bandit_gang", "day": 0, "bandits": 4, "hp": 0, "targets": ["inn", "windmill"],
+	{"id": "bandit_gang", "day": 0, "bandits": 4, "hp": 0, "targets": ["inn", "windmill"], "foe": "bandit",
 		"warning": "Ronan sends word: a bandit gang is coming for the inn and the windmill tonight!",
 		"arrive": "The bandit gang is in town, heading for the inn and the windmill!"},
 ]
+
+const BattleData := preload("res://scripts/battle_data.gd")
 
 const DAY_START := 6 * 60
 const DAY_END := 24 * 60
@@ -299,6 +303,16 @@ var objective := ""
 var shipped_total := 0
 ## Town raid events driven off before the night was out.
 var raids_beaten: Array[String] = []
+## Turn-based battles: who's in your party (ids in BattleData.COMRADES), their
+## levels and experience, and the HP and SP they have left (restored by a
+## night's sleep or the inn).
+var party: Array[String] = ["farmer"]
+var levels := {"farmer": 1}
+var xp := {"farmer": 0}
+var party_hp := {"farmer": 28}
+var party_sp := {"farmer": 8}
+## Wild foes beaten today (their spawn numbers): they're back tomorrow.
+var foes_beaten: Array[int] = []
 
 
 ## Everything about the player's progress that goes into a save file.
@@ -306,7 +320,8 @@ const SAVED_VARS := ["day", "minutes", "gold", "max_health", "health", "selected
 	"weapon", "owned_weapons", "shield", "owned_shields", "wood", "stone", "build_item", "house_level",
 	"animals", "next_animal_id", "fodder", "incubating", "shipped_value", "events_done", "last_town_raid_day",
 	"friendship", "talked_today", "gifted_today", "met", "heart_events_done", "heart_event_today",
-	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught", "tool_levels"]
+	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught", "tool_levels",
+	"party", "levels", "xp", "party_hp", "party_sp", "foes_beaten"]
 
 ## The save slot being played (1-3; 0 = none, e.g. when the game scene is run
 ## on its own). Saves go here.
@@ -332,6 +347,93 @@ func _ready() -> void:
 	apply_face_buttons()
 	for v in SAVED_VARS:
 		_defaults[v] = _copy(get(v))
+
+
+## ---- Battle stats ----
+
+## A party member's stat (hp, sp, atk, def, spd) at their level, with gear.
+func stat(member: String, key: String) -> int:
+	var c: Dictionary = BattleData.COMRADES[member]
+	var lv := int(levels.get(member, 1))
+	var base: Array = c[key]
+	var value := int(base[0]) + int(base[1]) * (lv - 1)
+	if c.get("gear", false):
+		if key == "atk":
+			value += int(BattleData.WEAPON_ATTACK.get(weapon, 0))
+		elif key == "def" and shield != "":
+			value += int(BattleData.SHIELD_DEFENCE.get(shield, 0))
+	return value
+
+
+## Chance a member's shield blocks a blow outright.
+func block_chance(member: String) -> float:
+	if not BattleData.COMRADES[member].get("gear", false) or shield == "":
+		return 0.0
+	return float(BattleData.SHIELD_BLOCK.get(shield, 0.0))
+
+
+## A member's skills (the weapon skill swapped for the equipped weapon's).
+func skills_of(member: String) -> Array[String]:
+	var out: Array[String] = []
+	for s in BattleData.COMRADES[member]["skills"]:
+		out.append(BattleData.WEAPON_SKILLS.get(weapon, "sweep") if s == "weapon" else s)
+	return out
+
+
+## Adds experience. Returns a line per level gained ("" if none).
+func gain_xp(member: String, amount: int) -> Array[String]:
+	var lines: Array[String] = []
+	xp[member] = int(xp.get(member, 0)) + amount
+	while int(levels[member]) < BattleData.MAX_LEVEL and xp[member] >= BattleData.xp_for_level(int(levels[member]) + 1):
+		var old_hp := stat(member, "hp")
+		var old_sp := stat(member, "sp")
+		levels[member] = int(levels[member]) + 1
+		# A level up gives the new HP and SP straight away.
+		party_hp[member] = int(party_hp[member]) + stat(member, "hp") - old_hp
+		party_sp[member] = int(party_sp[member]) + stat(member, "sp") - old_sp
+		lines.append("%s reached level %d!" % [member_name(member), levels[member]])
+	return lines
+
+
+func member_name(member: String) -> String:
+	return BattleData.COMRADES[member]["name"]
+
+
+## Experience still needed for a member's next level (0 at the top).
+func xp_to_next(member: String) -> int:
+	var lv := int(levels[member])
+	if lv >= BattleData.MAX_LEVEL:
+		return 0
+	return BattleData.xp_for_level(lv + 1) - int(xp[member])
+
+
+## Everyone back to full HP and SP.
+func restore_party() -> void:
+	for m in party:
+		party_hp[m] = stat(m, "hp")
+		party_sp[m] = stat(m, "sp")
+
+
+## A story comrade joins (at the farmer's level if they're new).
+func join_party(member: String) -> bool:
+	if member in party or not BattleData.COMRADES.has(member):
+		return false
+	party.append(member)
+	if not levels.has(member):
+		levels[member] = levels["farmer"]
+		xp[member] = BattleData.xp_for_level(int(levels[member]))
+	party_hp[member] = stat(member, "hp")
+	party_sp[member] = stat(member, "sp")
+	return true
+
+
+## A short status line for the pause menu.
+func party_status() -> String:
+	var parts: Array[String] = []
+	for m in party:
+		parts.append("%s  Lv %d  HP %d/%d  SP %d/%d" % [member_name(m), levels[m], party_hp[m], stat(m, "hp"),
+			party_sp[m], stat(m, "sp")])
+	return "\n".join(parts) + "\nNext level in %d XP" % xp_to_next("farmer")
 
 
 func tool_level(tool_id: String) -> int:
