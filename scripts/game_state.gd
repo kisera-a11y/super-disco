@@ -332,6 +332,8 @@ func setup_input() -> void:
 		"cycle_weapon": [KEY_R],
 		"block": [KEY_SHIFT, KEY_L],
 		"ride": [KEY_F],
+		"run": [KEY_C],
+		"roll": [KEY_V],
 		"menu": [KEY_ESCAPE, KEY_P],
 	}
 	for action in bindings:

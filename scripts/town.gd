@@ -251,6 +251,7 @@ func interact(pos: Vector2) -> bool:
 
 func open_chest(id: String) -> void:
 	Game.flags.append("chest_" + id)
+	main.player.play_action("open", 0.5)
 	var got: String = main._give_reward(TREASURE[id])
 	refresh()
 	Game.notify("A hidden chest! " + got)

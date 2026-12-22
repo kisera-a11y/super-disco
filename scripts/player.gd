@@ -15,37 +15,24 @@ const SPEED := 140.0
 const BLOCK_SPEED := 0.5
 ## Movement speed multiplier on horseback.
 const RIDE_SPEED := 2.0
-const HORSE_TEX := preload("res://assets/sprites/animal_horse.png")
-const WALK_FPS := 8.0
+## Movement speed multiplier while running (hold C).
+const RUN_SPEED := 1.6
+## Dodge roll (V): how long, how fast, and how soon you can roll again.
+const ROLL_TIME := 0.35
+const ROLL_SPEED := 2.4
+const ROLL_COOLDOWN := 0.7
+## A melee swing within this long of the last one carries the combo on.
+const COMBO_WINDOW := 0.45
+const HURT_TIME := 0.3
 const ArrowScript := preload("res://scripts/arrow.gd")
-const PoseData := preload("res://scripts/pose_data.gd")
-const HOE_TEX := preload("res://assets/sprites/tool_hoe.png")
-const CAN_TEX := preload("res://assets/sprites/tool_can.png")
-const AXE_TEX := preload("res://assets/sprites/tool_axe.png")
-const HAMMER_TEX := preload("res://assets/sprites/tool_mallet.png")
-## Placeholder art (drawn by tools/slice_sprites.py) until the real mallet arrives.
-const MALLET_TEX := preload("res://assets/sprites/tool_mallet.png")
-const SCYTHE_TEX := preload("res://assets/sprites/tool_scythe.png")
-## Action poses (from the weapon mockups); see tools/slice_sprites.py.
-const POSE_TEX := {
-	"pose_side_attack": preload("res://assets/sprites/pose_side_attack.png"),
-	"pose_down_attack": preload("res://assets/sprites/pose_down_attack.png"),
-	"pose_up": preload("res://assets/sprites/pose_up.png"),
-	"pose_block": preload("res://assets/sprites/pose_block.png"),
-	"pose_bow_side": preload("res://assets/sprites/pose_bow_side.png"),
-}
-
-const TEX := {
-	"down": preload("res://assets/sprites/player_down.png"),
-	"up": preload("res://assets/sprites/player_up.png"),
-	"side": preload("res://assets/sprites/player_side.png"),
-	"walk_down": preload("res://assets/sprites/player_walk_down.png"),
-	"walk_side": [
-		preload("res://assets/sprites/player_walk_side1.png"),
-		preload("res://assets/sprites/player_walk_side2.png"),
-		preload("res://assets/sprites/player_walk_side3.png"),
-	],
-}
+## Every animation frame cut from the character sheet, and where his feet are
+## in each (see tools/slice_player.py).
+const Frames := preload("res://scripts/player_frames.gd")
+## Where his feet are, from the body's position (the collision circle's bottom).
+const FEET := Vector2(0, 13)
+## Tool and weapon actions: which animation each plays.
+const SWING_ANIMS := {"hoe": "hoe", "water": "water", "axe": "axe", "mallet": "pickaxe",
+	"scythe": "scythe", "hammer": "hammer", "thrust": "thrust", "bow": "bow"}
 
 var farm: Node2D
 ## Set by main: the fence manager and the choppable-tree manager.
@@ -63,8 +50,30 @@ var swing_time := 0.0
 var swing_total := 0.2
 var swing_kind := "slash"
 var swing_arc := 1.0
+## The animation the current swing plays.
+var swing_anim := ""
+## Melee combo: 0, 1, 2 (the third swing is a spin that hits all round).
+var combo := 0
+var combo_clock := 0.0
 var invulnerable := 0.0
 var walk_time := 0.0
+## Running (hold C) and the dodge roll (V).
+var running := false
+var roll_time := 0.0
+var roll_dir := Vector2.DOWN
+var roll_cooldown := 0.0
+## Flinching from a hit.
+var hurt_time := 0.0
+## A short action played by the game (using something, opening a chest...).
+var one_shot := ""
+var one_shot_time := 0.0
+var one_shot_total := 0.0
+## Getting down off the horse.
+var dismount_time := 0.0
+## The animation and frame showing now.
+var anim := "idle_down"
+var anim_frame := ""
+var anim_clock := 0.0
 ## True while inside a building (raiders can't reach you there).
 var indoors := false
 ## Which outdoor area the farmer is in: "farm" or "town".
@@ -78,16 +87,16 @@ var rng := RandomNumberGenerator.new()
 var sprite: Sprite2D
 ## The horse you're riding (one of Game.animals), or {} on foot.
 var mount: Dictionary = {}
-var mount_sprite: Sprite2D
-## Last horizontal direction (1 right, -1 left): the horse art is side-on only.
+## Which way he last moved sideways (1 right, -1 left): the sheet's frames all
+## face sideways or three-quarter, so this picks which way they're mirrored.
 var ride_side := 1.0
-var weapon_sprite: Sprite2D
 var shield_sprite: Sprite2D
-## Current action pose ("" while walking/standing) and the hand's local position.
-var pose := ""
+## Where the shield is held (local), while blocking.
+var shield_pos := Vector2.ZERO
 var hand_pos := Vector2(0, -12)
-## Where the watering can is pouring, relative to the farmer.
+## Where the watering can pours (local), for the droplets.
 var pour_target := Vector2.ZERO
+var tex_cache := {}
 
 
 func _ready() -> void:
@@ -100,15 +109,9 @@ func _ready() -> void:
 	shape.shape = circle
 	shape.position = Vector2(0, 4)
 	add_child(shape)
-	mount_sprite = Sprite2D.new()
-	mount_sprite.texture = HORSE_TEX
-	mount_sprite.visible = false
-	add_child(mount_sprite)
 	sprite = Sprite2D.new()
+	sprite.centered = false
 	add_child(sprite)
-	weapon_sprite = Sprite2D.new()
-	weapon_sprite.visible = false
-	add_child(weapon_sprite)
 	shield_sprite = Sprite2D.new()
 	shield_sprite.visible = false
 	add_child(shield_sprite)
@@ -130,8 +133,12 @@ func _physics_process(delta: float) -> void:
 			facing = Vector2(0, signf(dir.y))
 	if dir.x != 0.0:
 		ride_side = signf(dir.x)
-	var speed_mult := RIDE_SPEED if riding() else (BLOCK_SPEED if blocking else 1.0)
+	running = not frozen and dir != Vector2.ZERO and not blocking and not riding() \
+		and Input.is_action_pressed("run")
+	var speed_mult := RIDE_SPEED if riding() else (BLOCK_SPEED if blocking else (RUN_SPEED if running else 1.0))
 	velocity = dir * SPEED * speed_mult + knockback
+	if roll_time > 0.0:
+		velocity = roll_dir * SPEED * ROLL_SPEED + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 900 * delta)
 	move_and_slide()
 
@@ -139,6 +146,13 @@ func _physics_process(delta: float) -> void:
 	swing_time = maxf(swing_time - delta, 0.0)
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	block_flash = maxf(block_flash - delta, 0.0)
+	roll_time = maxf(roll_time - delta, 0.0)
+	roll_cooldown = maxf(roll_cooldown - delta, 0.0)
+	hurt_time = maxf(hurt_time - delta, 0.0)
+	one_shot_time = maxf(one_shot_time - delta, 0.0)
+	dismount_time = maxf(dismount_time - delta, 0.0)
+	combo_clock = maxf(combo_clock - delta, 0.0)
+	anim_clock += delta
 
 	if not frozen:
 		_handle_actions()
@@ -158,7 +172,6 @@ func _physics_process(delta: float) -> void:
 			construction.hide_ghost()
 	walk_time = walk_time + delta if dir != Vector2.ZERO else 0.0
 	_update_sprite(dir != Vector2.ZERO)
-	_update_weapon()
 	_update_shield()
 	queue_redraw()
 
@@ -182,6 +195,8 @@ func _handle_actions() -> void:
 		Game.notify("You don't have a shield yet. Ronan sells them at the forge.")
 	if Input.is_action_just_pressed("ride"):
 		ride_requested.emit()
+	if Input.is_action_just_pressed("roll"):
+		roll(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if Input.is_action_just_pressed("use") and action_cooldown <= 0.0 and not blocking:
 		if riding():
 			Game.notify("Get off the horse (F) to use your tools.")
@@ -201,6 +216,7 @@ func get_on(horse: Dictionary) -> void:
 	horse["petted"] = true
 	blocking = false
 	swing_time = 0.0
+	roll_time = 0.0
 	_update_sprite(false)
 
 
@@ -208,58 +224,105 @@ func get_on(horse: Dictionary) -> void:
 func get_off() -> Dictionary:
 	var horse := mount
 	mount = {}
-	mount_sprite.visible = false
+	if not horse.is_empty():
+		dismount_time = 0.3
 	_update_sprite(false)
 	return horse
 
 
-## The action pose for what the farmer is doing right now, or "".
-func current_pose() -> String:
-	if blocking:
-		return "pose_up" if facing == Vector2.UP else "pose_block"
+## Dodge roll along `dir` (or the way you're facing): quick, and nothing can
+## hit you while rolling. Returns false if you can't roll right now.
+func roll(dir: Vector2) -> bool:
+	if riding() or blocking or swing_time > 0.0 or roll_cooldown > 0.0 or roll_time > 0.0:
+		return false
+	roll_dir = dir.normalized() if dir != Vector2.ZERO else facing
+	if roll_dir.x != 0.0:
+		ride_side = signf(roll_dir.x)
+	roll_time = ROLL_TIME
+	roll_cooldown = ROLL_COOLDOWN
+	return true
+
+
+## Plays a short action animation (see player_frames.gd ANIMS) for `duration`.
+func play_action(name: String, duration: float) -> void:
+	one_shot = name
+	one_shot_time = duration
+	one_shot_total = duration
+	anim_clock = 0.0
+
+
+## "down", "up" or "side": which of the sheet's views he's seen from.
+func view() -> String:
+	if facing.x != 0.0:
+		return "side"
+	return "up" if facing == Vector2.UP else "down"
+
+
+## The animation he should be showing now.
+func current_anim(moving: bool) -> String:
+	if riding():
+		return "ride" if moving else "ride_still"
+	if dismount_time > 0.0:
+		return "dismount"
+	if roll_time > 0.0:
+		return "roll"
 	if swing_time > 0.0:
-		if facing == Vector2.UP:
-			return "pose_up"
-		if facing == Vector2.DOWN:
-			return "pose_down_attack"
-		return "pose_bow_side" if swing_kind == "bow" else "pose_side_attack"
-	return ""
+		return swing_anim
+	if hurt_time > 0.0:
+		return "hurt"
+	if one_shot_time > 0.0:
+		return one_shot
+	if moving and not blocking:
+		return ("run_" if running else "walk_") + view()
+	return "idle_" + view()
+
+
+## How far through the current action (0..1), for animations spread over it.
+func _action_progress(name: String) -> float:
+	if name == "roll":
+		return 1.0 - roll_time / ROLL_TIME
+	if name == "dismount":
+		return 1.0 - dismount_time / 0.3
+	if name == swing_anim and swing_time > 0.0:
+		return 1.0 - swing_time / swing_total
+	if name == one_shot and one_shot_total > 0.0:
+		return 1.0 - one_shot_time / one_shot_total
+	return 0.0
 
 
 func _update_sprite(moving: bool) -> void:
-	if riding():
-		_update_riding(moving)
-		return
-	var frame := int(walk_time * WALK_FPS)
-	var tex: Texture2D
-	var bob := 0.0
-	pose = current_pose()
-	if pose != "":
-		tex = POSE_TEX[pose]
-	elif facing.x != 0:
-		tex = TEX["walk_side"][frame % 3] if moving else TEX["side"]
-	elif facing == Vector2.UP:
-		tex = TEX["up"]
-		bob = -1.5 if moving and frame % 2 == 1 else 0.0
+	var name := current_anim(moving)
+	if name != anim:
+		anim = name
+		anim_clock = 0.0
+	var data: Dictionary = Frames.ANIMS[anim]
+	var frames: Array = data["frames"]
+	var i := 0
+	if data["fps"] > 0.0:
+		i = int(anim_clock * data["fps"])
+		i = i % frames.size() if data["loop"] else mini(i, frames.size() - 1)
 	else:
-		tex = TEX["walk_down"] if moving and frame % 2 == 1 else TEX["down"]
+		i = mini(int(_action_progress(anim) * frames.size()), frames.size() - 1)
+	anim_frame = frames[i]
+	var tex := frame_texture(anim_frame)
 	sprite.texture = tex
-	sprite.flip_h = facing.x < 0
-	# Anchor the sprite's feet at the collision circle.
-	sprite.position = Vector2(0, 13 - tex.get_height() / 2.0 + bob)
-	sprite.visible = not (invulnerable > 0.0 and int(invulnerable * 20) % 2 == 0)
-	if pose != "":
-		hand_pos = anchor("hand")
+	# Every frame faces right. Side views turn with you; the rest follow the
+	# way you last moved sideways.
+	var left := facing.x < 0.0 if (view() == "side" and not riding()) else ride_side < 0.0
+	sprite.flip_h = left
+	var feet: Vector2 = Frames.FRAMES[anim_frame]
+	if left:
+		feet.x = tex.get_width() - feet.x
+	sprite.position = FEET - feet
+	sprite.visible = not (invulnerable > 0.0 and roll_time <= 0.0 and int(invulnerable * 20) % 2 == 0)
+	var side := -1.0 if left else 1.0
+	hand_pos = FEET + Vector2(10.0 * side, -24.0)
 
 
-## Local position of a pose attachment point ("hand", "shield"), honouring flips.
-func anchor(key: String) -> Vector2:
-	var data: Dictionary = PoseData.POSES[pose]
-	var size: Vector2 = data["size"]
-	var p: Vector2 = data[key]
-	if sprite.flip_h:
-		p.x = size.x - p.x
-	return sprite.position - size / 2.0 + p
+func frame_texture(name: String) -> Texture2D:
+	if not tex_cache.has(name):
+		tex_cache[name] = load("res://assets/sprites/player/%s.png" % name)
+	return tex_cache[name]
 
 
 func target_cell() -> Vector2i:
@@ -271,7 +334,7 @@ func use_tool() -> void:
 	var cell := target_cell()
 	match tool:
 		Tool.HOE:
-			_start_swing("hoe", 0.3, HOE_TEX)
+			_start_swing("hoe", 0.3)
 			action_cooldown = 0.35
 			if not (fences and fences.has_fence(cell)):
 				var problem: String = farm.till_problem(cell)
@@ -280,7 +343,7 @@ func use_tool() -> void:
 				else:
 					farm.till(cell)
 		Tool.WATER:
-			_start_swing("water", 0.4, CAN_TEX)
+			_start_swing("water", 0.4)
 			action_cooldown = 0.4
 			pour_target = farm.cell_center(cell) - global_position
 			farm.water(cell)
@@ -293,6 +356,7 @@ func use_tool() -> void:
 					Game.notify("%s won't grow in %s. Plant them in %s." % [Game.crop_name(crop), Game.season(), Game.crop_seasons_text(crop)])
 			elif farm.plant(cell, crop):
 				Game.seeds[crop] -= 1
+				play_action("kneel", 0.3)
 		Tool.SWORD:
 			attack()
 		Tool.AXE:
@@ -319,7 +383,7 @@ func build() -> void:
 	var cell := target_cell()
 	var site := _work_target()
 	if site:
-		_start_swing("chop", 0.3, HAMMER_TEX)
+		_start_swing("hammer", 0.3)
 		action_cooldown = 0.35
 		var said: String = site.hammer()
 		if said != "":
@@ -330,7 +394,7 @@ func build() -> void:
 	if item == "house":
 		var ahead: Node = construction.structure_at(global_position + Vector2(0, 4) + facing * 22)
 		if ahead == construction.house:
-			_start_swing("chop", 0.3, HAMMER_TEX)
+			_start_swing("hammer", 0.3)
 			action_cooldown = 0.35
 			Game.notify(construction.start_house_upgrade())
 		else:
@@ -346,14 +410,14 @@ func build() -> void:
 	if problem != "":
 		Game.notify(problem)
 	else:
-		_start_swing("chop", 0.3, HAMMER_TEX)
+		_start_swing("hammer", 0.3)
 		action_cooldown = 0.35
 
 
 ## Swings the axe: takes down your own fence piece ahead (refunding its wood),
 ## or chops the tree in front of you.
 func chop() -> void:
-	_start_swing("chop", 0.3, AXE_TEX)
+	_start_swing("axe", 0.3)
 	action_cooldown = 0.4
 	var cell := target_cell()
 	if fences and fences.has_fence(cell):
@@ -380,7 +444,7 @@ func chop() -> void:
 ## Swings the mallet: takes down your own stone wall ahead (refunding its
 ## stone), flattens tilled soil back to grass, or breaks the rock in front of you.
 func smash() -> void:
-	_start_swing("chop", 0.3, MALLET_TEX)
+	_start_swing("mallet", 0.3)
 	action_cooldown = 0.45
 	var cell := target_cell()
 	if fences and fences.has_fence(cell):
@@ -411,7 +475,7 @@ func smash() -> void:
 ## Swings the scythe at the crop ahead: a ripe crop goes into the basket,
 ## a growing one is cut down and lost. The soil stays tilled for replanting.
 func reap() -> void:
-	_start_swing("chop", 0.3, SCYTHE_TEX)
+	_start_swing("scythe", 0.3)
 	action_cooldown = 0.35
 	var cell := target_cell()
 	if farm == null or not farm.has_crop(cell):
@@ -426,14 +490,30 @@ func reap() -> void:
 		Game.notify("Cut down the young %s. The soil is ready to replant." % Game.crop_name(crop))
 
 
-## Attacks with the equipped weapon in the facing direction.
+## Attacks with the equipped weapon in the facing direction. Swords, daggers
+## and axes slash: keep swinging and the third swing in a row is a spin that
+## hits everything around you.
 func attack() -> void:
 	var w := Game.weapon_data()
 	action_cooldown = w["cooldown"]
 	swing_arc = w["arc"]
-	_start_swing(w["kind"], clampf(w["cooldown"] * 0.7, 0.1, 0.35),
-		load("res://assets/sprites/weapon_%s.png" % Game.weapon))
-	if swing_kind == "bow":
+	var kind: String = w["kind"]
+	var arc: float = w["arc"]
+	if kind == "slash":
+		combo = (combo + 1) % 3 if combo_clock > 0.0 else 0
+	_start_swing(kind, clampf(w["cooldown"] * 0.7, 0.1, 0.35))
+	if kind == "slash":
+		combo_clock = swing_total + COMBO_WINDOW
+		if combo == 2:
+			swing_anim = "spin"
+			arc = PI
+		elif facing == Vector2.UP:
+			swing_anim = "slash_up"
+		elif facing == Vector2.DOWN:
+			swing_anim = "slash_down"
+		else:
+			swing_anim = "slash_b" if combo == 1 else "slash"
+	if kind == "bow":
 		var arrow := ArrowScript.new()
 		arrow.direction = facing
 		arrow.max_distance = w["reach"]
@@ -447,75 +527,39 @@ func attack() -> void:
 		if to.length() > w["reach"] + 8.0:
 			continue
 		# Anything right on top of you always gets hit; otherwise it must be in the cone.
-		if to.length() < 14.0 or absf(angle_difference(facing.angle(), to.angle())) <= w["arc"] + 0.25:
-			enemy.hit(w["damage"], facing, w["knockback"])
+		if to.length() < 14.0 or absf(angle_difference(facing.angle(), to.angle())) <= arc + 0.25:
+			enemy.hit(w["damage"], facing if to.length() < 1.0 else to.normalized(), w["knockback"])
 
 
-## Starts an action animation: the farmer takes a pose with `tex` in hand.
-func _start_swing(kind: String, duration: float, tex: Texture2D) -> void:
+## Starts an action: `kind` is the tool or weapon kind (see SWING_ANIMS).
+func _start_swing(kind: String, duration: float) -> void:
 	swing_kind = kind
 	swing_total = duration
 	swing_time = duration
-	weapon_sprite.texture = tex
+	swing_anim = SWING_ANIMS.get(kind, "slash")
+	anim_clock = 0.0
 
 
-## Puts the weapon or tool in the farmer's hand for the current action.
-func _update_weapon() -> void:
-	# The bow pose already has the bow drawn into it when shooting sideways.
-	weapon_sprite.visible = swing_time > 0.0 and sprite.visible and pose != "pose_bow_side"
-	if not weapon_sprite.visible:
-		return
-	var t := 1.0 - swing_time / swing_total  # 0 -> 1 over the swing
-	var aim := facing.angle()
-	var h := weapon_sprite.texture.get_height()
-	# Weapon sprites point up; rotate so the tip points along `aim`, pivoting at the grip.
-	var w := weapon_sprite.texture.get_width()
-	var side := -1.0 if facing.x < 0 else 1.0
-	weapon_sprite.offset = Vector2(0, -h / 2.0 + 5)
-	weapon_sprite.flip_h = false
-	weapon_sprite.position = hand_pos
-	match swing_kind:
-		"hoe", "chop":
-			# Drawn diagonally (head up-right): grip at its bottom-left corner.
-			# Raised overhead, then chopped down into the soil ahead.
-			# Facing left it's mirrored: head up-left, grip at the bottom-right.
-			var swing := lerpf(-1.6, 0.35, ease(t, 0.4))
-			weapon_sprite.flip_h = side < 0
-			weapon_sprite.offset = Vector2((w / 2.0 - 3) * side, -h / 2.0 + 3)
-			var tip_angle := -PI / 4 if side > 0 else -3 * PI / 4
-			weapon_sprite.rotation = aim + swing * side - tip_angle
-		"water":
-			# Held by the handle and tipped so the spout pours ahead.
-			weapon_sprite.offset = Vector2(w * 0.25, -h * 0.25)
-			weapon_sprite.flip_h = side < 0
-			weapon_sprite.rotation = lerpf(0.0, 0.6, minf(t * 2.5, 1.0)) * side
-		"slash":
-			# Raised behind, then swept through to the other side.
-			weapon_sprite.rotation = aim + PI / 2 + lerpf(-swing_arc - 0.4, swing_arc, ease(t, 0.5)) * side
-		"thrust":
-			weapon_sprite.rotation = aim + PI / 2
-			weapon_sprite.position = hand_pos + facing * (sin(t * PI) * 14.0 - 4.0)
-		"bow":
-			# The sprite's curve faces left; flip so it bows away from the farmer.
-			weapon_sprite.offset = Vector2.ZERO
-			weapon_sprite.flip_h = true
-			weapon_sprite.rotation = aim
-	# Seen from behind, the weapon is in front of him (away from the camera).
-	move_child(weapon_sprite, 0 if facing == Vector2.UP and swing_kind in ["thrust", "bow"] else get_child_count() - 1)
-
-
-## Puts the shield on the farmer's arm while blocking.
+## Puts the shield on the farmer's arm while blocking: in front of him from the
+## side and the front, on his back arm (behind him) seen from behind.
 func _update_shield() -> void:
 	shield_sprite.visible = blocking and sprite.visible
 	if not shield_sprite.visible:
 		return
 	shield_sprite.texture = load("res://assets/sprites/shield_%s.png" % Game.shield)
-	shield_sprite.position = anchor("shield")
+	var side := -1.0 if sprite.flip_h else 1.0
+	match view():
+		"side":
+			shield_pos = FEET + Vector2(9.0 * side, -24.0)
+		"down":
+			shield_pos = FEET + Vector2(3.0 * side, -21.0)
+		_:
+			shield_pos = FEET + Vector2(-2.0 * side, -26.0)
+	shield_sprite.position = shield_pos
 	shield_sprite.flip_h = sprite.flip_h
-	# Matches the size of the shield drawn in the mockup pose; smaller on the back view.
 	shield_sprite.scale = Vector2.ONE * (0.75 if facing == Vector2.UP else 0.9)
 	shield_sprite.modulate = Color(2.2, 2.2, 1.8) if block_flash > 0.0 else Color.WHITE
-	move_child(shield_sprite, get_child_count() - 1)
+	move_child(shield_sprite, 0 if facing == Vector2.UP else get_child_count() - 1)
 
 
 ## True if the equipped shield stops a hit coming from `from`.
@@ -533,7 +577,7 @@ func blocks_hit_from(from: Vector2) -> bool:
 
 ## Takes a hit from `from`. Returns true if it hurt, false if blocked or ignored.
 func hurt(amount: int, from: Vector2, attacker: Node = null) -> bool:
-	if invulnerable > 0.0 or Game.health <= 0:
+	if invulnerable > 0.0 or roll_time > 0.0 or Game.health <= 0:
 		return false
 	if blocks_hit_from(from):
 		block_flash = 0.25
@@ -544,6 +588,8 @@ func hurt(amount: int, from: Vector2, attacker: Node = null) -> bool:
 		return false
 	Game.health = maxi(Game.health - amount, 0)
 	invulnerable = 1.0
+	hurt_time = HURT_TIME
+	swing_time = 0.0
 	knockback = (global_position - from).normalized() * 320
 	if Game.health <= 0:
 		died.emit()
@@ -555,15 +601,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 12), 0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.25))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	if swing_time > 0.0 and swing_kind == "slash":
-		# Swoosh trail that follows the blade.
-		var t := 1.0 - swing_time / swing_total
-		var a := facing.angle()
-		var side := -1.0 if facing.x < 0 else 1.0
-		var from := a - swing_arc * side
-		var to := a + lerpf(-swing_arc, swing_arc, t) * side
-		var r: float = Game.weapon_data()["reach"] - 6.0
-		draw_arc(hand_pos, r, minf(from, to), maxf(from, to), 16, Color(0.75, 0.9, 1.0, 0.7), 4.0)
 	if swing_time > 0.0 and swing_kind == "water":
 		# Droplets falling onto the watered tile.
 		var t := 1.0 - swing_time / swing_total
@@ -573,25 +610,8 @@ func _draw() -> void:
 			draw_line(d, d + Vector2(0, 4), Color(0.55, 0.8, 1.0, 1.0 - phase * 0.5), 2.0)
 	if block_flash > 0.0:
 		# Spark where the blow landed on the shield.
-		var c := (anchor("shield") if pose in ["pose_block", "pose_up"] else hand_pos) + facing * 8
+		var c := (shield_pos if blocking else hand_pos) + facing * 8
 		var k := block_flash / 0.25
 		for i in 6:
 			var d := Vector2.RIGHT.rotated(i * TAU / 6.0 + facing.angle())
 			draw_line(c + d * 3.0, c + d * (6.0 + 8.0 * k), Color(1, 1, 0.7, k), 2.0)
-
-
-## On horseback: the side-on horse with the farmer sitting on its back.
-## (Placeholder: the walking sprites in a riding position, until rider art exists.)
-func _update_riding(moving: bool) -> void:
-	pose = ""
-	var gallop := absf(sin(walk_time * 14.0)) * 2.0 if moving else 0.0
-	mount_sprite.visible = true
-	mount_sprite.flip_h = ride_side > 0.0  # the horse art faces left
-	mount_sprite.position = Vector2(0, 13 - HORSE_TEX.get_height() / 2.0 - gallop)
-	var tex: Texture2D = TEX["side"]
-	sprite.texture = tex
-	sprite.flip_h = ride_side < 0.0
-	# Seated on the saddle: feet hang over the horse's side.
-	sprite.position = Vector2(-ride_side * 4.0, 13 - HORSE_TEX.get_height() * 0.55 - tex.get_height() / 2.0 - gallop)
-	sprite.visible = not (invulnerable > 0.0 and int(invulnerable * 20) % 2 == 0)
-	mount_sprite.visible = sprite.visible

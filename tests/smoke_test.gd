@@ -338,42 +338,109 @@ func _ready() -> void:
 	check(blocked > 100 and blocked < 180, "lowered warden's shield auto-blocks ~35%% (%d/400)" % blocked)
 	Game.health = 10
 
-	# --- Action poses ----------------------------------------------------------
+	# --- Character animations (from the character sheet) ------------------------
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.free()
 	player.invulnerable = 0.0
 	player.swing_time = 0.0
 	player.global_position = Vector2(400, 300)
+	player.facing = Vector2.DOWN
+	player.hurt_time = 0.0
 	await get_tree().physics_frame
-	check(player.pose == "", "walking sprite when idle")
-	var expected := {Vector2.RIGHT: "pose_side_attack", Vector2.LEFT: "pose_side_attack",
-		Vector2.DOWN: "pose_down_attack", Vector2.UP: "pose_up"}
+	check(player.anim == "idle_down", "standing still plays the idle animation")
+	var anims_ok := true
+	for anim_name in player.Frames.ANIMS:
+		for fr in player.Frames.ANIMS[anim_name]["frames"]:
+			if not player.Frames.FRAMES.has(fr) or player.frame_texture(fr) == null:
+				anims_ok = false
+				print("  missing frame ", fr, " in ", anim_name)
+	check(anims_ok, "every animation's frames were cut from the sheet")
+	player.facing = Vector2.LEFT
+	Input.action_press("move_left")
+	for i in 3:
+		await get_tree().physics_frame
+	check(player.anim == "walk_side" and player.sprite.flip_h, "walking left plays the side walk, mirrored")
+	var shown: Texture2D = player.sprite.texture
+	var feet_px: Vector2 = player.Frames.FRAMES[player.anim_frame]
+	feet_px.x = shown.get_width() - feet_px.x
+	check((player.sprite.position + feet_px).distance_to(player.FEET) < 0.01, "each frame is placed by his feet")
+	Input.action_press("run")
+	for i in 3:
+		await get_tree().physics_frame
+	var run_x: float = player.global_position.x
+	for i in 10:
+		await get_tree().physics_frame
+	check(player.anim == "run_side" and run_x - player.global_position.x > 10 * player.SPEED / 60.0 * 1.4,
+		"holding C runs (faster, with the running frames)")
+	Input.action_release("run")
+	Input.action_release("move_left")
+	await get_tree().physics_frame
+	player.global_position = Vector2(400, 300)
+	var expected := {Vector2.RIGHT: "slash", Vector2.LEFT: "slash", Vector2.DOWN: "slash_down", Vector2.UP: "slash_up"}
 	Game.weapon = "steel_sword"
 	for f in expected:
 		player.facing = f
 		player.action_cooldown = 0.0
+		player.combo_clock = 0.0
 		player.attack()
 		await get_tree().physics_frame
-		check(player.pose == expected[f] and player.weapon_sprite.visible
-			and player.weapon_sprite.position.distance_to(player.anchor("hand")) < 0.5,
-			"%s attack uses %s with the sword in hand" % [f, expected[f]])
-	player.swing_time = 0.0
+		check(player.anim == expected[f], "%s attack plays %s" % [f, expected[f]])
+	# Keep swinging: slash, slash back, then a spin that hits all round.
 	player.facing = Vector2.RIGHT
-	Game.weapon = "bow"
+	player.swing_time = 0.0
+	player.combo_clock = 0.0
+	var spun = _spawn_thief(main, player.global_position + Vector2(-26, 0), 9)
+	var combo_seen: Array[String] = []
+	for k in 3:
+		player.swing_time = 0.0
+		player.action_cooldown = 0.0
+		player.attack()
+		combo_seen.append(player.swing_anim)
+	check(combo_seen == (["slash", "slash_b", "spin"] as Array[String]), "three swings in a row: slash, back-slash, spin (%s)" % [combo_seen])
+	check(spun.hp < 9, "the spin hits a thief behind you")
+	spun.remove_from_group("enemies")
+	spun.free()
+	player.swing_time = 0.0
+	player.combo_clock = 0.0
+	Game.weapon = "spear"
+	player.action_cooldown = 0.0
 	player.attack()
 	await get_tree().physics_frame
-	check(player.pose == "pose_bow_side" and not player.weapon_sprite.visible, "side bow shot uses the bow pose")
+	check(player.anim == "thrust", "the spear thrusts")
+	player.swing_time = 0.0
+	Game.weapon = "bow"
+	player.action_cooldown = 0.0
+	player.attack()
+	await get_tree().physics_frame
+	check(player.anim == "bow", "the bow draws and shoots")
 	player.swing_time = 0.0
 	Game.weapon = "rusty_sword"
 	await get_tree().physics_frame
 	Input.action_press("block")
 	await get_tree().physics_frame
-	check(player.pose == "pose_block" and player.shield_sprite.visible
-		and player.shield_sprite.position.distance_to(player.anchor("shield")) < 0.5,
-		"blocking uses the shield pose with the shield on his arm")
+	check(player.blocking and player.shield_sprite.visible and player.shield_sprite.position == player.shield_pos,
+		"blocking holds the shield up in front of him")
 	Input.action_release("block")
 	await get_tree().physics_frame
-	check(player.pose == "" and not player.shield_sprite.visible, "lowering the shield returns to the walking sprite")
+	check(not player.shield_sprite.visible, "lowering the shield puts it away")
+	# Dodge roll: quick, and nothing can hit you mid-roll.
+	player.roll_cooldown = 0.0
+	var roll_x: float = player.global_position.x
+	check(player.roll(Vector2.RIGHT), "V rolls")
+	await get_tree().physics_frame
+	check(player.anim == "roll" and player.global_position.x > roll_x, "rolling plays the roll and moves you")
+	var hp_roll := Game.health
+	player.invulnerable = 0.0
+	check(not player.hurt(1, player.global_position + Vector2(20, 0)) and Game.health == hp_roll, "you can't be hit mid-roll")
+	check(not player.roll(Vector2.LEFT), "you can't roll again straight away")
+	for i in 30:
+		await get_tree().physics_frame
+	check(player.hurt(1, player.global_position + Vector2(20, 0)), "after the roll you can be hit again")
+	await get_tree().physics_frame
+	check(player.anim == "hurt", "getting hit plays the hurt flinch")
+	player.invulnerable = 0.0
+	player.hurt_time = 0.0
+	Game.health = 10
 
 	# --- Farm tool animations ------------------------------------------------
 	player.swing_time = 0.0
@@ -382,15 +449,22 @@ func _ready() -> void:
 	player.tool = player.Tool.HOE
 	player.use_tool()
 	await get_tree().physics_frame
-	check(player.swing_kind == "hoe" and player.pose == "pose_side_attack" and player.weapon_sprite.visible
-		and player.weapon_sprite.texture == player.HOE_TEX, "hoe is swung in hand")
+	check(player.swing_kind == "hoe" and player.anim == "hoe", "the hoe plays the hoeing animation")
 	player.swing_time = 0.0
 	player.action_cooldown = 0.0
 	player.tool = player.Tool.WATER
 	player.use_tool()
 	await get_tree().physics_frame
-	check(player.swing_kind == "water" and player.weapon_sprite.texture == player.CAN_TEX
-		and farm.tiles[player.target_cell()]["watered"], "watering can pours in hand and waters the tile")
+	check(player.anim == "water" and farm.tiles[player.target_cell()]["watered"], "the watering can pours and waters the tile")
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.SEEDS
+	var seeds_before: int = Game.seeds[Game.selected_crop]
+	if Game.in_season(Game.selected_crop) and seeds_before > 0:
+		player.use_tool()
+		await get_tree().physics_frame
+		check(player.anim == "kneel", "planting kneels down")
+	player.one_shot_time = 0.0
 
 	# --- Wood, chopping and fences -----------------------------------------
 	var woods = main.woodland
@@ -733,7 +807,8 @@ func _ready() -> void:
 	check(stable_room.get_children().filter(func(c): return c.is_in_group("animals") and c.data == steed).is_empty(),
 		"the horse you ride isn't also standing in its stall")
 	main._exit_building()
-	check(player.riding() and main.location == "outside" and player.mount_sprite.visible, "you ride out of the stable")
+	await get_tree().physics_frame
+	check(player.riding() and main.location == "outside" and player.anim.begins_with("ride"), "you ride out of the stable")
 	player.global_position = Vector2(300, 210)
 	await get_tree().physics_frame
 	Input.action_press("move_right")
@@ -833,7 +908,7 @@ func _ready() -> void:
 	player.swing_time = 0.0
 	player.action_cooldown = 0.0
 	player.use_tool()
-	check(fences.has_fence(hammer_cell) and player.swing_time > 0.0 and player.weapon_sprite.texture == player.HAMMER_TEX,
+	check(fences.has_fence(hammer_cell) and player.swing_time > 0.0 and player.swing_anim == "hammer",
 		"placing a fence swings the hammer")
 	player.swing_time = 0.0
 	player.action_cooldown = 0.0

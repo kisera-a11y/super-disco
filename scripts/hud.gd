@@ -46,7 +46,7 @@ func _ready() -> void:
 	bottom_label.add_theme_font_size_override("font_size", 15)
 	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.modulate = Color(0.85, 0.85, 0.85)
-	hint_label.text = "Space use  E act  1-8 tools  Q seed  R weapon  Shift block  F ride"
+	hint_label.text = "Space use  E act  Q seed  R weapon  Shift block  C run  V roll  F ride"
 	objective_label = _make_label(Vector2(8, 30))
 	objective_label.add_theme_font_size_override("font_size", 14)
 	objective_label.modulate = Color(1.0, 0.92, 0.6)

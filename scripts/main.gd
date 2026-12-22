@@ -580,6 +580,7 @@ func _advance_clock(mins: int) -> void:
 		if town_raid.has("id"):
 			Game.raids_beaten.append(town_raid["id"])
 		townsfolk.thank_defender()
+		player.play_action("cheer", 1.2)
 		Game.notify("The bandits are gone! The town is safe, and the townsfolk are grateful.")
 	_update_tint()
 	if Game.minutes >= Game.DAY_END:
@@ -699,6 +700,7 @@ func _on_interact(cell: Vector2i) -> void:
 			if location == "outside" and farm.is_ripe(cell):
 				var crop: String = farm.harvest(cell)
 				Game.produce[crop] += 1
+				player.play_action("use", 0.25)
 				Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
 				return
 			for key in doors:
@@ -1166,6 +1168,7 @@ func _rest_at_inn() -> void:
 	else:
 		Game.gold -= INN_PRICE
 		Game.health = Game.max_health
+		player.play_action("sit", 1.0)
 		Game.notify("You rest in a soft inn bed. Health restored! (-%dG)" % INN_PRICE)
 
 
@@ -1177,6 +1180,7 @@ func _rest_in_hay() -> void:
 	else:
 		rested_today = true
 		Game.health = Game.max_health
+		player.play_action("sit", 1.0)
 		Game.notify("You rest in the soft hay. Health restored!")
 
 
@@ -1189,6 +1193,7 @@ func _ship_produce() -> void:
 		value += Game.produce[crop] * Game.sell_price(crop)
 		Game.produce[crop] = 0
 	Game.shipped_value += value
+	player.play_action("use", 0.25)
 	Game.notify("Shipped goods worth %dG. Payment arrives tomorrow morning." % value)
 
 

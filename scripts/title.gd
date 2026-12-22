@@ -73,7 +73,7 @@ func _build_scene() -> void:
 	]
 	for it in items:
 		_sprite(it[0], it[1])
-	farmer = _sprite("player_down", Vector2(92, 300))
+	farmer = _sprite("player/idle_3", Vector2(92, 300))
 
 
 func _sprite(sprite_name: String, base: Vector2) -> Sprite2D:
