@@ -30,6 +30,8 @@ var target_building: Node = null
 var targets: Array = []
 ## The town (for finding a way along its paths), and the way being followed.
 var town: Node2D = null
+## The farm's terrain (for finding a way around its cliffs and water).
+var terrain: Node2D = null
 var waypoints: Array[Vector2] = []
 var path_goal := Vector2.INF
 var repath := 0.0
@@ -89,8 +91,9 @@ func _physics_process(delta: float) -> void:
 	if target_cell == null and not _can_chase():
 		goal = global_position  # Nothing to steal and nobody to chase: lurk.
 	var to_goal := goal - global_position
-	if to_goal.length() > 1.0:
-		heading = to_goal.normalized()
+	var steer := _waypoint(goal, delta) - global_position
+	if steer.length() > 1.0:
+		heading = steer.normalized()
 
 	var moving := true
 	if to_goal.length() < 10.0:
@@ -160,13 +163,20 @@ func _town_behaviour(delta: float) -> void:
 
 
 ## The next point to head for on the way to `goal`, along the town's paths
+## (or around the farm's cliffs and water)
 ## (the way is worked out again every second, or when the goal moves).
 func _waypoint(goal: Vector2, delta: float) -> Vector2:
-	if town == null:
+	if town == null and terrain == null:
 		return goal
 	repath -= delta
 	if repath <= 0.0 or goal.distance_to(path_goal) > 24.0:
-		waypoints = town.path(global_position, goal)
+		if town:
+			waypoints = town.path(global_position, goal)
+		else:
+			# On the farm the route runs tile to tile; the last stop is the goal itself.
+			waypoints.assign(terrain.route(global_position + FEET, goal + FEET))
+			if not waypoints.is_empty():
+				waypoints[waypoints.size() - 1] = goal + FEET
 		path_goal = goal
 		repath = 1.0
 	# The body sits FEET below the position: put it, not the head, on the path.

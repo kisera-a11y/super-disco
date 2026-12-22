@@ -5,7 +5,7 @@ extends Node
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
-##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
+##      [SHOT_TILL=1 (plots dug in the fields)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
 ##      [SHOT_WALK=down|up|left|right (walking that way), SHOT_STEPS=frames walked] \
 ##      [SHOT_FISH=wait|bite|reel (fishing at the farm pond)] [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
@@ -24,8 +24,8 @@ func _ready() -> void:
 		if b["id"] != story_shot:
 			Game.story_done[b["id"]] = 1
 	var farm = main.farm
-	for x in range(8, 16):
-		for y in range(8, 11):
+	for x in range(16, 24):
+		for y in range(15, 18):
 			var c := Vector2i(x, y)
 			farm.till(c)
 			var crop: String = Game.CROP_ORDER[(x + y * 3) % Game.CROP_ORDER.size()]
@@ -45,41 +45,41 @@ func _ready() -> void:
 	var build_shot := OS.get_environment("SHOT_BUILD")
 	if build_shot == "":
 		for x in range(17, 21):
-			farm.till(Vector2i(x, 13))
+			farm.till(Vector2i(x, 19))
 	Game.minutes = int(OS.get_environment("SHOT_MINUTES")) if OS.get_environment("SHOT_MINUTES") != "" else 10 * 60
 	main._update_tint()
 	main._exit_building()
-	main.player.global_position = Vector2(400, 300)
+	main.player.global_position = Vector2(470, 520)
 	main.player.facing = Vector2.RIGHT
 	main.player.tool = 3
 	if Game.minutes >= 19 * 60:
 		main._start_raid()
 		for e in get_tree().get_nodes_in_group("enemies"):
-			e.global_position = Vector2(480 + randf() * 200, 280 + randf() * 140)
+			e.global_position = Vector2(560 + randf() * 200, 600 + randf() * 120)
 	if OS.get_environment("SHOT_FENCES") != "":
 		Game.wood = 999
-		for x in range(6, 24):
-			main.fences.place(Vector2i(x, 16), "gate" if x == 15 else "fence")
-		for y in range(7, 16):
-			main.fences.place(Vector2i(6, y), "fence")
-			main.fences.place(Vector2i(23, y), "fence")
-		main.fences.fences[Vector2i(23, 12)].hp = 2
+		for x in range(15, 31):
+			main.fences.place(Vector2i(x, 22), "gate" if x == 22 else "fence")
+		for y in range(14, 22):
+			main.fences.place(Vector2i(15, y), "fence")
+			main.fences.place(Vector2i(30, y), "fence")
+		main.fences.fences[Vector2i(30, 18)].hp = 2
 		for i in 4:
 			main.woodland.trees[1].chop()
 		Game.wood = 7
-		main.player.global_position = Vector2(84, 338)
+		main.player.global_position = Vector2(440, 640)
 	if build_shot != "":
 		var con = main.construction
-		main.player.global_position = Vector2(600, 620)
+		main.player.global_position = Vector2(1300, 640)
 		Game.wood = 999
 		Game.build_item = "house"
 		con.house.start_upgrade()
 		for i in Game.HOUSE_LEVELS[1]["work"]:
 			con.house.hammer()
-		con.place("barn", Rect2i(24, 13, 4, 5))
+		con.place("barn", Rect2i(42, 15, 4, 5))
 		for i in Game.STRUCTURES["barn"]["work"]:
 			con.buildings["barn"].hammer()
-		con.place("stable", Rect2i(18, 12, 4, 5))
+		con.place("stable", Rect2i(47, 15, 4, 5))
 		for i in 9:
 			con.buildings["stable"].hammer()
 		if build_shot == "2":
@@ -113,11 +113,11 @@ func _ready() -> void:
 	if stone_shot:
 		Game.wood = 999
 		Game.stone = 999
-		for x in range(6, 24):
-			main.fences.place(Vector2i(x, 16), "gate" if x == 15 else ("wall" if x < 15 else "fence"))
-		for y in range(7, 16):
-			main.fences.place(Vector2i(6, y), "wall")
-		main.fences.fences[Vector2i(10, 16)].hp = 5
+		for x in range(15, 31):
+			main.fences.place(Vector2i(x, 22), "gate" if x == 22 else ("wall" if x < 22 else "fence"))
+		for y in range(14, 22):
+			main.fences.place(Vector2i(15, y), "wall")
+		main.fences.fences[Vector2i(18, 22)].hp = 5
 		for i in 3:
 			main.quarry.rocks[1].smash()
 		Game.stone = 11
@@ -128,16 +128,16 @@ func _ready() -> void:
 		var steed := Game.add_animal("horse")
 		steed["mood"] = 70
 		var spare := Game.add_animal("horse")
-		spare["outside"] = Vector2(620, 236)
-		main.player.global_position = Vector2(520, 212)
+		spare["outside"] = Vector2(820, 500)
+		main.player.global_position = Vector2(720, 420)
 		main.player.get_on(steed)
 		main._refresh_animals()
 	var fish_shot := OS.get_environment("SHOT_FISH")
 	if fish_shot != "":
 		var p: CharacterBody2D = main.player
 		p.tool = p.Tool.ROD
-		p.global_position = Vector2(205, 520)
-		p.facing = Vector2.LEFT
+		p.global_position = Vector2(446, 950)
+		p.facing = Vector2.DOWN
 		p.cast()
 		p.fish_timer = 99.0
 		if fish_shot == "bite":
@@ -146,19 +146,19 @@ func _ready() -> void:
 	var till_shot := OS.get_environment("SHOT_TILL") != ""
 	if till_shot:
 		for x in range(24, 29):
-			for y in range(9, 13):
+			for y in range(15, 19):
 				var c := Vector2i(x, y)
 				if farm.till(c) and (x + y) % 3 != 0:
 					farm.plant(c, Game.CROP_ORDER[(x * 3 + y) % Game.CROP_ORDER.size()])
 					farm.tiles[c]["age"] = (x + y * 2) % 5
-		for x in range(2, 6):
-			for y in range(11, 14):
+		for x in range(16, 20):
+			for y in range(20, 23):
 				farm.till(Vector2i(x, y))
 				if x < 4:
 					farm.water(Vector2i(x, y))
 		for x in range(16, 22):
 			farm.till(Vector2i(x, 14))
-		main.player.global_position = Vector2(860, 450)
+		main.player.global_position = Vector2(840, 660)
 		main.player.facing = Vector2.UP
 	var room := OS.get_environment("SHOT_ROOM")
 	if room != "":
@@ -185,7 +185,7 @@ func _ready() -> void:
 	elif OS.get_environment("SHOT_TOOL") != "":
 		main.player.tool = {"hoe": 0, "water": 1, "axe": 4, "scythe": 7}[OS.get_environment("SHOT_TOOL")]
 		if main.player.tool == 7:
-			var c0 := Vector2i(8, 11)
+			var c0 := Vector2i(16, 15)
 			for dx in 4:
 				for dy in 3:
 					var c := c0 + Vector2i(dx, dy)

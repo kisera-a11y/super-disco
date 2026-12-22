@@ -25,7 +25,7 @@ func _ready() -> void:
 		Game.story_done[b["id"]] = 1
 	var farm = main.farm
 	var player = main.player
-	var cell := Vector2i(10, 10)
+	var cell := Vector2i(18, 15)
 
 	# The day starts in the house; walk out through the door gap.
 	check(main.location == "house", "day starts at home")
@@ -36,24 +36,27 @@ func _ready() -> void:
 
 	check(farm.till(cell), "till field tile")
 	check(not farm.till(Vector2i(0, 0)), "cannot till the tree line")
-	check(farm.till(Vector2i(28, 10)), "you can till open ground anywhere in the homestead")
-	check(not farm.till(Vector2i(40, 25)), "but not out past the homestead")
-	check(not farm.till(Vector2i(12, 6)), "the hoe won't break up the road")
+	check(farm.till(Vector2i(36, 15)), "you can till open grass anywhere on the farm")
+	check(not farm.till(Vector2i(45, 5)), "but not the wild ground of the orchard terrace")
+	check(not farm.till(Vector2i(20, 12)), "the hoe won't break up the road")
+	check(not farm.till(Vector2i(31, 18)), "or the cobblestones")
+	check(not farm.till(Vector2i(15, 32)), "or the pond")
+	check(not farm.till(Vector2i(20, 26)), "or a cliff")
 	var tree_cell: Vector2i = farm.world_to_cell(main.woodland.trees[0].position - Vector2(0, 4))
 	check(not farm.till(tree_cell), "can't till under a tree")
 	check(not farm.till(farm.world_to_cell(main.HOUSE_BASE - Vector2(0, 60))), "can't till inside the house")
-	check(main._tree_spot_blocked(farm.cell_center(Vector2i(28, 10)) + Vector2(0, 10)), "trees and rocks don't sprout on tilled soil")
-	farm.plant(Vector2i(28, 10), "turnip")
-	player.global_position = farm.cell_center(Vector2i(28, 10)) + Vector2(-26, -4)
+	check(main._tree_spot_blocked(farm.cell_center(Vector2i(36, 15)) + Vector2(0, 10)), "trees and rocks don't sprout on tilled soil")
+	farm.plant(Vector2i(36, 15), "turnip")
+	player.global_position = farm.cell_center(Vector2i(36, 15)) + Vector2(-26, -4)
 	player.facing = Vector2.RIGHT
 	player.smash()
-	check(farm.has_crop(Vector2i(28, 10)), "the mallet won't flatten soil with a crop on it")
-	farm.destroy_crop(Vector2i(28, 10))
+	check(farm.has_crop(Vector2i(36, 15)), "the mallet won't flatten soil with a crop on it")
+	farm.destroy_crop(Vector2i(36, 15))
 	player.smash()
-	check(not farm.tiles.has(Vector2i(28, 10)), "the mallet flattens empty tilled soil back to grass")
-	check(not main._tree_spot_blocked(farm.cell_center(Vector2i(28, 10)) + Vector2(0, 10)), "grass again: trees can sprout there")
-	check(farm.till(Vector2i(28, 10)), "and it can be tilled again")
-	player.global_position = Vector2(400, 300)
+	check(not farm.tiles.has(Vector2i(36, 15)), "the mallet flattens empty tilled soil back to grass")
+	check(not main._tree_spot_blocked(farm.cell_center(Vector2i(36, 15)) + Vector2(0, 10)), "grass again: trees can sprout there")
+	check(farm.till(Vector2i(36, 15)), "and it can be tilled again")
+	player.global_position = Vector2(700, 560)
 	check(farm.plant(cell, "turnip"), "plant turnip")
 	for d in 3:
 		farm.water(cell)
@@ -145,15 +148,18 @@ func _ready() -> void:
 	main._exit_building()
 
 	# Raid: thieves steal a crop.
-	farm.till(Vector2i(12, 10))
-	farm.plant(Vector2i(12, 10), "turnip")
+	farm.till(Vector2i(20, 15))
+	farm.plant(Vector2i(20, 15), "turnip")
 	main.rng.seed = 7  # fixed spawn spots, so the timing below is reliable
 	main._start_raid()
 	check(get_tree().get_nodes_in_group("enemies").size() >= 2, "raid spawns thieves")
-	player.global_position = Vector2(150, 260)
-	for i in 60 * 20:
+	player.global_position = Vector2(1500, 700)
+	# They find their way in around the cliffs and trees (some come a long way).
+	for i in 60 * 30:
 		await get_tree().physics_frame
-	check(not farm.has_crop(Vector2i(12, 10)), "thieves steal crops")
+		if not farm.has_crop(Vector2i(20, 15)):
+			break
+	check(not farm.has_crop(Vector2i(20, 15)), "thieves steal crops")
 
 	# Indoors you are safe: thieves don't hurt you.
 	Game.health = Game.max_health
@@ -173,7 +179,7 @@ func _ready() -> void:
 	player.invulnerable = 1000.0  # keep the farmer standing during weapon tests
 	player.tool = player.Tool.SWORD
 	player.facing = Vector2.RIGHT
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 
 	# Forge: enter, can't afford, then buy and equip.
 	main._enter("smithy")
@@ -197,7 +203,7 @@ func _ready() -> void:
 	main._exit_building()
 	main.go_to_farm()
 	player.facing = Vector2.RIGHT
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	Game.cycle_weapon()
 	check(Game.weapon == "dagger", "R cycles to the next owned weapon")
 
@@ -252,7 +258,7 @@ func _ready() -> void:
 		e.free()
 	player.invulnerable = 0.0
 	player.facing = Vector2.RIGHT
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 
 	# No shield: a frontal hit hurts.
 	Game.health = 10
@@ -277,7 +283,7 @@ func _ready() -> void:
 	main._exit_building()
 	main.go_to_farm()
 	player.facing = Vector2.RIGHT
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 
 	# Holding Block raises the shield, locks facing and slows you down.
 	player.swing_time = 0.0  # can't raise a shield mid-swing
@@ -343,7 +349,7 @@ func _ready() -> void:
 		e.free()
 	player.invulnerable = 0.0
 	player.swing_time = 0.0
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	player.facing = Vector2.DOWN
 	player.hurt_time = 0.0
 	await get_tree().physics_frame
@@ -356,7 +362,7 @@ func _ready() -> void:
 	Input.action_release("move_down")
 	check(player.anim == "walk_down" and player.anim_frame.begins_with("walk4_") and not player.sprite.flip_h,
 		"walking down uses the front-view walk, never mirrored")
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	Input.action_press("move_up")
 	for i in 8:
 		await get_tree().physics_frame
@@ -364,7 +370,7 @@ func _ready() -> void:
 	check(player.anim == "walk_up" and int(player.anim_frame.substr(6)) in range(8, 16) and not player.sprite.flip_h,
 		"walking up uses the back-view walk from the same sheet, never mirrored")
 	player.ride_side = 1.0
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	player.facing = Vector2.DOWN
 	await get_tree().physics_frame
 	var anims_ok := true
@@ -394,7 +400,7 @@ func _ready() -> void:
 	Input.action_release("run")
 	Input.action_release("move_left")
 	await get_tree().physics_frame
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	var expected := {Vector2.RIGHT: "slash", Vector2.LEFT: "slash", Vector2.DOWN: "sword_front", Vector2.UP: "slash_up"}
 	Game.weapon = "steel_sword"
 	for f in expected:
@@ -523,7 +529,7 @@ func _ready() -> void:
 	# --- Farm tool animations ------------------------------------------------
 	player.swing_time = 0.0
 	player.facing = Vector2.RIGHT
-	player.global_position = farm.cell_center(Vector2i(16, 12)) - Vector2(24, 4)
+	player.global_position = farm.cell_center(Vector2i(24, 17)) - Vector2(24, 4)
 	player.tool = player.Tool.HOE
 	player.use_tool()
 	await get_tree().physics_frame
@@ -745,10 +751,10 @@ func _ready() -> void:
 	check(not Game.upgrade_tool("hoe"), "nothing past gold")
 	main.hud.weapon_menu.close()
 	player.facing = Vector2.DOWN
-	var up_cell := Vector2i(21, 13)
+	var up_cell := Vector2i(29, 18)
 	check(player.tool_cells(up_cell, 0).size() == 1 and player.tool_cells(up_cell, 1).size() == 3
 		and player.tool_cells(up_cell, 2).size() == 9 and player.tool_cells(up_cell, 2)[0] == up_cell
-		and Vector2i(22, 15) in player.tool_cells(up_cell, 2) and not Vector2i(21, 12) in player.tool_cells(up_cell, 2),
+		and Vector2i(30, 20) in player.tool_cells(up_cell, 2) and not Vector2i(29, 17) in player.tool_cells(up_cell, 2),
 		"basic tools work 1 tile, iron 3 across, gold 3 by 3 ahead of you")
 	var area: Array[Vector2i] = player.tool_cells(up_cell, 2)
 	var tillable: Array = area.filter(func(c): return farm.till_problem(c) == "" and not (farm.tiles.has(c) and farm.tiles[c]["tilled"]))
@@ -853,14 +859,14 @@ func _ready() -> void:
 	player.one_shot_time = 0.0
 	player.action_cooldown = 0.0
 	player.tool = player.Tool.ROD
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	player.facing = Vector2.DOWN
 	await get_tree().physics_frame
 	check(not player.cast() and player.fish_state == "", "no casting onto dry land")
-	check(main.water_spot(Vector2(110, 535)) == "pond" and main.water_spot(Vector2(250, 530)) == "",
+	check(main.water_spot(Vector2(496, 1040)) == "pond" and main.water_spot(Vector2(850, 1000)) == "",
 		"the farm pond's water is fishable, the grass beside it isn't")
-	# Stand east of the first pond, facing it.
-	player.global_position = Vector2(205, 530)
+	# Stand east of the pond, facing it.
+	player.global_position = Vector2(840, 1040)
 	player.facing = Vector2.LEFT
 	await get_tree().physics_frame
 	check(player.cast() and player.fish_state == "wait" and player.fish_spot == "pond"
@@ -941,7 +947,7 @@ func _ready() -> void:
 	Game.produce[caught] = 0
 	Game.gold = gold_f
 	player.tool = player.Tool.HOE
-	player.global_position = Vector2(400, 300)
+	player.global_position = Vector2(700, 560)
 	await get_tree().physics_frame
 
 	# --- Wood, chopping and fences -----------------------------------------
@@ -971,16 +977,16 @@ func _ready() -> void:
 	check(woods.trees[0].stage == "tree", "the sapling grows into a tree after 2 days")
 
 	Game.wood = 5
-	var a := Vector2i(8, 15)
-	var b := Vector2i(9, 15)
-	player.global_position = Vector2(150, 300)
+	var a := Vector2i(16, 20)
+	var b := Vector2i(17, 20)
+	player.global_position = Vector2(1300, 640)
 	check(fences.place(a, "fence") == "" and Game.wood == 3, "a fence piece costs 2 wood")
 	check(fences.place(b, "gate").begins_with("You need"), "can't build a gate without 4 wood")
 	Game.wood = 10
 	check(fences.place(b, "gate") == "" and Game.wood == 6, "a gate costs 4 wood")
 	check(fences.fences[a].link_right and fences.fences[b].link_left, "neighbouring pieces join up")
 	check(fences.place(a, "fence") != "", "can't build on top of another piece")
-	var soil := Vector2i(11, 15)
+	var soil := Vector2i(19, 20)
 	farm.till(soil)
 	farm.plant(soil, "turnip")
 	check(fences.place(soil, "fence").begins_with("Something's growing"), "can't build over a crop")
@@ -988,9 +994,9 @@ func _ready() -> void:
 	check(fences.place(soil, "fence") == "" and not farm.tiles.has(soil), "building on empty tilled soil packs it down")
 	fences.dismantle(soil)
 	check(not fences.has_fence(soil) and not farm.tiles.has(soil), "taking the fence down leaves grass, not tilled soil")
-	player.global_position = farm.cell_center(Vector2i(12, 15))
+	player.global_position = farm.cell_center(Vector2i(20, 20))
 	await get_tree().physics_frame
-	check(fences.place(Vector2i(12, 15), "fence") == "Something's in the way.", "can't build on top of the farmer")
+	check(fences.place(Vector2i(20, 20), "fence") == "Something's in the way.", "can't build on top of the farmer")
 	player.global_position = farm.cell_center(a) + Vector2(0, -26)
 	player.facing = Vector2.DOWN
 	player.tool = player.Tool.HOE
@@ -1012,16 +1018,16 @@ func _ready() -> void:
 	farm.tiles.clear()
 	farm.queue_redraw()
 	Game.wood = 50
-	for x in range(13, 18):
-		fences.place(Vector2i(x, 17), "gate" if x == 15 else "fence")
-	var gate: Node = fences.fences[Vector2i(15, 17)]
-	player.global_position = farm.cell_center(Vector2i(15, 16))
+	for x in range(21, 26):
+		fences.place(Vector2i(x, 22), "gate" if x == 23 else "fence")
+	var gate: Node = fences.fences[Vector2i(23, 22)]
+	player.global_position = farm.cell_center(Vector2i(23, 21))
 	await get_tree().physics_frame
 	check(not player.test_move(player.global_transform, Vector2(0, 50)), "the farmer can walk through a gate")
 	check(player.test_move(player.global_transform.translated(Vector2(32, 0)), Vector2(0, 50)), "a fence blocks the farmer")
-	player.global_position = farm.cell_center(Vector2i(15, 18)) + Vector2(0, 4)
+	player.global_position = farm.cell_center(Vector2i(23, 23)) + Vector2(0, 4)
 	player.invulnerable = 999.0
-	var thief := _spawn_thief(main, farm.cell_center(Vector2i(15, 15)), 3)
+	var thief := _spawn_thief(main, farm.cell_center(Vector2i(23, 20)), 3)
 	thief.speed = 70.0
 	for i in 60:
 		await get_tree().physics_frame
@@ -1032,29 +1038,30 @@ func _ready() -> void:
 	check(is_instance_valid(gate) and gate.hp < start_hp, "the thief hacks at the gate")
 	for i in 400:
 		await get_tree().physics_frame
-		if not fences.has_fence(Vector2i(15, 17)):
+		if not fences.has_fence(Vector2i(23, 22)):
 			break
-	check(not fences.has_fence(Vector2i(15, 17)), "the thief smashes through the gate eventually")
+	check(not fences.has_fence(Vector2i(23, 22)), "the thief smashes through the gate eventually")
 	thief.queue_free()
 
 	# --- Buildings: barn site, hammering, ruin and rebuild, house expansions ---
 	var con = main.construction
 	player.tool = player.Tool.BUILD
 	check(not main.doors.has("barn"), "the farm starts without a barn")
-	var fp: Rect2i = con.footprint("barn", Vector2i(10, 10), Vector2.UP)
-	check(fp.size == Vector2i(4, 5) and fp.has_point(Vector2i(10, 10)) and fp.end.y - 1 == 10,
+	var fp: Rect2i = con.footprint("barn", Vector2i(18, 15), Vector2.UP)
+	check(fp.size == Vector2i(4, 5) and fp.has_point(Vector2i(18, 15)) and fp.end.y - 1 == 15,
 		"a building is laid out in front of the farmer")
-	var lot := Rect2i(24, 13, 4, 5)
+	var lot := Rect2i(41, 18, 4, 5)
 	Game.wood = 10
 	check(con.place("barn", lot).begins_with("A barn needs"), "a barn needs 40 wood")
 	Game.wood = 100
-	farm.till(Vector2i(9, 9))
-	farm.plant(Vector2i(9, 9), "turnip")
-	check(con.place("barn", Rect2i(8, 8, 4, 5)).begins_with("Crops are growing"), "can't build a barn over crops")
-	farm.till(Vector2i(25, 15))
-	check(con.place("barn", Rect2i(12, 13, 4, 5)) != "", "can't build a barn over fences")
+	farm.till(Vector2i(17, 16))
+	farm.plant(Vector2i(17, 16), "turnip")
+	check(con.place("barn", Rect2i(16, 15, 4, 5)).begins_with("Crops are growing"), "can't build a barn over crops")
+	check(con.place("barn", Rect2i(29, 16, 4, 5)) == "Keep the paths clear.", "or across the road")
+	farm.till(Vector2i(42, 20))
+	check(con.place("barn", Rect2i(20, 18, 4, 5)).begins_with("Take down the fences"), "can't build a barn over fences")
 	check(con.place("barn", lot) == "" and Game.wood == 60, "placing a barn site costs 40 wood")
-	check(not farm.tiles.has(Vector2i(25, 15)), "the barn site packs down tilled soil under it")
+	check(not farm.tiles.has(Vector2i(42, 20)), "the barn site packs down tilled soil under it")
 	var barn: Node = con.buildings["barn"]
 	check(barn.state == "site" and not main.doors.has("barn"), "the barn starts as a construction site")
 	check(con.place("barn", Rect2i(2, 13, 4, 5)).begins_with("You already"), "only one barn for now")
@@ -1088,7 +1095,7 @@ func _ready() -> void:
 	check(barn.state == "built" and main.doors.has("barn"), "hammering rebuilds the barn")
 
 	Game.wood = 100
-	player.global_position = Vector2(190, 170)
+	player.global_position = main.HOUSE_BASE + Vector2(46, -26)
 	player.facing = Vector2.UP
 	Game.build_item = "house"
 	await get_tree().physics_frame
@@ -1201,7 +1208,7 @@ func _ready() -> void:
 	check(shop.buy_animal("cow").begins_with("Your barn is full"), "the barn holds 8 animals")
 
 	Game.wood = 100
-	check(con.place("stable", Rect2i(18, 12, 4, 5)) == "", "lay out a stable")
+	check(con.place("stable", Rect2i(46, 18, 4, 5)) == "", "lay out a stable")
 	for i in Game.STRUCTURES["stable"]["work"]:
 		con.buildings["stable"].hammer()
 	shop.homes = {"barn": true, "stable": main.doors.has("stable")}
@@ -1248,7 +1255,7 @@ func _ready() -> void:
 			break
 	check(surfaced and quarry.rocks[0].stage == "big", "a new boulder surfaces in a cleared spot")
 
-	var wcell := Vector2i(26, 8)
+	var wcell := Vector2i(36, 16)
 	Game.stone = 2
 	check(fences.place(wcell, "wall").begins_with("You need 3 stone"), "a stone wall needs 3 stone")
 	Game.stone = 6
@@ -1287,7 +1294,7 @@ func _ready() -> void:
 	main._exit_building()
 	await get_tree().physics_frame
 	check(player.riding() and main.location == "outside" and player.anim.begins_with("ride"), "you ride out of the stable")
-	player.global_position = Vector2(300, 210)
+	player.global_position = Vector2(700, 416)
 	await get_tree().physics_frame
 	Input.action_press("move_right")
 	var rx0: float = player.global_position.x
@@ -1345,16 +1352,72 @@ func _ready() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	check(main.camera.position.distance_to(player.global_position - main.VIEW / 2.0) < 30.0, "the camera glides after the farmer")
-	check(woods.spots.size() > 60 and quarry.spots.size() > 20, "the new land has a forest and a rocky rise (%d tree spots, %d rock spots)"
+	check(woods.spots.size() > 50 and quarry.spots.size() > 18, "the farm has plenty of trees to chop and rocks to break (%d tree spots, %d rock spots)"
 		% [woods.spots.size(), quarry.spots.size()])
-	var far_trees: Array = woods.trees.values().filter(func(t): return t.position.x > 1250 and t.position.y > 780)
-	check(far_trees.size() > 40, "the south-east forest is full of trees")
+	var far_trees: Array = woods.trees.values().filter(func(t): return t.position.x > 1080 and t.position.y > 880)
+	check(far_trees.size() >= 25, "the overgrown south-east is thick with young woods")
 	Game.wood = 10
 	check(fences.place(Vector2i(45, 22), "fence") == "", "you can build out in the new land")
 	check(fences.place(Vector2i(59, 22), "fence") != "", "but not in the tree line at the edge")
 
+	# --- The redesigned farm: terrain, cliffs, water, stairs, bridges ---------
+	var lay = main.FarmLayout
+	var ter = main.terrain
+	check(lay.MAP.size() == lay.SIZE.y and lay.MAP.all(func(r): return r.length() == lay.SIZE.x),
+		"the layout is 60 x 40 tiles")
+	ter.set_obstacles([])  # just the land itself (the raid earlier marked trees)
+	var open_cells := 0
+	var reached := 0
+	var home_cell := Vector2i(19, 12)
+	for y in lay.SIZE.y:
+		for x in lay.SIZE.x:
+			if not lay.blocked(Vector2i(x, y)):
+				open_cells += 1
+				if not ter.astar.get_id_path(home_cell, Vector2i(x, y)).is_empty():
+					reached += 1
+	check(open_cells > 1200 and reached == open_cells, "every open tile can be walked to from the house (%d)" % open_cells)
+	check(ter.layers["cliff"].get_cell_source_id(Vector2i(20, 26)) != -1
+		and ter.layers["water"].get_cell_source_id(Vector2i(15, 33)) != -1
+		and ter.layers["cobble"].get_cell_source_id(Vector2i(32, 19)) != -1, "the terrain is laid on tile map layers")
+	check(ter.falls.size() == 2, "two waterfalls on the stream")
+	# Cliffs and water stop you; stairs and bridges don't.
+	player.global_position = Vector2(20 * 32 + 16, 25 * 32 + 6)
+	Input.action_press("move_down")
+	for i in 40:
+		await get_tree().physics_frame
+	Input.action_release("move_down")
+	check(player.global_position.y < 26 * 32, "you can't walk off the cliff")
+	player.global_position = Vector2(31 * 32 + 16, 25 * 32 + 6)
+	Input.action_press("move_down")
+	for i in 60:
+		await get_tree().physics_frame
+	Input.action_release("move_down")
+	check(player.global_position.y > 28 * 32, "but you can walk down the stairs")
+	player.global_position = Vector2(9 * 32, 12 * 32 + 16)
+	Input.action_press("move_left")
+	for i in 60:
+		await get_tree().physics_frame
+	Input.action_release("move_left")
+	check(player.global_position.x < 5 * 32, "the footbridge crosses the stream")
+	player.global_position = Vector2(9 * 32, 16 * 32 + 16)
+	Input.action_press("move_left")
+	for i in 60:
+		await get_tree().physics_frame
+	Input.action_release("move_left")
+	check(player.global_position.x > 7 * 32 - 4, "but you can't wade across it")
+	check(main.water_spot(Vector2(5 * 32 + 16, 18 * 32)) == "river" and main.water_spot(Vector2(15 * 32, 33 * 32)) == "pond",
+		"the stream has river fish, the pond has pond fish")
+	# Raiders find a way down from the town road to the fields.
+	main._update_raid_paths()
+	var raid_route: PackedVector2Array = ter.route(lay.RAID_ENTRIES[0], farm.cell_center(Vector2i(20, 18)))
+	check(raid_route.size() > 10 and raid_route.size() < 60, "a raider from the town road has a way to the fields (%d steps)" % raid_route.size())
+	var lay_tree: Vector2 = main.woodland.trees.values()[0].global_position
+	check(ter.astar.is_point_solid(farm.world_to_cell(lay_tree - Vector2(0, 4))), "raiders walk around trees")
+	var hb: Vector2 = main.HOUSE_BASE + Vector2(0, -60)
+	check(ter.astar.is_point_solid(farm.world_to_cell(hb)), "and around the house")
+
 	# Scythe: cut down unwanted young crops, harvest ripe ones
-	var reap_cell := Vector2i(12, 14)
+	var reap_cell := Vector2i(20, 19)
 	farm.tiles.erase(reap_cell)
 	check(farm.till(reap_cell) and farm.plant(reap_cell, "carrot"), "plant a carrot to scythe")
 	player.global_position = farm.cell_center(reap_cell) - Vector2(0, 26)
@@ -1402,11 +1465,11 @@ func _ready() -> void:
 		player.get_off()
 	player.invulnerable = 999.0
 	main.go_to_farm()
-	player.global_position = Vector2(main.MAP_SIZE.x * main.TILE - 20, 210)
-	Input.action_press("move_right")
+	player.global_position = Vector2(1024, 22)
+	Input.action_press("move_up")
 	for i in 20:
 		await get_tree().physics_frame
-	Input.action_release("move_right")
+	Input.action_release("move_up")
 	check(main.location == "town" and player.area == "town" and player.global_position.y > main.TOWN_ORIGIN.y,
 		"walking east off the farm road leads to town")
 	check(main.camera.position.y >= main.TOWN_ORIGIN.y - main.HUD_TOP - 1, "the camera moves to the town")
@@ -1599,7 +1662,7 @@ func _ready() -> void:
 	check(Game.season() == "spring" and Game.year() == 2, "day 113 starts Year 2")
 	Game.day = 30
 	main.go_to_farm()
-	var sc := Vector2i(6, 12)
+	var sc := Vector2i(16, 17)
 	farm.tiles.erase(sc)
 	farm.till(sc)
 	player.global_position = farm.cell_center(sc) - Vector2(0, 26)
@@ -1615,7 +1678,7 @@ func _ready() -> void:
 	player.action_cooldown = 0.0
 	player.use_tool()
 	check(farm.has_crop(sc) and Game.seeds["tomato"] == 2, "tomatoes can be planted in summer")
-	var sc2 := Vector2i(7, 12)
+	var sc2 := Vector2i(17, 17)
 	farm.tiles.erase(sc2)
 	farm.till(sc2)
 	farm.plant(sc2, "corn")
@@ -1636,11 +1699,15 @@ func _ready() -> void:
 		"the land changes to its fall art: autumn grass and trees")
 	var a_rock = get_tree().get_nodes_in_group("rocks")[0]
 	check(a_rock.sprite.texture.resource_path.contains("seasons/fall/"), "rocks get their fall art")
-	check(main.ponds[0].texture.resource_path.ends_with("seasons/fall/pond.png"), "so do the ponds")
+	check(main.terrain.sources["water"].texture.resource_path.ends_with("seasons/fall/terrain_water.png")
+		and main.terrain.sources["dirt"].texture.resource_path.ends_with("seasons/fall/terrain_dirt.png")
+		and main.terrain.sources["cliff"].texture.resource_path.ends_with("seasons/fall/terrain_cliff.png"),
+		"so do the pond, stream, paths and cliffs")
 	Game.day = 3 * 28 + 1
 	main._apply_season()
 	check(Game.season() == "winter" and main.grass_tex.resource_path.ends_with("seasons/winter/grass.png")
-		and main.ponds[0].texture.resource_path.ends_with("seasons/winter/pond.png"), "winter: snow on the ground and an icy pond")
+		and main.terrain.sources["water"].texture.resource_path.ends_with("seasons/winter/terrain_water.png"),
+		"winter: snow on the ground and an icy pond")
 	await get_tree().process_frame
 	check(main.dirt_tex.resource_path.ends_with("seasons/winter/dirt.png") and main.farm.soil_dry != null
 		and main.farm.soil_dry.resource_path.ends_with("seasons/winter/soil_dry.png")
@@ -1974,8 +2041,8 @@ func _ready() -> void:
 	Game.objective = "Test goal"
 	var save_soil := Vector2i(-1, -1)
 	var wall_cell := Vector2i(-1, -1)
-	for y in range(farm.HOMESTEAD.position.y, farm.HOMESTEAD.end.y):
-		for x in range(farm.HOMESTEAD.position.x, farm.HOMESTEAD.end.x):
+	for y in range(14, 26):
+		for x in range(15, 31):
 			var c := Vector2i(x, y)
 			if farm.tiles.has(c) or main.fences.has_fence(c):
 				continue
@@ -2185,7 +2252,7 @@ func _ready() -> void:
 	# The wilds: off the farm's south road, foes walk about; touching one is a battle.
 	loaded._exit_building() if not loaded.outdoors() else null
 	loaded.go_to_farm()
-	loaded.player.global_position = Vector2(1512, 1270)
+	loaded.player.global_position = Vector2(1024, 1270)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	check(loaded.location == "wilds" and loaded.player.area == "wilds", "the forest road leads to the wilds")
@@ -2250,6 +2317,26 @@ func _ready() -> void:
 	check(not b1.is_in_group("enemies") and not b2.is_in_group("enemies") and not loaded.townsfolk.raid_on(),
 		"beating the bandits drives them out of town")
 	await get_tree().process_frame
+
+	# A save from the old square farm: soil, fences and trees where the new
+	# layout has paths, cliffs or nothing are dropped, and you wake at the door.
+	var old_save: Dictionary = saves.capture(loaded)
+	old_save.erase("farm_layout")
+	old_save["farm"][Vector2i(20, 12)] = {"tilled": true, "watered": false, "crop": "", "age": 0}
+	old_save["farm"][Vector2i(22, 18)] = {"tilled": true, "watered": false, "crop": "turnip", "age": 1}
+	old_save["fences"].append({"cell": Vector2i(20, 26), "kind": "fence", "hp": 3})
+	old_save["trees"][999] = {"stage": "tree", "hp": 4, "age": 9, "sprite": "tree_round"}
+	old_save["main"]["location"] = "outside"
+	old_save["player"]["area"] = "farm"
+	old_save["player"]["position"] = Vector2(100, 100)
+	old_save["player"]["mount"] = 0
+	saves.restore(loaded, old_save)
+	check(not loaded.farm.tiles.has(Vector2i(20, 12)) and loaded.farm.tiles.has(Vector2i(22, 18))
+		and not loaded.fences.has_fence(Vector2i(20, 26)) and not loaded.woodland.trees.has(999),
+		"an old-farm save drops soil, fences and trees that don't fit the new layout")
+	check(loaded.location == "outside" and loaded.player.global_position.distance_to(loaded.DOOR + Vector2(0, 16)) < 1.0,
+		"and you start at the front door")
+	check(saves.capture(loaded)["farm_layout"] == saves.FARM_LAYOUT, "new saves note the farm layout they were made on")
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)

@@ -76,6 +76,8 @@ func placement_problem(kind: String, area: Rect2i) -> String:
 				return "Take down the fences there first."
 			if farm.has_crop(c):
 				return "Crops are growing there. Harvest them first."
+			if farm.Layout.cell(c) in "dcsb":
+				return "Keep the paths clear."
 	if Game.wood < Game.STRUCTURES[kind]["wood"]:
 		return "A %s needs %d wood (you have %d). Chop more trees!" % [
 			Game.STRUCTURES[kind]["name"].to_lower(), Game.STRUCTURES[kind]["wood"], Game.wood]

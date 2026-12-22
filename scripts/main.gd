@@ -11,26 +11,28 @@ const HUD_BOTTOM := 62.0
 ## Real seconds per 10 in-game minutes.
 const SECONDS_PER_TICK := 1.0
 
+## The farm's layout (terrain, paths, where things stand): farm_layout.gd.
+const FarmLayout := preload("res://scripts/farm_layout.gd")
+const FarmTerrainScript := preload("res://scripts/farm_terrain.gd")
 ## Collision footprints and interaction points (pixels).
-const HOUSE_BASE := Vector2(144, 196)
-const DOOR := Vector2(144, 174)
-const BIN_BASE := Vector2(52, 190)
-const BIN := Rect2(36, 162, 32, 26)
+const HOUSE_BASE := FarmLayout.HOUSE_BASE
+const DOOR := FarmLayout.HOUSE_BASE - Vector2(0, 22)
+const BIN_BASE := FarmLayout.BIN_BASE
+const BIN := FarmLayout.BIN
 const INTERACT_RANGE := 44.0
-## Dirt roads: the lane past the house (east to the town road) and the road south.
-const PATHS := [Rect2(110, 198, 1810, 24), Rect2(1000, 222, 24, 960), Rect2(1024, 1158, 500, 24),
-	Rect2(1500, 1182, 24, 98)]
-## The farm's south edge opens onto the forest road to the wilds between these x.
-const SOUTH_EXIT := Vector2(1484, 1540)
+## The wilds' roads (the farm's paths are part of its terrain).
+const PATHS := []
+## The farm's south edge opens onto the trail to the wilds between these x.
+const SOUTH_EXIT := FarmLayout.SOUTH_EXIT
 ## The wilds: the first adventure area, where foes start turn-based battles.
 const WILDS_ORIGIN := Vector2(2600, 1700)
 const WildsScript := preload("res://scripts/wilds.gd")
 const BattleScript := preload("res://scripts/battle.gd")
-## The farm's east edge opens onto the road to town between these heights.
-const FARM_EXIT := Vector2(170, 250)
+## The farm's north edge opens onto the road to town, under the arch, between these x.
+const TOWN_EXIT := FarmLayout.TOWN_EXIT
 
 ## The town: its own map, laid out below the farm in world space (the screen
-## changes when you walk off the farm's east road). It's the painted town from
+## changes when you walk up the farm's north road). It's the painted town from
 ## the concept art: see town.gd, and town_layout.gd for where everything is.
 const TOWN_ORIGIN := Vector2(0, 1700)
 const TownLayout := preload("res://scripts/town_layout.gd")
@@ -112,10 +114,8 @@ var grass_layer: Node2D
 ## The dirt of roads and paths, for the current season.
 var dirt_tex: Texture2D = DIRT
 var roads_layer: Node2D
-## The farm's ponds (sprites), for fishing.
-var ponds: Array[Sprite2D] = []
-var pond_image: Image
-var pond_image_for: Texture2D
+## The farm's ground: terrain tiles, collision and pathfinding.
+var terrain: Node2D
 
 
 func _ready() -> void:
@@ -128,13 +128,14 @@ func _ready() -> void:
 	grass_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	grass_layer.draw.connect(_draw_grass)
 	add_child(grass_layer)
+	terrain = FarmTerrainScript.new()
+	add_child(terrain)
 	var roads := Node2D.new()
 	roads.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	roads.draw.connect(_draw_roads.bind(roads))
 	add_child(roads)
 	roads_layer = roads
 	farm = FarmScript.new()
-	farm.no_till = PATHS
 	add_child(farm)
 	_build_interiors()
 
@@ -212,7 +213,7 @@ func _ready() -> void:
 		SaveSystem.restore(self, data)
 		Game.notify.call_deferred("Welcome back! %s, %s." % [Game.date_text(), Game.clock_text()])
 	else:
-		Game.notify.call_deferred("Day 1. Till, plant and water daily. Shops are in town, east. Sleep in bed with %s. %s: menu." % [Game.btn("interact"), Game.btn("menu")])
+		Game.notify.call_deferred("Day 1. Till, plant and water daily. Shops are in town, up the north road. Sleep in bed with %s. %s: menu." % [Game.btn("interact"), Game.btn("menu")])
 
 
 func _setup_input() -> void:
@@ -220,54 +221,25 @@ func _setup_input() -> void:
 
 
 func _build_world() -> void:
-	var w := MAP_SIZE.x * TILE
-	var h := MAP_SIZE.y * TILE
-	# Tree line around the edges blocks movement.
-	_add_wall(Rect2(0, 0, w, TILE))
-	_add_wall(Rect2(0, h - TILE, SOUTH_EXIT.x, TILE))
-	_add_wall(Rect2(SOUTH_EXIT.y, h - TILE, w - SOUTH_EXIT.y, TILE))
-	_add_wall(Rect2(0, 0, TILE, h))
-	# The east edge has a gap where the road leaves for town.
-	_add_wall(Rect2(w - TILE, 0, TILE, FARM_EXIT.x))
-	_add_wall(Rect2(w - TILE, FARM_EXIT.y, TILE, h - FARM_EXIT.y))
-
+	# The ground, cliffs, water and their collision are the terrain node's;
+	# here go the trees along the forest edge and the things around the farm.
+	for p in terrain.forest_spots():
+		var kind: String = ["tree_round", "tree_pine_small", "tree_small", "tree_round", "tree_pine"][int(p.x * 7 + p.y * 3) % 5]
+		_place(kind, p)
 	_place("crate", BIN_BASE, 1.3)
 	_add_wall(BIN)
-	_place("barrel", Vector2(546, 190))
-	ponds.append(_place_flat("pond", Vector2(110, 590)))
-	_add_wall(Rect2(30, 480, 160, 95))
-	_place("well", Vector2(390, 150))
-	_add_wall(Rect2(370, 128, 40, 24))
-	_place("lamp", Vector2(100, 214))
-	_place("rocks", Vector2(560, 596))
-	_add_wall(Rect2(530, 578, 60, 18))
-	for p in [Vector2(56, 236), Vector2(270, 250), Vector2(470, 560), Vector2(700, 580), Vector2(780, 300)]:
+	_place("barrel", HOUSE_BASE + Vector2(92, -4))
+	_place("well", FarmLayout.WELL_BASE)
+	_add_wall(FarmLayout.WELL)
+	_place("lamp", Vector2(970, 214))
+	_place("lamp", Vector2(1080, 214))
+	_place("signboard", Vector2(1108, 124))
+	for p in [Vector2(480, 300), Vector2(760, 330), Vector2(1220, 520), Vector2(420, 700), Vector2(1500, 760),
+			Vector2(700, 960), Vector2(1300, 1000), Vector2(250, 420), Vector2(1600, 150), Vector2(1760, 980)]:
 		_place("flowers_a" if int(p.x) % 2 == 0 else "flowers_b", p)
-	for p in [Vector2(52, 300), Vector2(900, 260), Vector2(250, 560)]:
-		_place("bush", p)
-	_place("flower_bush", Vector2(584, 188))
-	_place("tree_big", Vector2(640, 150))
-	_add_wall(Rect2(628, 132, 24, 18))
-
-	# Decorative tree border (skips spots covered by the pond).
-	var x := 10
-	while x < w:
-		_place("tree_pine_small" if (x / 40) % 2 == 0 else "tree_round", Vector2(x, 34))
-		x += 40
-	x = 20
-	while x < w:
-		if x < SOUTH_EXIT.x - 24 or x > SOUTH_EXIT.y + 20:
-			_place("tree_round" if (x / 44) % 2 == 0 else "tree_small", Vector2(x, h))
-		x += 44
-	var y := 80
-	while y < h:
-		if y < 460 or y > 600:
-			_place("tree_pine_small", Vector2(14, y))
-		if y < FARM_EXIT.x - 10 or y > FARM_EXIT.y + 70:
-			_place("tree_pine_small" if (y / 44) % 3 == 0 else "tree_round", Vector2(w - 14, y))
-		y += 44
-	_build_east_and_south()
-	_place("signboard", Vector2(1860, 196))
+	for p in [Vector2(300, 250), Vector2(1150, 700), Vector2(1700, 1130), Vector2(860, 1180)]:
+		_place("bush" if int(p.x) % 3 == 0 else "bush_round", p)
+	_place("flower_bush", HOUSE_BASE + Vector2(-96, 6))
 	_build_town()
 	_build_props()
 	wilds = WildsScript.new()
@@ -275,66 +247,70 @@ func _build_world() -> void:
 	wilds.setup(self)
 
 
-## The new land: east meadows and the rocky rise (north-east), the forest
-## (south-east), and the south meadow with a second pond.
-func _build_east_and_south() -> void:
-	ponds.append(_place_flat("pond", Vector2(560, 1030)))
-	_add_wall(Rect2(480, 920, 160, 95))
-	_place("signboard", Vector2(1040, 250))
-	_place("lamp", Vector2(1030, 1150))
-	var flowers := [Vector2(1180, 300), Vector2(1450, 520), Vector2(1700, 610), Vector2(240, 760),
-		Vector2(420, 860), Vector2(820, 900), Vector2(300, 1100), Vector2(760, 1180), Vector2(1150, 700),
-		Vector2(1260, 1100), Vector2(1600, 260)]
-	for i in flowers.size():
-		_place(["flowers_a", "flowers_b", "flower_bush"][i % 3], flowers[i])
-	for p in [Vector2(1120, 560), Vector2(1560, 700), Vector2(160, 900), Vector2(900, 760),
-			Vector2(680, 1180), Vector2(1880, 700)]:
-		_place("bush" if int(p.x) % 2 == 0 else "bush_round", p)
-	_place("rocks", Vector2(1720, 140))
-	_add_wall(Rect2(1690, 122, 60, 18))
+## Tells the farm's pathfinding where trees, rocks and buildings stand, so
+## raiders find their way around them.
+func _update_raid_paths() -> void:
+	var cells: Array = []
+	for t in woodland.trees.values():
+		cells.append(farm.world_to_cell(t.global_position - Vector2(0, 4)))
+	for r in quarry.rocks.values():
+		cells.append(farm.world_to_cell(r.global_position - Vector2(0, 4)))
+	var all: Array = construction.buildings.values()
+	all.append(construction.house)
+	for b in all:
+		var rects: Array[Rect2] = [b.wall_rect()]
+		if b.wing_shape and not b.wing_shape.disabled:
+			rects.append(b.wing_rect())
+		for r in rects:
+			var area := Rect2(b.base + r.position, r.size)
+			for y in range(floori(area.position.y / TILE), ceili(area.end.y / TILE)):
+				for x in range(floori(area.position.x / TILE), ceili(area.end.x / TILE)):
+					cells.append(Vector2i(x, y))
+	terrain.set_obstacles(cells)
 
 
 ## Farm objects and tools from the seasons sheet, and a few creatures, to make
 ## the world feel lived in. Solid ones block walking (and tilling).
 func _build_props() -> void:
-	# Around the house: mailbox by the road, flower pots at the door, tools
-	# leaning by the side wall, a planter under the west window.
-	_prop("prop_mailbox", Vector2(252, 214), Rect2(244, 206, 16, 8))
-	_prop("prop_pot_blue", Vector2(238, 202), Rect2(230, 194, 16, 8))
-	_prop("prop_pot_pink", Vector2(222, 200), Rect2(214, 192, 16, 8))
-	_prop("prop_shovel", Vector2(216, 168))
-	_prop("prop_rake", Vector2(228, 170))
-	_prop("prop_planter", Vector2(66, 150), Rect2(54, 142, 24, 8))
+	# Around the house: mailbox by the path, flower pots at the door, tools
+	# leaning by the side wall, a planter by the bin.
+	_prop("prop_mailbox", HOUSE_BASE + Vector2(84, 14), Rect2(HOUSE_BASE + Vector2(76, 6), Vector2(16, 8)))
+	_prop("prop_pot_blue", HOUSE_BASE + Vector2(-30, 0))
+	_prop("prop_pot_pink", HOUSE_BASE + Vector2(30, 0))
+	_prop("prop_shovel", HOUSE_BASE + Vector2(-62, -30))
+	_prop("prop_rake", HOUSE_BASE + Vector2(-50, -28))
+	_prop("prop_planter", BIN_BASE + Vector2(-34, 0), Rect2(BIN_BASE + Vector2(-46, -8), Vector2(24, 8)))
 	# The well: buckets and a lantern.
-	_prop("prop_bucket_wood", Vector2(356, 160), Rect2(348, 152, 16, 8))
-	_prop("prop_bucket_metal", Vector2(424, 162), Rect2(416, 154, 16, 8))
-	_prop("prop_lantern", Vector2(366, 128))
+	var well := FarmLayout.WELL_BASE
+	_prop("prop_bucket_wood", well + Vector2(-34, 10), Rect2(well + Vector2(-42, 2), Vector2(16, 8)))
+	_prop("prop_bucket_metal", well + Vector2(32, 12), Rect2(well + Vector2(24, 4), Vector2(16, 8)))
+	_prop("prop_lantern", well + Vector2(-22, -26))
 	# By the barrel: pots and a sack of grain.
-	_prop("prop_pot", Vector2(520, 194))
-	_prop("prop_sack", Vector2(532, 202))
-	_prop("prop_vase", Vector2(510, 200))
-	# Hay bales out past the big tree.
-	_prop("prop_hay", Vector2(722, 198), Rect2(706, 186, 32, 12))
-	_prop("prop_hay", Vector2(748, 204), Rect2(732, 192, 32, 12))
-	# A cart by the road out to town, and a pickaxe left by the rocky rise.
-	_prop("prop_cart", Vector2(1770, 206), Rect2(1748, 192, 44, 14))
-	_prop("prop_pickaxe", Vector2(1762, 152))
-	_prop("prop_lantern", Vector2(1896, 160))
-	# Mushrooms in the forest (not in winter).
-	for p in [Vector2(1250, 860), Vector2(1420, 980), Vector2(1610, 870), Vector2(1330, 1150),
-			Vector2(1760, 1060), Vector2(1500, 1190), Vector2(1180, 1020)]:
+	_prop("prop_pot", HOUSE_BASE + Vector2(108, -2))
+	_prop("prop_sack", HOUSE_BASE + Vector2(120, 4))
+	_prop("prop_vase", HOUSE_BASE + Vector2(100, 4))
+	# Hay bales out by where the barn will go.
+	_prop("prop_hay", Vector2(1250, 380), Rect2(1234, 368, 32, 12))
+	_prop("prop_hay", Vector2(1276, 386), Rect2(1260, 374, 32, 12))
+	# A cart by the road in from town, and a pickaxe left by the orchard rocks.
+	_prop("prop_cart", Vector2(1120, 244), Rect2(1098, 230, 44, 14))
+	_prop("prop_pickaxe", Vector2(1440, 214))
+	_prop("prop_lantern", Vector2(940, 120))
+	# Mushrooms along the forest edge (not in winter).
+	for p in [Vector2(300, 1180), Vector2(700, 1190), Vector2(1500, 1150), Vector2(1650, 1170),
+			Vector2(150, 1020), Vector2(1830, 900), Vector2(1830, 620)]:
 		var m := _prop("prop_mushroom", p)
 		m.set_meta("seasons", ["spring", "summer", "fall"])
 		m.add_to_group("seasonal_props")
 	# Butterflies over the flowers in spring and summer.
-	var homes := [Vector2(270, 250), Vector2(584, 188), Vector2(780, 300), Vector2(1180, 300),
-		Vector2(1450, 520), Vector2(420, 860), Vector2(1600, 260), Vector2(760, 1180)]
+	var homes := [Vector2(480, 300), Vector2(760, 330), Vector2(1220, 520), Vector2(420, 700),
+		Vector2(1500, 760), Vector2(700, 960), Vector2(1600, 150), Vector2(1300, 1000)]
 	for i in homes.size():
 		var b := _critter("butterfly", ["butterfly_orange", "butterfly_yellow", "butterfly_blue"][i % 3], homes[i], 36.0)
 		b.set_meta("seasons", ["spring", "summer"])
 		b.add_to_group("seasonal_props")
 	# Cats: one on the farm, three in town.
-	_critter("cat", "cat_orange", Vector2(300, 196), 24.0)
+	_critter("cat", "cat_orange", HOUSE_BASE + Vector2(60, 30), 24.0)
 	var in_town := func(p: Vector2) -> bool: return town.is_walkable(p)
 	for c in [["cat_ginger", Vector2(1290, 860)], ["cat_grey", Vector2(840, 870)], ["cat_blue", Vector2(1530, 1210)]]:
 		var spot: Vector2 = town.cell_center(town.nearest_open(TOWN_ORIGIN + c[1]))
@@ -508,7 +484,7 @@ func _build_interiors() -> void:
 
 func _physics_process(delta: float) -> void:
 	battle_grace = maxf(battle_grace - delta, 0.0)
-	if location == "outside" and player.global_position.x > MAP_SIZE.x * TILE - 12:
+	if location == "outside" and player.global_position.y < 12:
 		go_to_town()
 	elif location == "outside" and player.global_position.y > MAP_SIZE.y * TILE - 12:
 		go_to_wilds()
@@ -550,7 +526,7 @@ func leave_wilds() -> void:
 	wilds.clear_foes()
 	location = "outside"
 	player.area = "farm"
-	player.global_position = Vector2((SOUTH_EXIT.x + SOUTH_EXIT.y) / 2.0, MAP_SIZE.y * TILE - 44)
+	player.global_position = FarmLayout.FROM_WILDS
 	player.facing = Vector2.UP
 	player.knockback = Vector2.ZERO
 	_follow_player(true)
@@ -558,7 +534,8 @@ func leave_wilds() -> void:
 	Game.notify("Your farm")
 
 
-## Walks off the farm's east road into town (a horse you're riding comes too).
+## Walks up the farm's north road, under the arch, into town (a horse you're
+## riding comes too).
 func go_to_town() -> void:
 	location = "town"
 	player.area = "town"
@@ -571,12 +548,12 @@ func go_to_town() -> void:
 	_check_scenes()
 
 
-## Walks back down the west road to the farm.
+## Walks back down the west road to the farm, arriving under its arch.
 func go_to_farm() -> void:
 	location = "outside"
 	player.area = "farm"
-	player.global_position = Vector2(MAP_SIZE.x * TILE - 44, (FARM_EXIT.x + FARM_EXIT.y) / 2.0)
-	player.facing = Vector2.LEFT
+	player.global_position = FarmLayout.FROM_TOWN
+	player.facing = Vector2.DOWN
 	player.knockback = Vector2.ZERO
 	_follow_player(true)
 	camera.reset_smoothing()
@@ -648,14 +625,7 @@ func water_spot(p: Vector2) -> String:
 		return town.water_at(p)
 	if location != "outside":
 		return ""
-	for pond in ponds:
-		if pond_image == null or pond_image_for != pond.texture:
-			pond_image = pond.texture.get_image()
-			pond_image_for = pond.texture
-		var local := Vector2i((p - pond.position + Vector2(pond_image.get_width() / 2.0, 0)).floor())
-		if local.x >= 0 and local.y >= 0 and local.x < pond_image.get_width() and local.y < pond_image.get_height():
-			return "pond" if Game.is_water_color(pond_image.get_pixelv(local)) else ""
-	return ""
+	return FarmLayout.water_at(p)
 
 
 ## Places something flat on the ground (a pond): you're always drawn over it,
@@ -698,7 +668,7 @@ func _apply_season() -> void:
 		r.refresh_look()
 	for f in get_tree().get_nodes_in_group("fences"):
 		f.refresh()
-	pond_image = null
+	terrain.apply_season()
 	for p in get_tree().get_nodes_in_group("seasonal_props"):
 		p.visible = Game.season() in p.get_meta("seasons")
 	grass_tex = Game.season_texture("grass")
@@ -778,20 +748,18 @@ func _update_tint() -> void:
 
 
 func _start_raid() -> void:
+	_update_raid_paths()
 	var count := mini(2 + Game.day / 3, 8)
 	var w := MAP_SIZE.x * TILE
 	var h := MAP_SIZE.y * TILE
 	for i in count:
-		var pos: Vector2
-		match rng.randi_range(0, 2):
-			0:
-				pos = Vector2(TILE + 20, rng.randf_range(250, 420))
-			1:
-				pos = Vector2(minf(w - TILE - 20, 1250.0), rng.randf_range(250, 400))
-			_:
-				pos = Vector2(rng.randf_range(300, 780), minf(h - TILE - 24, 860.0))
+		# They come in by the town road, the south trail, the west bank or
+		# the east meadow, and find their way around the cliffs and water.
+		var entries: Array = FarmLayout.RAID_ENTRIES
+		var pos: Vector2 = entries[rng.randi_range(0, entries.size() - 1)] + Vector2(rng.randf_range(-16, 16), rng.randf_range(-12, 12))
 		var boar := EnemyScript.new()
 		boar.farm = farm
+		boar.terrain = terrain
 		boar.player = player
 		boar.position = pos
 		boar.speed = 55.0 + Game.day * 2.0

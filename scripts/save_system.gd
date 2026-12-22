@@ -11,6 +11,10 @@ const SLOTS := 3
 ## The folder saves go in (tests point it somewhere else).
 static var dir := "user://saves"
 const VERSION := 1
+## Which farm layout a save was made on: 2 is the redesigned farm
+## (farm_layout.gd). Saves without it are from the old square farm.
+const FARM_LAYOUT := 2
+const FarmLayoutScript := preload("res://scripts/farm_layout.gd")
 
 
 static func path(slot: int) -> String:
@@ -116,6 +120,7 @@ static func capture(main: Node) -> Dictionary:
 		"structures": structures,
 		"trees": trees,
 		"rocks": rocks,
+		"farm_layout": FARM_LAYOUT,
 	}
 
 
@@ -133,8 +138,14 @@ static func save_game(main: Node, slot: int) -> String:
 ## Rebuilds the world in a freshly made game scene from `data` (Game's own
 ## variables are loaded first, by Game.import_state, before the scene is made).
 static func restore(main: Node, data: Dictionary) -> void:
-	# Soil and crops.
-	main.farm.tiles = data["farm"].duplicate(true)
+	# Soil and crops. A save from before the farm's redesign may have soil,
+	# trees, rocks or fences where the new layout has paths, cliffs or water:
+	# those are dropped.
+	var old_farm: bool = int(data.get("farm_layout", 1)) < FARM_LAYOUT
+	main.farm.tiles = {}
+	for cell in data["farm"]:
+		if not old_farm or main.farm.in_field(cell):
+			main.farm.tiles[cell] = data["farm"][cell].duplicate(true)
 	main.farm.queue_redraw()
 
 	# Trees and rocks: clear the fresh ones, then put back the saved ones.
@@ -144,6 +155,8 @@ static func restore(main: Node, data: Dictionary) -> void:
 		t.queue_free()
 	woodland.trees.clear()
 	for i in data["trees"]:
+		if old_farm and i >= woodland.spots.size():
+			continue
 		var info: Dictionary = data["trees"][i]
 		var tree: Node = woodland._spawn(i, info["stage"])
 		tree.tree_sprite = info["sprite"]
@@ -156,12 +169,16 @@ static func restore(main: Node, data: Dictionary) -> void:
 		r.queue_free()
 	quarry.rocks.clear()
 	for i in data["rocks"]:
+		if old_farm and i >= quarry.spots.size():
+			continue
 		var rock: Node = quarry._spawn(i)
 		rock.set_stage(data["rocks"][i]["stage"])
 		rock.hits = data["rocks"][i]["hits"]
 
 	# Fences, gates and walls.
 	for f in data["fences"]:
+		if old_farm and FarmLayoutScript.blocked(f["cell"]):
+			continue
 		main.fences.restore(f["cell"], f["kind"], f["hp"])
 
 	# Buildings: the house and town buildings already stand; barns and stables
@@ -208,6 +225,9 @@ static func restore(main: Node, data: Dictionary) -> void:
 		player.indoors = false
 		player.area = p["area"]
 		player.global_position = p["position"]
+		# Saved outside on the old farm: start again at the front door.
+		if old_farm and location == "outside":
+			player.global_position = main.DOOR + Vector2(0, 16)
 		main._follow_player(true)
 		main.camera.reset_smoothing()
 		if location == "wilds":

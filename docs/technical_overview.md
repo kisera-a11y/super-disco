@@ -21,8 +21,8 @@ no single pixel scale yet.** That should be settled before more assets are made.
 ## 3. Tile size
 - **Logic grid: 32×32 px** (`TILE := 32`). Tilling, watering, crops, fences and building footprints all snap to it.
 - **The farm map is 60×40 tiles** (1920×1280 px).
-- **No TileMap is used.** Grass is one repeating texture, dirt roads are drawn as rectangles, and objects are individual sprites.
-- **Ground tiles** (grass, dirt, dry and watered soil) come from the four seasonal ground atlases in `art/source/ground/`, cut by `tools/slice_ground.py` and made to repeat without seams. Grass and dirt are 64×64 (two tiles across); soil is 32×32. The atlases' other tiles (path edges, cobblestone, water and shore edges, cliffs, stairs, bridges, waterfalls) aren't used yet: using them needs tile-by-tile maps with edge pieces.
+- **The farm's terrain is on TileMapLayers** (`scripts/farm_terrain.gd`), built from the tile map in `scripts/farm_layout.gd` (one character per tile). Water, dirt paths and cobblestone are on a dual grid (shifted half a tile, 16 edge shapes × 4 variations); cliffs, stairs and bridges are on a normal grid; waterfalls are animated sprites. Grass is still one repeating texture underneath. See `docs/farm_stage_a.md`.
+- **Ground tiles** (grass, dirt, dry and watered soil) come from the four seasonal ground atlases in `art/source/ground/`, cut by `tools/slice_ground.py` and made to repeat without seams. Grass and dirt are 64×64 (two tiles across); soil is 32×32. `tools/make_farm_terrain.py` makes the farm's terrain tiles from the same atlases; its edge pieces are generated stand-ins until matching edge tiles are drawn.
 - **The town uses a 12 px grid,** but only for walking and pathfinding (details in section 7).
 
 ## 4. Character sprite sizes (game pixels, drawn at 1×)
@@ -53,7 +53,7 @@ no single pixel scale yet.** That should be settled before more assets are made.
 
 ## 6. Farming tiles and seasons
 - **Farm data:** `farm.gd` keeps a dictionary keyed by grid cell: `{tilled, watered, crop, age}`. It draws soil and crops itself in `_draw()`, using `soil_dry`/`soil_wet` (32×32) and `crop_<name>_<0-4>`.
-- **Where you can till:** anywhere inside `HOMESTEAD` except roads, fences and buildings. The mallet flattens soil back to grass.
+- **Where you can till:** any open grass tile in `farm_layout.gd` (`.` and the tiles under trees and rocks), except under fences and buildings. The mallet flattens soil back to grass.
 - **Each night:** watered crops grow one stage and the watering resets. Crop data (days to grow, seasons, prices) is in `Game.CROPS`.
 - **Calendar:** four seasons of 28 days. When a season changes, crops that can't grow in it wither.
 - **Seasonal art:** `Game.season_texture(name)` looks for `assets/sprites/seasons/<season>/<name>.png` first, then falls back to the base sprite.
@@ -113,8 +113,8 @@ Sprites are referenced by file path, either directly or through a data table. A 
    - **The mix now:** the characters and farm objects are about 1:1, the town painting is ×1.5, and the interiors are about ×3.
    - **Effect:** pixel sizes vary between areas, and the town and interiors look softer than the characters.
    - **Proposed standard for new art:** 32×32 tiles, characters about 32×48, everything drawn at 1:1. Square tiles can be swapped in a bit at a time.
-2. **The world is built in code, not in the editor.** There's no TileMap, and the scene files hold almost nothing. Layouts live in code and Python tools, so a level designer can't place things in the Godot editor yet.
-   - Moving to TileMapLayer and per-area scenes would be a sizeable refactor, but worth doing before building many more areas.
+2. **The world is built in code, not in the editor.** The farm's terrain is on TileMapLayers, but they're filled from a text map in `farm_layout.gd` at start-up, not painted in the editor. The town is still the painted concept. The scene files hold almost nothing, so a level designer can't place things in the Godot editor yet.
+   - Per-area scenes would be a sizeable refactor, but worth doing before building many more areas.
 3. **One large scene.** The farm, town, wilds and every interior are loaded all at once, and `main.gd` is 1,577 lines. That's fine at this size, but it should be split into a scene per area before the map grows much more.
 4. **State storage.**
    - All game state lives in the `Game` autoload, and saving copies its variables.

@@ -39,19 +39,22 @@ The game opens on the title screen.
 
 ![The whole farm](docs/farm_map.png)
 
-The farm is 60 x 40 tiles (four screens). The camera follows you outdoors.
+The farm is 60 x 40 tiles (four screens), on three levels joined by stairs. The camera follows you outdoors. It follows the farm concept (`art/source/farm_concept.png`); see [the Stage A report](docs/farm_stage_a.md) for how it's built.
 
-- **Homestead** (top left, marked by stakes): your house, the shipping bin, the well and the first pond. Till anywhere open here.
-- **The lane** runs east past your house and leaves the farm at the east edge for **town**; **the road** turns south off it and on into the forest.
-- **Rocky rise** (north-east): plenty of boulders for the mallet.
-- **The forest** (south-east): dozens of trees for the axe.
-- **South meadow**: open land with a second pond, room for barns, stables and fences.
+- **North:** the cobbled **road to town** comes in under the forest at the top, down a flight of stairs off the ridge.
+- **Your house** (north-west) sits on a cobbled lane, with the shipping bin, mailbox and flower pots out front and room to the east for its extensions. The **well** is by the main road.
+- **West:** a **stream** falls off the northern cliffs, runs down the west side (a footbridge crosses it to the wild west bank) and falls again into the **pond**.
+- **The fields** fill the middle: till any open grass.
+- **North-east:** the **orchard terrace**, up its own stairs.
+- **East:** open meadow along a dirt path, the place for the **barn**, **stable** and pastures.
+- **Down the main stairs** (south): the **pond** with its dock (south-west), the **overgrown south-east**, thick with young trees and stones to clear, and the **ruins** on a ledge in the far corner (nothing there yet).
+- **South:** the dirt trail runs on into **the wilds**.
 
 ## The town
 
 ![The town](docs/town_map.png)
 
-Follow the lane east off the farm (there's a signpost at the edge) and the screen changes to the town. Walk off the town's west road to go home. A horse you're riding comes with you.
+Follow the cobbled road north off the farm and the screen changes to the town. Walk off the town's west road to go home. A horse you're riding comes with you.
 
 The town is built straight from the concept painting (`art/source/town_concept.png`): the painting is the ground, and a walk map says where you can go. It's laid out on several levels joined by stairs and bridges:
 
@@ -238,10 +241,10 @@ the pause menu, and use the **Back** and **Close** buttons at the top. On a cont
 can also pick seeds and weapons here instead of with the right stick.
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
-- **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).
+- **Growing your plot:** you can till any open grass on the farm, so the plot grows as you dig. The hoe won't work on paths, cobblestones, stairs, water, cliffs or the wild ground of the ridge, the orchard terrace, the west bank and the ruins, or under anything solid (buildings, trees, rocks, fences, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).
 - **Clearing unwanted crops:** pick the **Scythe** (8) and swing at a growing crop to cut it down. The crop is lost but the soil stays tilled, ready to replant. A ripe crop is harvested into your basket instead, just like pressing E.
 
-![Plots dug around the homestead](docs/tilling.png)
+![Plots dug in the fields](docs/tilling.png)
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
   - **Home:** you wake up here. Sleep in your bed to end the day (this also saves the game).
@@ -281,7 +284,7 @@ The year runs **spring, summer, fall, winter**, 28 days each (day 113 starts Yea
   - **Trees:** pink blossom in spring, green in summer, orange in fall, snow-covered in winter; the pines get snow in winter.
   - **Bushes and flowering bushes**, **rocks** and **stumps**.
   - **Fences, gates and stone walls**: weathered wood and mossy stone, autumn wood, and snow-capped in winter.
-  - **The farm ponds**: lily pads in spring, an icy pond in winter (you can still fish through the ice).
+  - **The farm's ground:** the paths, cobblestones, pond, stream, waterfalls, cliffs, stairs and bridges all have each season's look (made by `tools/make_farm_terrain.py`).
 
   The cut-outs live in `assets/sprites/seasons/<season>/`, scaled to the size the game already used for each sprite. Anything without seasonal art (the flower patches, the pines outside winter, summer's smaller rocks) keeps the stand-in tint from `shaders/season.gdshader`. To change a piece, edit its box in `tools/slice_seasons.py` and run it.
 
@@ -293,7 +296,7 @@ Objects and tools from the seasons sheet that the game didn't already have dress
 
 - **By the house:** a mailbox at the road, flower pots by the door, a shovel and rake against the wall, a window planter.
 - **By the well and barrel:** buckets, a lantern, clay pots, a vase and a sack of grain.
-- **Out on the farm:** hay bales past the big tree, a cart and a pickaxe by the road out to town, and mushrooms in the south-east forest (gone in winter).
+- **Out on the farm:** hay bales where the barn will go, a cart by the road in from town, a pickaxe by the orchard, and mushrooms along the forest edge (gone in winter).
 - **Butterflies** flutter over the flowers in spring and summer.
 - **Cats:** one lives on the farm and three roam the town streets. Press **E** next to one to pet it.
 
@@ -361,7 +364,8 @@ you reel in an empty line. Walking off, rolling, getting hit or switching
 tools puts the rod down. The fish goes in your basket, to sell from the
 shipping bin like crops (or give as a gift).
 
-You can fish in the two **farm ponds**, the **river** under the town's
+You can fish in the **farm pond** (from its dock or the bank), the **farm stream**
+(river fish), the **river** under the town's
 waterfall (from the wooden bridge) and the **sea** off the town docks. What
 bites depends on where, the season and the time of day:
 
@@ -498,7 +502,7 @@ is paused until it's over. Raids on the farm are still fought live, as before.
 | Knight's Shield | +6 | 16% |
 | Warden's Shield | +8 | 20% |
 
-**The wilds:** follow the forest road off the bottom of the farm (south-east).
+**The wilds:** follow the dirt trail off the bottom of the farm (south, down the main stairs).
 Six groups of foes roam there: Thornlings, Mudlings and Dusk Crows. Beaten
 groups stay away until the next day. Walk back north to return to the farm.
 It's a stand-in area for trying the battles out; the story can gate it, and

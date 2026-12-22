@@ -1,10 +1,10 @@
 extends Node2D
 ## The farm plot: soil tiles that can be tilled, watered and planted. You can
-## till any open ground in the homestead, so the plot grows as you play.
+## till any open grass on the farm (not paths, cliffs, water or the wild
+## ledges, see farm_layout.gd), so the plot grows as you play.
 
+const Layout := preload("res://scripts/farm_layout.gd")
 const TILE := 32
-## The homestead (the first screen around the house), in tiles: where the hoe works.
-const HOMESTEAD := Rect2i(1, 1, 29, 19)
 ## Watered soil and crops are drawn a bit darker.
 const WET_TINT := Color(0.78, 0.72, 0.72)
 
@@ -15,8 +15,6 @@ var cursor_cell := Vector2i(-1, -1)
 ## "crop:stage" -> growth texture, loaded up front (textures first loaded
 ## mid-draw can render blank until the next redraw).
 var crop_textures := {}
-## Ground the hoe can't break, in pixels (the dirt roads). Set by main.
-var no_till: Array = []
 
 
 func _ready() -> void:
@@ -35,19 +33,23 @@ func cell_center(cell: Vector2i) -> Vector2:
 
 
 func in_field(cell: Vector2i) -> bool:
-	return HOMESTEAD.has_point(cell)
+	return Layout.tillable(cell)
 
 
 ## Why `cell` can't be tilled, or "" if it can (already tilled counts as fine).
 func till_problem(cell: Vector2i) -> String:
-	if not in_field(cell):
-		return "You can only till the homestead, the land around your house."
 	if tiles.has(cell) and tiles[cell]["tilled"]:
 		return ""
+	if not in_field(cell):
+		match Layout.cell(cell):
+			"d", "c", "s", "b":
+				return "The hoe won't break up the path."
+			"w", "r", "F":
+				return "You can't till water."
+			",":
+				return "The ground here is too wild and stony to till."
+		return "You can't till that."
 	var r := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
-	for road in no_till:
-		if r.grow(-4).intersects(road):
-			return "The hoe won't break up the road."
 	# Anything solid on the tile: buildings, trees, rocks, fences, the pond, the well...
 	var query := PhysicsShapeQueryParameters2D.new()
 	var box := RectangleShape2D.new()
@@ -196,13 +198,6 @@ var soil_wet: Texture2D
 
 
 func _draw() -> void:
-	# Marker stakes along the homestead's edge, where the hoe stops working.
-	var home := Rect2(Vector2(HOMESTEAD.position) * TILE, Vector2(HOMESTEAD.size) * TILE)
-	for y in range(int(home.position.y) + 16, int(home.end.y), 64):
-		_draw_stake(Vector2(home.end.x, y))
-	for x in range(int(home.position.x) + 16, int(home.end.x), 64):
-		_draw_stake(Vector2(x, home.end.y))
-
 	# Tilled soil, in this season's look (tools/slice_ground.py). Kept in
 	# members: a texture only held during _draw is freed before it's shown.
 	soil_dry = Game.season_texture("soil_dry")
@@ -223,9 +218,6 @@ func _draw() -> void:
 		draw_rect(cr.grow(-1), Color(1, 1, 1, 0.8), false, 2.0)
 
 
-func _draw_stake(p: Vector2) -> void:
-	draw_line(p + Vector2(0, 5), p - Vector2(0, 7), Color(0.35, 0.22, 0.1), 3.0)
-	draw_line(p - Vector2(0, 7), p - Vector2(0, 10), Color(0.9, 0.85, 0.6), 3.0)
 
 
 ## Draws a crop's growth sprite (which includes its own soil) on its tile.
