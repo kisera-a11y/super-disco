@@ -344,8 +344,10 @@ func _update_sprite(moving: bool) -> void:
 	var tex := frame_texture(_upgraded_frame(anim_frame))
 	sprite.texture = tex
 	# Every frame faces right. Side views turn with you; the rest follow the
-	# way you last moved sideways.
+	# way you last moved sideways. The front view faces you and is never mirrored.
 	var left := facing.x < 0.0 if (view() == "side" and not riding()) else ride_side < 0.0
+	if anim_frame.begins_with("front_"):
+		left = false
 	sprite.flip_h = left
 	var feet: Vector2 = Frames.FRAMES[anim_frame]
 	if left:

@@ -45,7 +45,7 @@ no single pixel scale yet.** That should be settled before more assets are made.
   - Example animations: `idle_down`, `walk_side`, `run_up`, `hoe`, `slash`, `bow`, `fish_bite`.
 - **Weapons and shields:** they're separate sprites positioned at a hand point stored for each frame. Iron and gold tool swings use recoloured copies of the frames, made by `tools/tool_frames.py`.
 - **Known gaps:**
-  - No true front-facing walk; facing down uses the three-quarter view.
+  - The front-facing walk (`front_walk_0..7`, from `art/source/player_front_walk.png`) is a newer, different design from the rest of his frames, so he changes look when he turns.
   - Tool and weapon actions are drawn only from the side.
   - No shield-holding frames.
   - Only one horse colour.

@@ -2,7 +2,8 @@
 ## edit the script and run it again, don't edit this file.
 
 ## Every frame cut from the sheet (assets/sprites/player/<name>.png) and
-## where his feet are in it (pixels). All frames face right.
+## where his feet are in it (pixels). All frames face right, except the
+## front view (front_walk_*), which faces you and isn't mirrored.
 const FRAMES := {
 	"idle_0": Vector2(21.3, 47.8),
 	"idle_1": Vector2(20.6, 47.1),
@@ -247,6 +248,14 @@ const FRAMES := {
 	"mount_2": Vector2(32.9, 72.9),
 	"dismount_0": Vector2(13.5, 51.9),
 	"dismount_1": Vector2(15.4, 55.8),
+	"front_walk_0": Vector2(14.9, 48.0),
+	"front_walk_1": Vector2(15.1, 48.0),
+	"front_walk_2": Vector2(15.1, 46.0),
+	"front_walk_3": Vector2(15.5, 48.0),
+	"front_walk_4": Vector2(15.4, 48.0),
+	"front_walk_5": Vector2(15.3, 48.0),
+	"front_walk_6": Vector2(15.1, 48.0),
+	"front_walk_7": Vector2(16.2, 47.0),
 }
 
 ## Where his hand is in the frames he holds a weapon or shield in (pixels).
@@ -268,14 +277,14 @@ const TIPS := {
 ## The animations the game plays: frames, frames per second (0: spread over
 ## the action's length), and whether it loops.
 const ANIMS := {
-	"idle_down": {"frames": ["idle_3", "idle_4"], "fps": 1.6, "loop": true},
+	"idle_down": {"frames": ["front_walk_0"], "fps": 1.0, "loop": true},
 	"idle_side": {"frames": ["idle_9", "idle_10"], "fps": 1.6, "loop": true},
 	"idle_up": {"frames": ["idle_13", "idle_14"], "fps": 1.6, "loop": true},
 	"walk_side": {"frames": ["walk_0", "walk_1", "walk_2", "walk_3", "walk_4", "walk_5"], "fps": 10.0, "loop": true},
-	"walk_down": {"frames": ["walk_6", "walk_8", "walk_10", "walk_11"], "fps": 8.0, "loop": true},
+	"walk_down": {"frames": ["front_walk_0", "front_walk_1", "front_walk_2", "front_walk_3", "front_walk_4", "front_walk_5", "front_walk_6", "front_walk_7"], "fps": 10.0, "loop": true},
 	"walk_up": {"frames": ["walk_12", "walk_13", "walk_14", "walk_15", "walk_16", "walk_17"], "fps": 10.0, "loop": true},
 	"run_side": {"frames": ["run_0", "run_1", "run_2", "run_3", "run_4", "run_extra_0"], "fps": 14.0, "loop": true},
-	"run_down": {"frames": ["run_10", "run_11", "run_12", "run_13", "run_14", "run_extra_2"], "fps": 14.0, "loop": true},
+	"run_down": {"frames": ["front_walk_0", "front_walk_1", "front_walk_2", "front_walk_3", "front_walk_4", "front_walk_5", "front_walk_6", "front_walk_7"], "fps": 16.0, "loop": true},
 	"run_up": {"frames": ["walk_12", "walk_13", "walk_14", "walk_15", "walk_16", "walk_17"], "fps": 15.0, "loop": true},
 	"roll": {"frames": ["roll_0", "roll_1", "roll_2", "roll_4"], "fps": 0.0, "loop": false},
 	"hoe": {"frames": ["hoe_0", "hoe_1", "hoe_3"], "fps": 0.0, "loop": false},

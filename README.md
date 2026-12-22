@@ -569,8 +569,9 @@ lines each one up by his feet, evens out his size from row to row, and writes
 `scripts/player_frames.gd`. The game plays:
 
 - **Standing, walking and running** facing down, sideways and up. Hold **C** to
-  run (60% faster). His front view is the sheet's three-quarter view, turned to
-  the way you last moved sideways.
+  run (60% faster). Facing down uses his true front view, an eight-frame walk
+  towards you from its own sheet (`art/source/player_front_walk.png`, cut as
+  `front_walk_0..7`; it's never mirrored). Running down plays the same walk faster.
 - **Dodge roll (V):** a quick dash; nothing can hit you while you roll. You can
   roll again after 0.7 seconds.
 - **Tools:** hoeing, watering, chopping with the axe, the scythe, and the
