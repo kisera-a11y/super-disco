@@ -144,6 +144,8 @@ func _process(delta: float) -> void:
 	# Esc / P opens the pause menu (menus that are open use Esc to close).
 	if Input.is_action_just_pressed("menu") and not menu_open():
 		pause_menu.open()
+	elif Input.is_action_just_pressed("inventory") and not menu_open():
+		pause_menu.open_inventory()
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
 	var top := "%s %d   %s   %dG   %s" % [Game.season().capitalize(), Game.day_of_season(), Game.clock_text(), Game.gold, hearts]

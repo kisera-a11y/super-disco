@@ -490,6 +490,74 @@ func _ready() -> void:
 		check(player.anim == "kneel", "planting kneels down")
 	player.one_shot_time = 0.0
 
+	# --- Inventory (pause_scr screen) and controller -----------------------------------
+	var pause_scr: Control = main.hud.pause_menu
+	var inv: Control = pause_scr.inventory
+	var tool_keep: int = player.tool
+	var weapon_keep: String = Game.weapon
+	var crop_keep: String = Game.selected_crop
+	player.tool = player.Tool.AXE
+	pause_scr.open_inventory()
+	check(get_tree().paused and inv.visible and inv.page == 0 and not pause_scr.menu.visible,
+		"the inventory opens on the pause screen (game paused), on the Tools page")
+	check(inv.entries.size() == 7 and inv.entries[inv.selected]["tool"] == player.tool,
+		"Tools lists all 7 tools, starting on the one in hand")
+	inv.selected = 0
+	inv.pick()
+	check(player.tool == player.Tool.HOE, "picking the hoe puts it in hand")
+	inv.move(1, 0)
+	inv.move(1, 0)
+	check(inv.selected == 2, "moving right walks along the slots")
+	inv.move(0, 1)
+	check(inv.selected == 2, "moving down off the last row stays put")
+	inv.show_page(inv.page + 1)
+	check(inv.page == 1 and inv.entries.size() == Game.WEAPON_ORDER.size(), "next page: Weapons, every weapon shown")
+	var unowned: Array = inv.entries.filter(func(e): return not e["owned"])
+	if not unowned.is_empty():
+		inv.selected = inv.entries.find(unowned[0])
+		inv.pick()
+		check(Game.weapon == weapon_keep and inv.feedback.contains("forge"), "an unowned weapon can't be equipped: it says where to buy it")
+	inv.selected = inv.entries.find(inv.entries.filter(func(e): return e["owned"])[0])
+	inv.pick()
+	check(Game.weapon == inv.entries[inv.selected]["id"] and player.tool == player.Tool.SWORD, "picking an owned weapon equips it and takes it in hand")
+	inv.show_page(3)
+	var with_seeds: Array = inv.entries.filter(func(e): return Game.seeds[e["id"]] > 0)
+	inv.selected = inv.entries.find(with_seeds[0])
+	inv.pick()
+	check(Game.selected_crop == with_seeds[0]["id"] and player.tool == player.Tool.SEEDS, "picking seeds readies them for planting")
+	Game.produce["egg"] += 2
+	inv.show_page(4)
+	check(inv.entries.any(func(e): return e["id"] == "egg" and e["count"] == "x%d" % Game.produce["egg"]),
+		"Items shows the basket, with counts")
+	Game.produce["egg"] -= 2
+	inv.show_page(5)
+	check(inv.page == 0, "pages wrap round")
+	inv.back_requested.emit()
+	check(pause_scr.menu.visible and not inv.visible and get_tree().paused, "back goes to the pause menu")
+	check(pause_scr.menu.choose_label("Inventory") and inv.visible, "the pause_scr menu has an Inventory option")
+	inv.close_requested.emit()
+	check(not get_tree().paused and not pause_scr.visible, "closing returns to the game")
+	var pad_ok := true
+	for act in ["use", "interact", "menu", "inventory", "move_left", "block", "tool_next", "tool_prev", "page_next"]:
+		if not InputMap.action_get_events(act).any(func(ev): return ev is InputEventJoypadButton or ev is InputEventJoypadMotion):
+			pad_ok = false
+	check(pad_ok, "every main action has a controller button")
+	player.tool = player.Tool.HOE
+	var prev_ev := InputEventAction.new()
+	prev_ev.action = "tool_prev"
+	prev_ev.pressed = true
+	Input.parse_input_event(prev_ev)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(player.tool == player.TOOL_COUNT - 1, "previous tool (LB) wraps from the hoe to the last tool")
+	var prev_up := InputEventAction.new()
+	prev_up.action = "tool_prev"
+	prev_up.pressed = false
+	Input.parse_input_event(prev_up)
+	player.tool = tool_keep
+	Game.weapon = weapon_keep
+	Game.selected_crop = crop_keep
+
 	# --- Tool upgrades at Ronan's forge ------------------------------------------
 	var gold_keep: int = Game.gold
 	var stone_keep: int = Game.stone

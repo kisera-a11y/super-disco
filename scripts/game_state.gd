@@ -404,6 +404,30 @@ func _put(v: String, value: Variant) -> void:
 
 
 ## Key bindings (kept here so the title screen has them too).
+## Controller buttons for each action (any controller). A number is a button;
+## [axis, direction] is a stick or trigger. Menus also take the d-pad, A to
+## pick and B to go back (Godot's ui_* actions). Seeds and weapons are picked
+## on the inventory page (Back/Select) rather than with buttons of their own.
+const PAD_BINDINGS := {
+	"move_left": [JOY_BUTTON_DPAD_LEFT, [JOY_AXIS_LEFT_X, -1.0]],
+	"move_right": [JOY_BUTTON_DPAD_RIGHT, [JOY_AXIS_LEFT_X, 1.0]],
+	"move_up": [JOY_BUTTON_DPAD_UP, [JOY_AXIS_LEFT_Y, -1.0]],
+	"move_down": [JOY_BUTTON_DPAD_DOWN, [JOY_AXIS_LEFT_Y, 1.0]],
+	"use": [JOY_BUTTON_X],
+	"interact": [JOY_BUTTON_A],
+	"roll": [JOY_BUTTON_B],
+	"ride": [JOY_BUTTON_Y],
+	"tool_prev": [JOY_BUTTON_LEFT_SHOULDER],
+	"tool_next": [JOY_BUTTON_RIGHT_SHOULDER],
+	"block": [[JOY_AXIS_TRIGGER_LEFT, 1.0]],
+	"run": [[JOY_AXIS_TRIGGER_RIGHT, 1.0], JOY_BUTTON_LEFT_STICK],
+	"menu": [JOY_BUTTON_START],
+	"inventory": [JOY_BUTTON_BACK],
+	"page_prev": [JOY_BUTTON_LEFT_SHOULDER],
+	"page_next": [JOY_BUTTON_RIGHT_SHOULDER],
+}
+
+
 func setup_input() -> void:
 	var bindings := {
 		"move_left": [KEY_A, KEY_LEFT],
@@ -422,6 +446,7 @@ func setup_input() -> void:
 		"tool_8": [KEY_8],
 		"tool_9": [KEY_9],
 		"tool_next": [KEY_TAB],
+		"tool_prev": [],
 		"cycle_seed": [KEY_Q],
 		"cycle_weapon": [KEY_R],
 		"block": [KEY_SHIFT, KEY_L],
@@ -429,14 +454,30 @@ func setup_input() -> void:
 		"run": [KEY_C],
 		"roll": [KEY_V],
 		"menu": [KEY_ESCAPE, KEY_P],
+		"inventory": [KEY_I],
+		"page_prev": [KEY_Q],
+		"page_next": [KEY_R],
 	}
 	for action in bindings:
 		if InputMap.has_action(action):
 			continue
-		InputMap.add_action(action)
+		InputMap.add_action(action, 0.4)
 		for key in bindings[action]:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+		for pad in PAD_BINDINGS.get(action, []):
+			var ev: InputEvent
+			if pad is Array:
+				var motion := InputEventJoypadMotion.new()
+				motion.axis = pad[0]
+				motion.axis_value = pad[1]
+				ev = motion
+			else:
+				var button := InputEventJoypadButton.new()
+				button.button_index = pad
+				ev = button
+			ev.device = -1
 			InputMap.action_add_event(action, ev)
 
 

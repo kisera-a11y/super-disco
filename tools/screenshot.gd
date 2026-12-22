@@ -1,7 +1,7 @@
 extends Node
 ## Renders a staged scene to screenshot.png (needs a display, e.g. xvfb-run).
 ## Run: SHOT_OUT=out.png [SHOT_MINUTES=600] [SHOT_ROOM=house|shop|barn|smithy|stable]
-##      [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
+##      [SHOT_INVENTORY=tools|weapons|shields|seeds|items] [SHOT_MENU=1|shields] [SHOT_WEAPON=spear] [SHOT_FACING=right|left|up|down]
 ##      [SHOT_SHIELD=kite (raised, mid-block)] [SHOT_TOOL=hoe|water|axe] [SHOT_MENU=seeds] \
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
@@ -191,6 +191,22 @@ func _ready() -> void:
 		main.player.use_tool()
 		for i in 6:
 			await get_tree().physics_frame
+	elif OS.get_environment("SHOT_INVENTORY") != "":
+		# SHOT_INVENTORY=tools|weapons|shields|seeds|items: a well-stocked inventory.
+		Game.owned_weapons.append_array(["dagger", "steel_sword", "spear"])
+		Game.weapon = "steel_sword"
+		Game.owned_shields.append("buckler")
+		Game.shield = "buckler"
+		Game.tool_levels = {"hoe": 1, "can": 2, "axe": 1, "mallet": 0, "scythe": 0}
+		Game.seeds["carrot"] = 12
+		Game.seeds["strawberry"] = 4
+		Game.selected_crop = "carrot"
+		for item in [["turnip", 5], ["carrot", 3], ["egg", 4], ["milk", 2], ["carp", 1], ["trout", 2]]:
+			Game.produce[item[0]] = item[1]
+		Game.stone = 14
+		main.player.tool = main.player.Tool.AXE
+		var inv_page: int = ["tools", "weapons", "shields", "seeds", "items"].find(OS.get_environment("SHOT_INVENTORY"))
+		main.hud.pause_menu.open_inventory(maxi(inv_page, 0))
 	elif OS.get_environment("SHOT_MENU") == "livestock":
 		Game.gold = 1400
 		main.doors["barn"] = Vector2.ZERO

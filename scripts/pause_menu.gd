@@ -1,14 +1,18 @@
 extends Control
-## The in-game menu (Esc or P): resume, save, load, or quit to the title.
-## The game is paused while it's open.
+## The in-game menu (Esc, P, or Start): the inventory, save, load, or quit to
+## the title. The game is paused while it's open. I (or Back/Select on a
+## controller) opens it straight on the inventory.
 
 const SaveSystem := preload("res://scripts/save_system.gd")
 const MenuListScript := preload("res://scripts/menu_list.gd")
+const InventoryScript := preload("res://scripts/inventory_screen.gd")
 const TITLE_SCENE := "res://scenes/title.tscn"
 const GAME_SCENE := "res://scenes/main.tscn"
 
 var main: Node
 var menu: Control
+var inventory: Control
+var opened_frame := -1
 
 
 func _ready() -> void:
@@ -22,24 +26,52 @@ func _ready() -> void:
 	add_child(dim)
 	menu = MenuListScript.new()
 	add_child(menu)
+	inventory = InventoryScript.new()
+	add_child(inventory)
+	inventory.back_requested.connect(_main_page)
+	inventory.close_requested.connect(close)
 
 
 func open() -> void:
 	visible = true
+	opened_frame = Engine.get_process_frames()
 	get_tree().paused = true
 	_main_page()
+
+
+## Opens the pause screen on the inventory.
+func open_inventory(start_page := 0) -> void:
+	open()
+	_inventory_page(start_page)
 
 
 func close() -> void:
 	visible = false
 	menu.visible = false
+	inventory.close()
 	get_tree().paused = false
 
 
+func _process(_delta: float) -> void:
+	if not visible or Engine.get_process_frames() == opened_frame:
+		return
+	# Start / P closes it from anywhere (Esc is "back", handled by the pages).
+	if Input.is_action_just_pressed("menu") and not Input.is_action_just_pressed("ui_cancel"):
+		close()
+
+
+func _inventory_page(start_page := 0) -> void:
+	menu.visible = false
+	inventory.main = main
+	inventory.open(start_page)
+
+
 func _main_page(text := "") -> void:
+	inventory.close()
 	menu.show_menu({"title": "Paused", "text": text if text != "" else Game.date_text() + "   " + Game.clock_text(),
 		"back": close, "options": [
 			{"label": "Resume", "action": close},
+			{"label": "Inventory", "action": _inventory_page.bind(0)},
 			{"label": "Save game", "action": _slots_page.bind("save")},
 			{"label": "Load game", "action": _slots_page.bind("load")},
 			{"label": "Delete a save", "action": _slots_page.bind("delete")},

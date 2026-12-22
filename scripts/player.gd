@@ -210,6 +210,8 @@ func _handle_actions() -> void:
 			tool = i as Tool
 	if Input.is_action_just_pressed("tool_next"):
 		tool = ((tool + 1) % TOOL_COUNT) as Tool
+	if Input.is_action_just_pressed("tool_prev"):
+		tool = posmod(tool - 1, TOOL_COUNT) as Tool
 	if Input.is_action_just_pressed("cycle_seed"):
 		if tool == Tool.BUILD:
 			Game.cycle_build_item()
