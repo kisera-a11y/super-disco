@@ -114,6 +114,18 @@ func place(kind: String, area: Rect2i) -> String:
 	return ""
 
 
+## Puts back a saved barn or stable at `base` (no cost; the save sets its state).
+func restore(kind: String, base: Vector2) -> Node:
+	var s := StructureScript.new()
+	s.kind = kind
+	s.base = base
+	s.completed.connect(_on_completed)
+	s.ruined.connect(_on_ruined)
+	world.add_child(s)
+	buildings[kind] = s
+	return s
+
+
 ## Adds one of the town's buildings (already standing) at `base`.
 func add_town_building(kind: String, base: Vector2) -> Node:
 	var s := StructureScript.new()

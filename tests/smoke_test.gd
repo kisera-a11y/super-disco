@@ -1269,6 +1269,123 @@ func _ready() -> void:
 	check(Game.gold == story_gold + 50 and Game.objective == "", "effects give rewards and can clear the goal")
 	Game.heart_event_today = false
 
+	# Saving and loading.
+	var saves = main.SaveSystem
+	saves.dir = "user://test_saves"
+	for slot in range(1, saves.SLOTS + 1):
+		saves.delete(slot)
+	check(saves.latest_slot() == 0 and saves.describe(1).ends_with("empty -"), "no saves to begin with")
+	box.close()
+	var lurker = _spawn_thief(main, Vector2(600, 600), 3)
+	check(saves.save_game(main, 1) != "" and not saves.exists(1), "can't save with raiders about")
+	lurker.remove_from_group("enemies")
+	lurker.queue_free()
+	await get_tree().physics_frame
+
+	# Make the game easy to recognise.
+	Game.gold = 4321
+	Game.wood = 500
+	Game.stone = 500
+	Game.flags.append("saved_flag")
+	Game.objective = "Test goal"
+	var save_soil := Vector2i(-1, -1)
+	var wall_cell := Vector2i(-1, -1)
+	for y in range(farm.HOMESTEAD.position.y, farm.HOMESTEAD.end.y):
+		for x in range(farm.HOMESTEAD.position.x, farm.HOMESTEAD.end.x):
+			var c := Vector2i(x, y)
+			if farm.tiles.has(c) or main.fences.has_fence(c):
+				continue
+			if save_soil.x < 0 and farm.till_problem(c) == "":
+				save_soil = c
+			elif wall_cell.x < 0 and main.fences.placement_problem(c, "wall") == "":
+				wall_cell = c
+	farm.till(save_soil)
+	farm.plant(save_soil, "corn")
+	farm.tiles[save_soil]["age"] = 2
+	main.fences.place(wall_cell, "wall")
+	main.fences.fences[wall_cell].hp = 3
+	var save_woods = main.woodland
+	var tree_ids: Array = save_woods.trees.keys()
+	var stumped: int = tree_ids[0]
+	var felled: int = tree_ids[1]
+	save_woods.trees[stumped].set_stage("stump")
+	var gone: Node = save_woods.trees[felled]
+	gone.cleared.emit(gone)
+	gone.queue_free()
+	var rock_id: int = main.quarry.rocks.keys()[0]
+	main.quarry.rocks[rock_id].set_stage("small")
+	con.buildings["windmill"].damage(999)
+	main.go_to_town()
+	box.close()
+	player.global_position = main.TOWN_ORIGIN + Vector2(500, 500)
+	Game.minutes = 13 * 60 + 20
+	var want := {"tiles": farm.tiles.size(), "fences": main.fences.fences.size(), "trees": save_woods.trees.size(),
+		"rocks": main.quarry.rocks.size(), "day": Game.day, "animals": Game.animals.size(),
+		"buildings": con.buildings.keys(), "story": Game.story_done.duplicate(), "pos": player.global_position,
+		"house": Game.house_level, "friend": Game.friendship.duplicate()}
+
+	check(saves.save_game(main, 2) == "" and saves.exists(2) and Game.current_slot == 2, "the game saves into a slot")
+	check(saves.latest_slot() == 2 and "4321G" in saves.describe(2), "the slot list shows the save")
+	var saved: Dictionary = saves.read(2)
+	check(saved["game"]["gold"] == 4321 and typeof(saved["game"]["day"]) == TYPE_INT, "the save reads back with its types")
+
+	# A new game starts clean.
+	main.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Game.reset()
+	check(Game.gold == 200 and Game.flags.is_empty() and Game.story_done.is_empty() and Game.day == 1,
+		"a new game resets everything")
+
+	# Load it into a fresh game, the way the title screen and pause menu do.
+	Game.import_state(saved["game"])
+	Game.pending_load = saved
+	Game.current_slot = 2
+	var loaded: Node2D = load("res://scenes/main.tscn").instantiate()
+	add_child(loaded)
+	await get_tree().process_frame
+	loaded.set_process(false)
+	loaded.hud.dialogue.close()
+	check(Game.pending_load.is_empty(), "the world is rebuilt from the save")
+	check(Game.gold == 4321 and Game.day == want["day"] and Game.minutes == 13 * 60 + 20 and Game.objective == "Test goal",
+		"gold, day, time and goal come back")
+	check(Game.flags.get_typed_builtin() == TYPE_STRING and "saved_flag" in Game.flags, "story flags come back (still a typed list)")
+	check(Game.story_done == want["story"] and Game.friendship == want["friend"] and Game.animals.size() == want["animals"],
+		"story progress, friendship and animals come back")
+	check(loaded.farm.tiles.size() == want["tiles"] and loaded.farm.tiles[save_soil]["crop"] == "corn" and loaded.farm.tiles[save_soil]["age"] == 2,
+		"tilled save_soil and growing crops come back")
+	check(loaded.fences.fences.size() == want["fences"] and loaded.fences.fences[wall_cell].kind == "wall"
+		and loaded.fences.fences[wall_cell].hp == 3, "fences and walls come back, damage and all")
+	check(loaded.woodland.trees.size() == want["trees"] and loaded.woodland.trees[stumped].stage == "stump"
+		and not loaded.woodland.trees.has(felled), "trees come back: stumps stay stumps, felled trees stay gone")
+	check(loaded.quarry.rocks.size() == want["rocks"] and loaded.quarry.rocks[rock_id].stage == "small", "rocks come back")
+	check(loaded.construction.buildings.keys() == want["buildings"] and loaded.construction.buildings["windmill"].state == "ruined"
+		and not loaded.doors.has("windmill"), "buildings come back, wrecked ones still wrecked")
+	check(loaded.location == "town" and loaded.player.area == "town" and loaded.player.global_position == want["pos"],
+		"you're back where you saved")
+	loaded._end_day("You slept soundly.", true)
+	check(saves.read(2)["summary"]["date"] == Game.date_text(), "sleeping in bed saves the game")
+	var pause = loaded.hud.pause_menu
+	pause.open()
+	check(pause.visible and get_tree().paused and pause.menu.options[0]["label"] == "Resume", "Esc opens the pause menu and pauses the game")
+	pause.menu.choose_label("Save game")
+	check(pause.menu.options.size() == saves.SLOTS + 1 and pause.menu.options[1]["label"].ends_with("*"), "the save menu lists the slots, marking yours")
+	pause.menu.choose_label("Slot 2")
+	check("Saved in slot 2" in pause.menu.text_label.text, "saving from the pause menu")
+	pause.close()
+	check(not get_tree().paused, "closing the menu unpauses")
+	var title: Control = load("res://scenes/title.tscn").instantiate()
+	add_child(title)
+	var cont: Dictionary = title.menu.options[0]
+	check(cont["label"].begins_with("Continue") and not cont.get("disabled", false) and Game.date_text() in cont["label"],
+		"the title screen offers to continue the latest save")
+	title.slots_page("load")
+	check(title.menu.options[0].get("disabled", false) and not title.menu.options[1].get("disabled", false),
+		"empty slots can't be loaded")
+	title.queue_free()
+	for slot in range(1, saves.SLOTS + 1):
+		saves.delete(slot)
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 

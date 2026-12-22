@@ -77,6 +77,19 @@ func place(cell: Vector2i, item: String) -> String:
 	return ""
 
 
+## Puts back a saved piece (no cost, no checks).
+func restore(cell: Vector2i, item: String, hp: int) -> void:
+	var fence := FenceScript.new()
+	fence.kind = item
+	fence.player = player
+	fence.place(cell)
+	fence.broken.connect(_on_broken)
+	world.add_child(fence)
+	fence.hp = hp
+	fences[cell] = fence
+	_relink_around(cell)
+
+
 ## Takes a piece down with the axe, refunding its wood.
 func dismantle(cell: Vector2i) -> bool:
 	if not fences.has(cell):

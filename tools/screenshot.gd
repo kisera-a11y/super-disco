@@ -290,6 +290,14 @@ func _ready() -> void:
 		main.camera.zoom = Vector2(0.5, 0.5)
 		main.camera.position = Vector2.ZERO
 		main.hud.visible = false
+	if OS.get_environment("SHOT_PAUSE") != "":
+		# SHOT_PAUSE=1: the pause menu; =save: its slot list (with a sample save).
+		main.SaveSystem.dir = "user://shot_saves"
+		main.SaveSystem.save_game(main, 1)
+		Game.current_slot = 1
+		main.hud.pause_menu.open()
+		if OS.get_environment("SHOT_PAUSE") == "save":
+			main.hud.pause_menu.menu.choose_label("Save game")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))

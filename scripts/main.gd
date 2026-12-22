@@ -61,6 +61,7 @@ const ConstructionScript := preload("res://scripts/construction.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const TownsfolkScript := preload("res://scripts/townsfolk.gd")
 const StoryScript := preload("res://scripts/story.gd")
+const SaveSystem := preload("res://scripts/save_system.gd")
 const StoryData := preload("res://scripts/story_data.gd")
 const TownsfolkData := preload("res://scripts/townsfolk_data.gd")
 const GRASS := preload("res://assets/sprites/grass.png")
@@ -182,45 +183,25 @@ func _ready() -> void:
 	hud.livestock_menu.closed.connect(func(): player.frozen = false)
 	hud.dialogue.closed.connect(func(): player.frozen = false)
 	hud.livestock_menu.animals_changed.connect(_refresh_animals)
+	hud.pause_menu.main = self
 
 	_enter("house", false)
 	player.global_position = interiors["house"].spot("wake")
 	player.facing = Vector2.DOWN
 	_update_tint()
 	_apply_season()
-	Game.notify.call_deferred("Day 1. Till soil, plant and water daily. Shops are in town: follow the lane east. Sleep in bed with E.")
+	if not Game.pending_load.is_empty():
+		# Loading a save: rebuild the world as it was.
+		var data: Dictionary = Game.pending_load
+		Game.pending_load = {}
+		SaveSystem.restore(self, data)
+		Game.notify.call_deferred("Welcome back! %s, %s." % [Game.date_text(), Game.clock_text()])
+	else:
+		Game.notify.call_deferred("Day 1. Till, plant and water daily. Shops are in town, east. Sleep in bed with E. Esc: menu.")
 
 
 func _setup_input() -> void:
-	var bindings := {
-		"move_left": [KEY_A, KEY_LEFT],
-		"move_right": [KEY_D, KEY_RIGHT],
-		"move_up": [KEY_W, KEY_UP],
-		"move_down": [KEY_S, KEY_DOWN],
-		"use": [KEY_SPACE, KEY_J],
-		"interact": [KEY_E, KEY_K],
-		"tool_1": [KEY_1],
-		"tool_2": [KEY_2],
-		"tool_3": [KEY_3],
-		"tool_4": [KEY_4],
-		"tool_5": [KEY_5],
-		"tool_6": [KEY_6],
-		"tool_7": [KEY_7],
-		"tool_8": [KEY_8],
-		"tool_next": [KEY_TAB],
-		"cycle_seed": [KEY_Q],
-		"cycle_weapon": [KEY_R],
-		"block": [KEY_SHIFT, KEY_L],
-		"ride": [KEY_F],
-	}
-	for action in bindings:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		for key in bindings[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = key
-			InputMap.action_add_event(action, ev)
+	Game.setup_input()
 
 
 func _build_world() -> void:
@@ -774,7 +755,7 @@ func _on_interact(cell: Vector2i) -> void:
 				if get_tree().get_nodes_in_group("enemies").size() > 0:
 					Game.notify("You can't sleep while thieves are about!")
 				else:
-					_end_day("You slept soundly.")
+					_end_day("You slept soundly.", true)
 		"shop":
 			Game.notify("Come up to the counter to buy seeds.")
 		"barn", "stable":
@@ -1252,7 +1233,9 @@ func _on_player_died() -> void:
 	_end_day("You were knocked out! Someone carried you home. Lost %dG." % lost)
 
 
-func _end_day(reason: String) -> void:
+## Ends the day and starts the next. `autosave`: save into the slot being
+## played (when you go to bed).
+func _end_day(reason: String, autosave := false) -> void:
 	# Raiders still around overnight each eat one crop before leaving.
 	# Bandits still in town each wreck a building on their way out.
 	var boars := get_tree().get_nodes_in_group("enemies")
@@ -1330,6 +1313,9 @@ func _end_day(reason: String) -> void:
 		text += " %d animal(s) went hungry." % herd["hungry"]
 	if herd["upset"] > 0:
 		text += " %d animal(s) are too upset to give anything." % herd["upset"]
+	if autosave and Game.current_slot > 0:
+		var problem := SaveSystem.save_game(self, Game.current_slot)
+		text += " Game saved." if problem == "" else " (Not saved: %s)" % problem
 	Game.notify(text)
 
 

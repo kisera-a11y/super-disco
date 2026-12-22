@@ -6,6 +6,7 @@ const WeaponMenuScript := preload("res://scripts/weapon_menu.gd")
 const SeedMenuScript := preload("res://scripts/seed_menu.gd")
 const LivestockMenuScript := preload("res://scripts/livestock_menu.gd")
 const DialogueScript := preload("res://scripts/dialogue_box.gd")
+const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const SLOT := 48.0
 const AXE_ICON := preload("res://assets/sprites/tool_axe.png")
 const FENCE_ICON := preload("res://assets/sprites/fence_rail.png")
@@ -24,6 +25,7 @@ var weapon_menu: Control
 var seed_menu: Control
 var livestock_menu: Control
 var dialogue: Control
+var pause_menu: Control
 ## Hotbar slots (one per tool, then the shield): {panel, style, icon, count}.
 var slots: Array[Dictionary] = []
 var hint_label: Label
@@ -62,6 +64,8 @@ func _ready() -> void:
 	add_child(livestock_menu)
 	dialogue = DialogueScript.new()
 	add_child(dialogue)
+	pause_menu = PauseMenuScript.new()
+	add_child(pause_menu)
 
 
 func _make_panel(rect: Rect2) -> void:
@@ -130,7 +134,15 @@ func show_message(text: String) -> void:
 	message_time = 4.0
 
 
+## True while a shop, chat or other menu is up.
+func menu_open() -> bool:
+	return dialogue.visible or seed_menu.visible or weapon_menu.visible or livestock_menu.visible or pause_menu.visible
+
+
 func _process(delta: float) -> void:
+	# Esc / P opens the pause menu (menus that are open use Esc to close).
+	if Input.is_action_just_pressed("menu") and not menu_open():
+		pause_menu.open()
 	var raiders := get_tree().get_nodes_in_group("enemies").size()
 	var hearts := "♥".repeat(Game.health) + "♡".repeat(Game.max_health - Game.health)
 	var top := "%s %d   %s   %dG   %s" % [Game.season().capitalize(), Game.day_of_season(), Game.clock_text(), Game.gold, hearts]

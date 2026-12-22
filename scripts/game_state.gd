@@ -248,6 +248,103 @@ var shipped_total := 0
 var raids_beaten: Array[String] = []
 
 
+## Everything about the player's progress that goes into a save file.
+const SAVED_VARS := ["day", "minutes", "gold", "max_health", "health", "selected_crop", "seeds", "produce",
+	"weapon", "owned_weapons", "shield", "owned_shields", "wood", "stone", "build_item", "house_level",
+	"animals", "next_animal_id", "fodder", "incubating", "shipped_value", "events_done", "last_town_raid_day",
+	"friendship", "talked_today", "gifted_today", "met", "heart_events_done", "heart_event_today",
+	"story_done", "flags", "objective", "shipped_total", "raids_beaten"]
+
+## The save slot being played (1-3; 0 = none, e.g. when the game scene is run
+## on its own). Saves go here.
+var current_slot := 0
+## A save read on the title screen, for the game scene to rebuild its world from.
+var pending_load := {}
+## A new game's starting values, kept so a new game can start clean.
+var _defaults := {}
+
+
+func _ready() -> void:
+	setup_input()
+	for v in SAVED_VARS:
+		_defaults[v] = _copy(get(v))
+
+
+## Back to a brand new game's values.
+func reset() -> void:
+	for v in SAVED_VARS:
+		_put(v, _defaults[v])
+
+
+## The saved variables, as plain data.
+func export_state() -> Dictionary:
+	var out := {}
+	for v in SAVED_VARS:
+		out[v] = _copy(get(v))
+	return out
+
+
+## Loads variables from export_state() data (missing ones keep a new game's value).
+func import_state(data: Dictionary) -> void:
+	reset()
+	for v in SAVED_VARS:
+		if data.has(v):
+			_put(v, data[v])
+
+
+func _copy(value: Variant) -> Variant:
+	if value is Array or value is Dictionary:
+		return value.duplicate(true)
+	return value
+
+
+## Typed arrays and dictionaries are filled in place, so they keep their type.
+func _put(v: String, value: Variant) -> void:
+	var cur: Variant = get(v)
+	if cur is Array:
+		cur.clear()
+		cur.assign(_copy(value))
+	elif cur is Dictionary:
+		cur.clear()
+		cur.merge(_copy(value))
+	else:
+		set(v, value)
+
+
+## Key bindings (kept here so the title screen has them too).
+func setup_input() -> void:
+	var bindings := {
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP],
+		"move_down": [KEY_S, KEY_DOWN],
+		"use": [KEY_SPACE, KEY_J],
+		"interact": [KEY_E, KEY_K],
+		"tool_1": [KEY_1],
+		"tool_2": [KEY_2],
+		"tool_3": [KEY_3],
+		"tool_4": [KEY_4],
+		"tool_5": [KEY_5],
+		"tool_6": [KEY_6],
+		"tool_7": [KEY_7],
+		"tool_8": [KEY_8],
+		"tool_next": [KEY_TAB],
+		"cycle_seed": [KEY_Q],
+		"cycle_weapon": [KEY_R],
+		"block": [KEY_SHIFT, KEY_L],
+		"ride": [KEY_F],
+		"menu": [KEY_ESCAPE, KEY_P],
+	}
+	for action in bindings:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key in bindings[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
 ## A TOWN_RAIDS event by id, or {}.
 func town_raid_event(id: String) -> Dictionary:
 	for e in TOWN_RAIDS:

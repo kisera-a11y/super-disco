@@ -20,6 +20,20 @@ Open the folder in Godot 4.3+ and press **F5**, or from a terminal:
 godot --path .
 ```
 
+The game opens on the title screen.
+
+## Title screen, saving and loading
+
+![Title screen](docs/title.png)
+
+- **Title screen:** **Continue** loads your most recent save, **New game** starts a fresh farm in one of three save slots, **Load game** picks a save, and **Quit** closes the game. Continue and Load are greyed out until there's a save.
+- **Saving:** the game saves itself into your slot every time you **sleep in your bed**. You can also save any time from the **pause menu** (Esc or P), into any slot; saving over a different slot asks first. You can't save while thieves or bandits are about.
+- **Pause menu:** Esc or P pauses the game: Resume, Save game, Load game, or Quit to title (anything unsaved is lost).
+- **What's saved:** everything: the date and time, where you are (and the horse you're riding), money, tools, seeds, your basket, wood and stone, weapons and shields, animals, tilled soil and crops, fences and walls, buildings (damage, wrecks and half-finished work included), trees and rocks, friendship, heart events and story progress, and any raid set for tonight.
+- **Where:** save files are in Godot's user data folder, under `saves/slot_1.save` to `slot_3.save` (on Windows `%APPDATA%\Godot\app_userdata\Super Disco Farm`, on Linux `~/.local/share/godot/app_userdata/Super Disco Farm`, on macOS `~/Library/Application Support/Godot/app_userdata/Super Disco Farm`). They can't contain code, so a save file from someone else is safe to load.
+
+![Saving from the pause menu](docs/save_menu.png)
+
 ## The farm
 
 ![The whole farm](docs/farm_map.png)
@@ -130,6 +144,7 @@ The sample story is placeholder writing:
 | R | Switch between the weapons you own |
 | Shift / L (hold) | Raise your shield |
 | F | Get on a horse next to you, or get off |
+| Esc / P | Pause menu: save, load, quit to title |
 
 - **Farming:** till soil with the hoe, plant seeds, and water them every day with the watering can (watered soil turns darker). Watered crops grow overnight.
 - **Growing your plot:** you can till any open ground in the **homestead**, the first screen around your house (wooden stakes mark its edge), so the farm plot grows as you dig. The hoe won't work on the roads or under anything solid (buildings, trees, rocks, fences, the ponds, the well); clear a tree or rock first to make room. Nothing sprouts back on tilled soil. To shrink or reshape a plot, hit empty tilled soil with the **mallet** (7) to flatten it back to grass (harvest or lose the crop first).
@@ -138,7 +153,7 @@ The sample story is placeholder writing:
 ![Plots dug around the homestead](docs/tilling.png)
 - **Selling:** harvest ripe crops (they sparkle), drop them in the shipping bin, and get paid the next morning.
 - **Buildings:** walk into a door (or press E at it) to go inside, and walk out through the doorway to leave.
-  - **Home:** you wake up here. Sleep in your bed to end the day.
+  - **Home:** you wake up here. Sleep in your bed to end the day (this also saves the game).
   - **Seed Shop** (in town): Tessa sells seeds at the counter. Q switches the seed type.
   - **Barn** (once you build it): chickens live here. Rest in the hay once a day to restore your health, handy mid-raid.
   - **Stable** (once you build it): horses live here.
@@ -345,6 +360,10 @@ scripts/townsfolk.gd    townsfolk: schedules, walking routes, raids, picking lin
 scripts/townsfolk_data.gd  townsfolk places, schedules, likes and dialogue (edit me)
 scripts/story_data.gd      the main story's beats: conditions, scenes, effects (edit me)
 scripts/story.gd           picks which story beat is ready to play
+scripts/save_system.gd     save slots: writing, reading and rebuilding the world from a save
+scripts/title.gd           the title screen (scenes/title.tscn, the game's start scene)
+scripts/pause_menu.gd      the in-game menu (Esc / P)
+scripts/menu_list.gd       the boxed option list both menus use
 scripts/npc.gd          one townsperson (walking, doors, sprites)
 scripts/dialogue_box.gd chat box: portrait, hearts, line, choices
 scripts/arrow.gd        bow projectile
@@ -363,6 +382,7 @@ assets/sprites/         sprites cut from the source sheets
 art/source/             original art sheets (farm_sheet_* have real transparency)
 tools/slice_sprites.py  regenerates assets/sprites from art/source
 tools/screenshot.tscn   renders a staged screenshot (needs a display)
+tools/title_shot.tscn   renders the title screen (needs a display)
 tests/smoke_test.tscn   headless logic test
 ```
 
