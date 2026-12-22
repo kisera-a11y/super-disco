@@ -1071,7 +1071,7 @@ func _show_talk_page(id: String, text: String) -> void:
 	if who["work"] == "seeds" and townsfolk.at_place(id, "shop_counter") and Game.minutes < SHOP_CLOSE:
 		opts.append({"label": "Buy seeds", "action": func(): hud.dialogue.close(); open_seed_menu()})
 	if who["work"] == "weapons" and townsfolk.at_place(id, "forge") and Game.minutes < SHOP_CLOSE:
-		opts.append({"label": "See weapons", "action": func(): hud.dialogue.close(); open_weapon_menu()})
+		opts.append({"label": "Weapons, shields and tools", "action": func(): hud.dialogue.close(); open_weapon_menu()})
 	opts.append({"label": "Goodbye", "action": hud.dialogue.close})
 	hud.dialogue.show_page(_page(id, text, opts))
 

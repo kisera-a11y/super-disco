@@ -181,7 +181,7 @@ func _ready() -> void:
 	player.global_position = main.interiors["smithy"].spot("anvil")
 	main._on_interact(Vector2i.ZERO)
 	var menu = main.hud.weapon_menu
-	_pick_option(main, "See weapons")
+	_pick_option(main, "Weapons, shields and tools")
 	check(menu.visible and player.frozen, "the anvil, then See weapons, opens Ronan's menu and freezes the farmer")
 	Game.gold = 100
 	menu.choose("greatsword")
@@ -489,6 +489,106 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		check(player.anim == "kneel", "planting kneels down")
 	player.one_shot_time = 0.0
+
+	# --- Tool upgrades at Ronan's forge ------------------------------------------
+	var gold_keep: int = Game.gold
+	var stone_keep: int = Game.stone
+	Game.gold = 100
+	Game.stone = 0
+	check(not Game.upgrade_tool("hoe") and Game.tool_level("hoe") == 0, "no upgrade without the gold and stone")
+	Game.gold = 5000
+	Game.stone = 100
+	check(Game.upgrade_tool("hoe") and Game.tool_level("hoe") == 1 and Game.gold == 4700 and Game.stone == 90,
+		"an iron hoe costs 300G and 10 stone")
+	check(Game.tool_name("hoe") == "Iron Hoe" and Game.tool_icon("hoe").resource_path.ends_with("tool_hoe_iron.png"),
+		"it's called the Iron Hoe and has its own icon")
+	main.hud.weapon_menu.open()
+	main.hud.weapon_menu.show_tab(2)
+	main.hud.weapon_menu.selected = 0
+	main.hud.weapon_menu.upgrade("hoe")
+	check(Game.tool_level("hoe") == 2 and main.hud.weapon_menu.rows[0]["status"].text == "MAX",
+		"the forge's Tools tab upgrades it to gold, and then it's maxed out")
+	check(not Game.upgrade_tool("hoe"), "nothing past gold")
+	main.hud.weapon_menu.close()
+	player.facing = Vector2.DOWN
+	var up_cell := Vector2i(21, 13)
+	check(player.tool_cells(up_cell, 0).size() == 1 and player.tool_cells(up_cell, 1).size() == 3
+		and player.tool_cells(up_cell, 2).size() == 9 and player.tool_cells(up_cell, 2)[0] == up_cell
+		and Vector2i(22, 15) in player.tool_cells(up_cell, 2) and not Vector2i(21, 12) in player.tool_cells(up_cell, 2),
+		"basic tools work 1 tile, iron 3 across, gold 3 by 3 ahead of you")
+	var area: Array[Vector2i] = player.tool_cells(up_cell, 2)
+	var tillable: Array = area.filter(func(c): return farm.till_problem(c) == "" and not (farm.tiles.has(c) and farm.tiles[c]["tilled"]))
+	player.global_position = farm.cell_center(up_cell) - Vector2(0, 28)
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.HOE
+	await get_tree().physics_frame
+	var aimed: Vector2i = player.target_cell()
+	player.use_tool()
+	var area_now: Array[Vector2i] = player.tool_cells(aimed, 2)
+	check(tillable.size() >= 5 and aimed == up_cell
+		and tillable.all(func(c): return farm.tiles.has(c) and farm.tiles[c]["tilled"]),
+		"one swing of the gold hoe tills the whole 3 x 3 patch (%d tiles)" % tillable.size())
+	Game.upgrade_tool("can")
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.WATER
+	player.use_tool()
+	var tilled_row: Array = area_now.slice(0, 3).filter(func(c): return farm.tiles.has(c) and farm.tiles[c]["tilled"])
+	check(not tilled_row.is_empty() and tilled_row.all(func(c): return farm.tiles[c]["watered"])
+		and not area_now.slice(3).any(func(c): return farm.tiles.has(c) and farm.tiles[c]["watered"]),
+		"the iron can waters 3 tiles across, no further")
+	# Gold scythe: gathers every ripe crop in reach, but only cuts the young crop straight ahead.
+	Game.upgrade_tool("scythe")
+	Game.upgrade_tool("scythe")
+	var planted: Array = []
+	for c in tillable:
+		if farm.plant(c, "turnip"):
+			planted.append(c)
+	for c in planted:
+		farm.tiles[c]["age"] = Game.CROPS["turnip"]["days"] if c != up_cell else 0
+	var turnips_before: int = Game.produce["turnip"]
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.SCYTHE
+	player.use_tool()
+	var ripe_count: int = planted.filter(func(c): return c != up_cell).size()
+	check(planted.size() >= 2 and Game.produce["turnip"] == turnips_before + ripe_count
+		and (not up_cell in planted or farm.has_crop(up_cell)),
+		"the gold scythe gathers %d ripe turnips in one swing and spares the young one ahead" % ripe_count)
+	player.use_tool()
+	player.action_cooldown = 0.0
+	player.swing_time = 0.0
+	player.use_tool()
+	check(not farm.has_crop(up_cell), "swinging again with nothing ripe cuts the young crop ahead")
+	for c in area_now:
+		if farm.tiles.has(c):
+			farm.flatten(c)
+	# Gold axe fells a tree in one blow; gold mallet breaks each rock stage in one.
+	Game.gold = 5000
+	Game.stone = 100
+	Game.upgrade_tool("axe")
+	Game.upgrade_tool("axe")
+	Game.upgrade_tool("mallet")
+	Game.upgrade_tool("mallet")
+	var a_tree: Node = get_tree().get_nodes_in_group("trees").filter(func(t): return t.stage == "tree")[0]
+	check(a_tree.chop(Game.TOOL_POWER[Game.tool_level("axe")]) == Game.TREE_WOOD and a_tree.stage == "stump",
+		"the gold axe fells a tree in one blow")
+	var a_boulder: Node = get_tree().get_nodes_in_group("rocks").filter(func(r): return r.stage == "big")[0]
+	check(a_boulder.smash(Game.TOOL_POWER[Game.tool_level("mallet")]) > 0 and a_boulder.stage == "mid",
+		"the gold mallet cracks a boulder in one blow")
+	a_tree.set_stage("tree")
+	a_boulder.set_stage("big")
+	Game.produce["turnip"] = turnips_before
+	var saved_levels: Dictionary = Game.export_state()["tool_levels"]
+	check(saved_levels["axe"] == 2 and saved_levels["can"] == 1, "tool levels are saved")
+	main.hud._update_hotbar()
+	check(main.hud.slots[4]["icon"].texture.resource_path.ends_with("tool_axe_gold.png"), "the hotbar shows the gold axe")
+	Game.tool_levels = {"hoe": 0, "can": 0, "axe": 0, "mallet": 0, "scythe": 0}
+	Game.gold = gold_keep
+	Game.stone = stone_keep
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
 
 	# --- Fishing --------------------------------------------------------------
 	player.swing_time = 0.0

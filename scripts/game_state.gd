@@ -89,6 +89,25 @@ const BUILDABLES := {
 }
 ## Rocks break in three stages with the mallet: big -> medium -> small -> gone.
 ## `hits` to break each stage, `stone` it gives when it breaks.
+## Tool upgrades at Ronan's forge. Each tool goes basic -> iron -> gold.
+## cost[i] is the price of reaching level i + 1.
+const TOOL_ORDER := ["hoe", "can", "axe", "mallet", "scythe"]
+const TOOL_TIER_NAMES := ["", "Iron", "Gold"]
+const TOOL_UPGRADES := {
+	"hoe": {"name": "Hoe", "cost": [{"gold": 300, "stone": 10}, {"gold": 900, "stone": 25}],
+		"effect": ["Tills one tile", "Tills 3 tiles across", "Tills 3 x 3 tiles"]},
+	"can": {"name": "Watering Can", "cost": [{"gold": 300, "stone": 10}, {"gold": 900, "stone": 25}],
+		"effect": ["Waters one tile", "Waters 3 tiles across", "Waters 3 x 3 tiles"]},
+	"axe": {"name": "Axe", "cost": [{"gold": 400, "stone": 15}, {"gold": 1100, "stone": 30}],
+		"effect": ["Fells trees in 4 blows", "Fells trees in 2 blows", "Fells trees in 1 blow"]},
+	"mallet": {"name": "Mallet", "cost": [{"gold": 400, "stone": 15}, {"gold": 1100, "stone": 30}],
+		"effect": ["Boulders in 6 blows", "Boulders in 4 blows", "Boulders in 3 blows"]},
+	"scythe": {"name": "Scythe", "cost": [{"gold": 250, "stone": 8}, {"gold": 800, "stone": 20}],
+		"effect": ["Reaps one tile", "Reaps 3 tiles across", "Reaps 3 x 3 tiles"]},
+}
+## How hard each level of the axe and mallet hits (blows' worth per swing).
+const TOOL_POWER := [1, 2, 4]
+
 const ROCK_STAGES := {
 	"big": {"hits": 3, "stone": 2, "next": "mid"},
 	"mid": {"hits": 2, "stone": 2, "next": "small"},
@@ -229,6 +248,8 @@ var produce := {"turnip": 0, "carrot": 0, "potato": 0, "strawberry": 0, "tomato"
 	"egg": 0, "egg_large": 0, "milk": 0, "milk_rich": 0}
 ## How many of each fish you've ever caught.
 var fish_caught := {}
+## Upgrade level of each farm tool: 0 basic, 1 iron, 2 gold (Ronan's forge).
+var tool_levels := {"hoe": 0, "can": 0, "axe": 0, "mallet": 0, "scythe": 0}
 var weapon := "rusty_sword"
 var owned_weapons := ["rusty_sword"]
 ## Equipped shield id, or "" for none.
@@ -283,7 +304,7 @@ const SAVED_VARS := ["day", "minutes", "gold", "max_health", "health", "selected
 	"weapon", "owned_weapons", "shield", "owned_shields", "wood", "stone", "build_item", "house_level",
 	"animals", "next_animal_id", "fodder", "incubating", "shipped_value", "events_done", "last_town_raid_day",
 	"friendship", "talked_today", "gifted_today", "met", "heart_events_done", "heart_event_today",
-	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught"]
+	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught", "tool_levels"]
 
 ## The save slot being played (1-3; 0 = none, e.g. when the game scene is run
 ## on its own). Saves go here.
@@ -298,6 +319,47 @@ func _ready() -> void:
 	setup_input()
 	for v in SAVED_VARS:
 		_defaults[v] = _copy(get(v))
+
+
+func tool_level(tool_id: String) -> int:
+	return int(tool_levels.get(tool_id, 0))
+
+
+## "Iron Axe", "Gold Hoe", or just "Axe".
+func tool_name(tool_id: String, level := -1) -> String:
+	var lv := tool_level(tool_id) if level < 0 else level
+	var base: String = TOOL_UPGRADES[tool_id]["name"]
+	return base if lv == 0 else "%s %s" % [TOOL_TIER_NAMES[lv], base]
+
+
+## The icon for a tool at its current level (or a given one).
+func tool_icon(tool_id: String, level := -1) -> Texture2D:
+	var lv := tool_level(tool_id) if level < 0 else level
+	if lv == 0:
+		return load("res://assets/sprites/tool_%s.png" % tool_id)
+	return load("res://assets/sprites/tool_%s_%s.png" % [tool_id, ["", "iron", "gold"][lv]])
+
+
+## Why the next upgrade of a tool can't be bought, or "" if it can.
+func upgrade_problem(tool_id: String) -> String:
+	var lv := tool_level(tool_id)
+	if lv >= 2:
+		return "Your %s is as good as it gets." % tool_name(tool_id)
+	var cost: Dictionary = TOOL_UPGRADES[tool_id]["cost"][lv]
+	if gold < cost["gold"] or stone < cost["stone"]:
+		return "Ronan: \"I'll need %dG and %d stone for that.\"" % [cost["gold"], cost["stone"]]
+	return ""
+
+
+## Pays for and applies the next upgrade. Returns true if it happened.
+func upgrade_tool(tool_id: String) -> bool:
+	if upgrade_problem(tool_id) != "":
+		return false
+	var cost: Dictionary = TOOL_UPGRADES[tool_id]["cost"][tool_level(tool_id)]
+	gold -= cost["gold"]
+	stone -= cost["stone"]
+	tool_levels[tool_id] = tool_level(tool_id) + 1
+	return true
 
 
 ## Back to a brand new game's values.

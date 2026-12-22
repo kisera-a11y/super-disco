@@ -188,14 +188,14 @@ func _build_text() -> String:
 func _update_hotbar() -> void:
 	var crop := Game.selected_crop
 	var icons := [
-		load("res://assets/sprites/tool_hoe.png"),
-		load("res://assets/sprites/tool_can.png"),
+		Game.tool_icon("hoe"),
+		Game.tool_icon("can"),
 		load("res://assets/sprites/seeds_%s.png" % crop),
 		load("res://assets/sprites/weapon_%s.png" % Game.weapon),
-		AXE_ICON,
+		Game.tool_icon("axe"),
 		MALLET_ICON,
-		MALLET_ICON,
-		SCYTHE_ICON,
+		Game.tool_icon("mallet"),
+		Game.tool_icon("scythe"),
 		ROD_ICON,
 		load("res://assets/sprites/shield_%s.png" % Game.shield) if Game.shield != "" else null,
 	]
@@ -211,13 +211,13 @@ func _update_hotbar() -> void:
 	slots[5]["icon"].position = Vector2(3, 14)
 	slots[5]["icon"].size = Vector2(26, 26)
 
-	var names := ["Hoe: till soil", "Watering Can: water crops",
+	var names := [Game.tool_name("hoe") + ": till soil", Game.tool_name("can") + ": water crops",
 		"%s Seeds x%d  (Q: change type)" % [Game.crop_name(crop), Game.seeds[crop]],
 		Game.weapon_data()["name"] + "  (R: switch)",
-		"Axe: chop trees and stumps, take down fences",
+		Game.tool_name("axe") + ": chop trees and stumps, take down fences",
 		_build_text(),
-		"Mallet: break rocks, flatten soil, take down walls",
-		"Scythe: cut down crops (harvests ripe ones)",
+		Game.tool_name("mallet") + ": break rocks, flatten soil, take down walls",
+		Game.tool_name("scythe") + ": cut down crops (harvests ripe ones)",
 		"Fishing Rod: face the water and cast (Space)"]
 	bottom_label.text = names[player.tool]
 	match player.fish_state:

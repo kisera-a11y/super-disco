@@ -380,17 +380,20 @@ func use_tool() -> void:
 		Tool.HOE:
 			_start_swing("hoe", 0.3)
 			action_cooldown = 0.35
-			if not (fences and fences.has_fence(cell)):
-				var problem: String = farm.till_problem(cell)
-				if problem != "":
+			for c in tool_cells(cell, Game.tool_level("hoe")):
+				if fences and fences.has_fence(c):
+					continue
+				var problem: String = farm.till_problem(c)
+				if problem == "":
+					farm.till(c)
+				elif c == cell:
 					Game.notify(problem)
-				else:
-					farm.till(cell)
 		Tool.WATER:
 			_start_swing("water", 0.4)
 			action_cooldown = 0.4
 			pour_target = farm.cell_center(cell) - global_position
-			farm.water(cell)
+			for c in tool_cells(cell, Game.tool_level("can")):
+				farm.water(c)
 		Tool.SEEDS:
 			var crop := Game.selected_crop
 			if Game.seeds[crop] <= 0:
@@ -413,6 +416,23 @@ func use_tool() -> void:
 			reap()
 		Tool.BUILD:
 			build()
+
+
+## The tiles an upgraded hoe, can or scythe works: level 0 the tile ahead,
+## level 1 three across (the tile ahead and its neighbours either side),
+## level 2 three across and three deep. The tile ahead comes first.
+func tool_cells(cell: Vector2i, level: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [cell]
+	if level == 0:
+		return out
+	var ahead := Vector2i(roundi(facing.x), roundi(facing.y))
+	var side := Vector2i(-ahead.y, ahead.x)
+	for depth in (3 if level >= 2 else 1):
+		for across in [-1, 0, 1]:
+			var c: Vector2i = cell + ahead * depth + side * across
+			if c != cell:
+				out.append(c)
+	return out
 
 
 ## The building just ahead that needs hammering (site, expansion or ruin), or null.
@@ -478,7 +498,7 @@ func chop() -> void:
 	if tree == null:
 		return
 	var was: String = tree.stage
-	var gained: int = tree.chop()
+	var gained: int = tree.chop(Game.TOOL_POWER[Game.tool_level("axe")])
 	if gained > 0:
 		Game.wood += gained
 		var what := "Timber! Felled a tree." if was == "tree" else "Dug out the stump."
@@ -511,7 +531,7 @@ func smash() -> void:
 	if rock == null:
 		return
 	var was: String = rock.stage
-	var gained: int = rock.smash()
+	var gained: int = rock.smash(Game.TOOL_POWER[Game.tool_level("mallet")])
 	if gained > 0:
 		Game.stone += gained
 		var what: String = {"big": "The boulder cracks apart!", "mid": "The rock splits!", "small": "Cleared the rubble."}[was]
@@ -524,14 +544,23 @@ func reap() -> void:
 	_start_swing("scythe", 0.3)
 	action_cooldown = 0.35
 	var cell := target_cell()
-	if farm == null or not farm.has_crop(cell):
+	if farm == null:
 		return
-	var crop: String = farm.tiles[cell]["crop"]
-	if farm.is_ripe(cell):
-		farm.harvest(cell)
-		Game.produce[crop] += 1
-		Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(crop))
-	else:
+	# A wide swing gathers every ripe crop it reaches, but only cuts down a
+	# young crop on the tile straight ahead, so you don't lose a row by accident.
+	var picked := 0
+	var last := ""
+	for c in tool_cells(cell, Game.tool_level("scythe")):
+		if farm.has_crop(c) and farm.is_ripe(c):
+			last = farm.harvest(c)
+			Game.produce[last] += 1
+			picked += 1
+	if picked == 1:
+		Game.notify("Harvested a %s! Put it in the shipping bin." % Game.crop_name(last))
+	elif picked > 1:
+		Game.notify("Harvested %d crops! Put them in the shipping bin." % picked)
+	elif farm.has_crop(cell):
+		var crop: String = farm.tiles[cell]["crop"]
 		farm.destroy_crop(cell)
 		Game.notify("Cut down the young %s. The soil is ready to replant." % Game.crop_name(crop))
 

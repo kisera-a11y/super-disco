@@ -95,6 +95,35 @@ OBJECTS = {
 }
 
 
+# Upgraded tool icons for Ronan's forge: tool_<tool>_<tier>.png, the same size
+# as the basic icon. A box cuts the sheet's art; None recolours the metal of
+# the basic icon (the sheet has no iron or gold version of that tool).
+TOOL_TIERS = {
+    "hoe": ("tool_hoe", {"iron": None, "gold": None}),
+    "can": ("tool_can", {"iron": (1418, 318, 1475, 366), "gold": (1386, 440, 1446, 490)}),
+    "axe": ("tool_axe", {"iron": (1289, 312, 1333, 366), "gold": None}),
+    "mallet": ("tool_mallet", {"iron": (1384, 372, 1428, 425), "gold": None}),
+    "scythe": ("tool_scythe", {"iron": (1478, 312, 1525, 360), "gold": (1458, 440, 1520, 485)}),
+}
+# Metal colours for recoloured icons: (dark, light).
+METALS = {"iron": ((70, 86, 112), (196, 214, 236)), "gold": ((150, 92, 20), (255, 222, 96))}
+
+
+def recolour_metal(img, tier):
+    """Repaints the grey (metal) pixels of an icon in iron or gold, keeping
+    their light and shade. Wooden handles (warm colours) stay as they are."""
+    a = np.array(img.convert("RGBA")).astype(float)
+    rgb = a[..., :3]
+    mx, mn = rgb.max(2), rgb.min(2)
+    metal = (a[..., 3] > 0) & ((mx - mn) < 46) & (mx > 60)
+    lum = rgb.mean(2) / 255.0
+    lo, hi = (np.array(c, float) for c in METALS[tier])
+    tone = lo[None, None, :] + (hi - lo)[None, None, :] * np.clip(lum * 1.25 - 0.1, 0, 1)[..., None]
+    rgb[metal] = tone[metal]
+    a[..., :3] = rgb
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
 def background_mask(a):
     """True where the sheet shows its dark navy background."""
     rgb = a[..., :3].astype(int)
@@ -166,7 +195,12 @@ def main():
             count += 1
     for name, (size, box) in OBJECTS.items():
         cut(im, box, size).save(ROOT / "assets/sprites" / f"{name}.png")
-    print(f"wrote {count} seasonal sprites and {len(OBJECTS)} objects")
+    for tool, (base, tiers) in TOOL_TIERS.items():
+        basic = Image.open(ROOT / "assets/sprites" / f"{base}.png")
+        for tier, box in tiers.items():
+            icon = cut(im, box, basic.height) if box else recolour_metal(basic, tier)
+            icon.save(ROOT / "assets/sprites" / f"tool_{tool}_{tier}.png")
+    print(f"wrote {count} seasonal sprites, {len(OBJECTS)} objects and {2 * len(TOOL_TIERS)} tool icons")
 
 
 if __name__ == "__main__":

@@ -42,10 +42,11 @@ func refresh_look() -> void:
 	sprite.offset = Vector2(0, -tex.get_height() / 2.0 + 1)
 
 
-## One mallet blow. Returns the stone it gave (0 until the stage breaks).
-func smash() -> int:
+## One mallet blow, worth `power` blows (upgraded mallets hit harder).
+## Returns the stone it gave (0 until the stage breaks).
+func smash(power := 1) -> int:
 	var info: Dictionary = Game.ROCK_STAGES[stage]
-	hits += 1
+	hits += power
 	shake = 0.15
 	if hits < info["hits"]:
 		return 0

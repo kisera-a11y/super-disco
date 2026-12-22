@@ -47,9 +47,10 @@ func refresh_look() -> void:
 	sprite.material = Game.season_material_for(sprite_name) if stage != "stump" else null
 
 
-## One axe blow. Returns the wood it yielded (0 until the stage is cleared).
-func chop() -> int:
-	hp -= 1
+## One axe blow, worth `power` blows (upgraded axes hit harder). Returns the
+## wood it yielded (0 until the stage is cleared).
+func chop(power := 1) -> int:
+	hp -= power
 	shake = 0.2
 	if hp > 0:
 		return 0

@@ -207,7 +207,13 @@ func _ready() -> void:
 		Game.gold = 650
 		Game.owned_weapons.append("dagger")
 		main.open_weapon_menu()
-		if OS.get_environment("SHOT_MENU") == "shields":
+		if OS.get_environment("SHOT_MENU") == "tools":
+			Game.gold = 1250
+			Game.stone = 22
+			Game.tool_levels = {"hoe": 1, "can": 2, "axe": 1, "mallet": 0, "scythe": 0}
+			main.hud.weapon_menu.show_tab(2)
+			main.hud.weapon_menu.selected = 2
+		elif OS.get_environment("SHOT_MENU") == "shields":
 			Game.owned_shields.append("buckler")
 			Game.shield = "buckler"
 			main.hud.weapon_menu.show_tab(1)

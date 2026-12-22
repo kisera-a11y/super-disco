@@ -1,13 +1,15 @@
 extends Control
-## Ronan's forge: buy or equip weapons and shields, on two tabs.
-## W/S or arrows pick, A/D switch tab, E buys/equips, Esc or Space leaves.
+## Ronan's forge: buy or equip weapons and shields, and upgrade farm tools,
+## on three tabs. W/S or arrows pick, A/D switch tab, E buys/equips/upgrades,
+## Esc or Space leaves.
 
 signal closed
 
 const ROW_HEIGHT := 44.0
 const MAX_ROWS := 7
 const PANEL := Rect2(200, 64, 560, 492)
-const TABS := ["weapons", "shields"]
+const TABS := ["weapons", "shields", "tools"]
+const TAB_TITLES := ["Weapons", "Shields", "Tools"]
 
 var tab := 0
 var selected := 0
@@ -43,6 +45,7 @@ func _ready() -> void:
 	gold_label = _label(panel, "", Vector2(400, 14), 18, Color(1, 0.9, 0.4))
 	tab_labels.append(_label(panel, "Weapons", Vector2(24, 44), 17, Color.WHITE))
 	tab_labels.append(_label(panel, "Shields", Vector2(130, 44), 17, Color.WHITE))
+	tab_labels.append(_label(panel, "Tools", Vector2(230, 44), 17, Color.WHITE))
 
 	for i in MAX_ROWS:
 		var y := 76 + i * ROW_HEIGHT
@@ -66,10 +69,11 @@ func _ready() -> void:
 			"name": _label(row, "", Vector2(52, 2), 17, Color.WHITE),
 			"stats": _label(row, "", Vector2(52, 21), 13, Color(0.8, 0.8, 0.8)),
 			"status": _label(row, "", Vector2(388, 10), 16, Color.WHITE),
+			"next": _label(row, "", Vector2(52, 21), 13, Color(0.6, 0.95, 0.6)),
 		})
 
 	desc_label = _label(panel, "", Vector2(20, PANEL.size.y - 66), 15, Color(0.95, 0.88, 0.75))
-	_label(panel, "W/S choose    A/D weapons / shields    E buy / equip    Esc / Space leave",
+	_label(panel, "W/S choose    A/D switch tab    E buy / equip / upgrade    Esc / Space leave",
 		Vector2(20, PANEL.size.y - 34), 13, Color(0.7, 0.7, 0.7))
 
 
@@ -94,16 +98,17 @@ func close() -> void:
 	closed.emit()
 
 
-## Switches to a tab ("weapons" = 0, "shields" = 1) and selects the equipped item.
+## Switches to a tab ("weapons" = 0, "shields" = 1, "tools" = 2) and selects
+## the equipped item.
 func show_tab(index: int) -> void:
 	tab = index
-	var equipped := Game.weapon if tab == 0 else Game.shield
+	var equipped: String = [Game.weapon, Game.shield, ""][tab]
 	selected = maxi(_order().find(equipped), 0)
 	_refresh()
 
 
 func _order() -> Array:
-	return Game.WEAPON_ORDER if tab == 0 else Game.SHIELD_ORDER
+	return [Game.WEAPON_ORDER, Game.SHIELD_ORDER, Game.TOOL_ORDER][tab]
 
 
 func _process(_delta: float) -> void:
@@ -116,14 +121,15 @@ func _process(_delta: float) -> void:
 	elif Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("ui_down"):
 		selected = posmod(selected + 1, count)
 		_refresh()
-	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") \
-			or Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
-		show_tab(1 - tab)
+	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("ui_left"):
+		show_tab(posmod(tab - 1, TABS.size()))
+	elif Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("ui_right"):
+		show_tab(posmod(tab + 1, TABS.size()))
 	elif Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
-		if tab == 0:
-			choose(_order()[selected])
-		else:
-			choose_shield(_order()[selected])
+		match tab:
+			0: choose(_order()[selected])
+			1: choose_shield(_order()[selected])
+			2: upgrade(_order()[selected])
 	elif Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("use"):
 		close()
 
@@ -151,6 +157,18 @@ func choose_shield(id: String) -> void:
 		_say(msg)
 
 
+## Upgrades a farm tool to its next level (basic -> iron -> gold).
+func upgrade(tool_id: String) -> void:
+	var problem := Game.upgrade_problem(tool_id)
+	if problem != "":
+		_say(problem)
+		return
+	Game.upgrade_tool(tool_id)
+	_refresh()
+	_say("Ronan hands you the %s. \"%s now.\"" % [Game.tool_name(tool_id),
+		Game.TOOL_UPGRADES[tool_id]["effect"][Game.tool_level(tool_id)]])
+
+
 ## Pays for an item if it isn't owned yet. Returns the message to show once it is
 ## equipped, or "" if it couldn't be bought.
 func _buy(id: String, item: Dictionary, owned: Array) -> String:
@@ -172,14 +190,19 @@ func _say(text: String) -> void:
 
 func _refresh() -> void:
 	gold_label.text = "Gold: %dG" % Game.gold
+	gold_label.position.x = 400
 	for i in tab_labels.size():
 		tab_labels[i].add_theme_color_override("font_color",
 			Color(1.0, 0.8, 0.45) if i == tab else Color(0.55, 0.5, 0.45))
-		tab_labels[i].text = ("[%s]" if i == tab else " %s ") % ["Weapons", "Shields"][i]
+		tab_labels[i].text = ("[%s]" if i == tab else " %s ") % TAB_TITLES[i]
+	if tab == 2:
+		_refresh_tools()
+		return
 	var order := _order()
 	for i in rows.size():
 		var row: Dictionary = rows[i]
 		row["root"].visible = i < order.size()
+		row["next"].text = ""
 		if i >= order.size():
 			continue
 		var id: String = order[i]
@@ -217,3 +240,39 @@ func _refresh() -> void:
 	if tab == 1:
 		desc += " Hold Shift to block."
 	desc_label.text = desc
+
+
+## The Tools tab: each tool's level, what it does now, what the next level
+## does, and what that costs (gold and stone).
+func _refresh_tools() -> void:
+	gold_label.text = "Gold: %dG   Stone: %d" % [Game.gold, Game.stone]
+	gold_label.position.x = PANEL.size.x - 20 - gold_label.get_minimum_size().x
+	var order := _order()
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		row["root"].visible = i < order.size()
+		if i >= order.size():
+			continue
+		var id: String = order[i]
+		var info: Dictionary = Game.TOOL_UPGRADES[id]
+		var lv := Game.tool_level(id)
+		row["highlight"].color = Color(0.85, 0.62, 0.3, 0.35) if i == selected else Color(1, 1, 1, 0.04)
+		row["icon"].texture = Game.tool_icon(id)
+		row["name"].text = Game.tool_name(id)
+		row["stats"].text = info["effect"][lv]
+		var status: Label = row["status"]
+		if lv >= 2:
+			row["next"].text = ""
+			status.text = "MAX"
+			status.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
+			continue
+		row["next"].text = "→ %s" % info["effect"][lv + 1]
+		row["next"].position.x = 60 + row["stats"].get_minimum_size().x
+		var cost: Dictionary = info["cost"][lv]
+		status.text = "%dG + %d stone" % [cost["gold"], cost["stone"]]
+		var afford: bool = Game.gold >= cost["gold"] and Game.stone >= cost["stone"]
+		status.add_theme_color_override("font_color", Color(1, 0.9, 0.4) if afford else Color(0.7, 0.4, 0.4))
+	var sel: String = order[selected]
+	var lv_sel := Game.tool_level(sel)
+	desc_label.text = "Upgrade to the %s." % Game.tool_name(sel, lv_sel + 1) if lv_sel < 2 \
+		else "Ronan: \"Can't make that %s any better.\"" % Game.TOOL_UPGRADES[sel]["name"].to_lower()
