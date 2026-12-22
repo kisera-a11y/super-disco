@@ -198,13 +198,14 @@ controller the hotbar hides its 1-9 numbers, since LB / RB step through it.
 recognised by its name (Xbox names for anything else). The pause menu's
 **Controller buttons** option fixes them to Xbox, PlayStation or Switch
 instead of Automatic, and the game remembers the choice. Buttons go by where
-they sit on the pad, so the bottom face button does the same thing on all
-three:
+they sit on the pad, except that on a Switch controller confirm and back
+trade places, as in Nintendo's own games: **A** (right) confirms and
+interacts, **B** (bottom) goes back and rolls.
 
 | Position | Xbox | PlayStation | Switch | Does |
 | --- | --- | --- | --- | --- |
-| Bottom | A | Cross | B | Interact / pick |
-| Right | B | Circle | A | Roll / back |
+| Bottom | A | Cross | B | Interact / pick (Switch: roll / back) |
+| Right | B | Circle | A | Roll / back (Switch: interact / pick) |
 | Left | X | Square | Y | Use tool |
 | Top | Y | Triangle | X | Ride / buy more |
 | Shoulders | LB / RB | L1 / R1 | L / R | Tools / pages |

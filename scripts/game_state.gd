@@ -322,6 +322,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	setup_input()
 	_load_settings()
+	# Know the controller's kind as soon as it's plugged in (and at start), so
+	# its very first press already uses its own layout.
+	Input.joy_connection_changed.connect(func(device: int, connected: bool):
+		if connected:
+			_detect_pad(device))
+	for device in Input.get_connected_joypads():
+		_detect_pad(device)
+	apply_face_buttons()
 	for v in SAVED_VARS:
 		_defaults[v] = _copy(get(v))
 
@@ -469,6 +477,11 @@ const BUTTON_LABELS := {
 	"switch": {"A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR",
 		"Start": "(+)", "Back": "(-)", "RS": "R-stick"},
 }
+## On Switch controllers, as in Nintendo's own games, the right face button
+## (labelled A) confirms and interacts, and the bottom one (labelled B) goes
+## back and rolls: the reverse of Xbox and PlayStation. These are the Xbox
+## positions those controls move to on Switch.
+const SWITCH_SWAP := {"interact": "B", "pick": "B", "roll": "A", "leave": "A", "back": "A"}
 const PAD_STYLES := ["auto", "xbox", "playstation", "switch"]
 const PAD_STYLE_NAMES := {"auto": "Automatic", "xbox": "Xbox", "playstation": "PlayStation", "switch": "Switch"}
 const SETTINGS_PATH := "user://settings.cfg"
@@ -485,7 +498,11 @@ func btn(control: String) -> String:
 	if not using_pad:
 		return KEY_NAMES.get(control, control)
 	var labels: Dictionary = BUTTON_LABELS[pad_style()]
-	var words: PackedStringArray = (PAD_NAMES.get(control, control) as String).split(" ")
+	var name: String = PAD_NAMES.get(control, control)
+	# On Switch, confirm and back trade places (see apply_face_buttons).
+	if pad_style() == "switch" and SWITCH_SWAP.has(control):
+		name = SWITCH_SWAP[control]
+	var words: PackedStringArray = name.split(" ")
 	for i in words.size():
 		words[i] = labels.get(words[i], words[i])
 	return " ".join(words)
@@ -512,6 +529,7 @@ static func pad_style_for(device_name: String) -> String:
 ## remembers the choice.
 func set_pad_style(style: String) -> void:
 	pad_style_setting = style
+	apply_face_buttons()
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value("controls", "button_names", style)
@@ -536,10 +554,48 @@ func _input(event: InputEvent) -> void:
 		pad = false
 	if style != detected_pad:
 		detected_pad = style
+		apply_face_buttons()
 		if pad == using_pad and using_pad:
 			input_device_changed.emit()
 	if pad != using_pad:
 		set_using_pad(pad)
+
+
+func _detect_pad(device: int) -> void:
+	var style := pad_style_for(Input.get_joy_name(device))
+	if style != detected_pad:
+		detected_pad = style
+		apply_face_buttons()
+		input_device_changed.emit()
+
+
+## Puts confirm / interact and back / roll on the bottom and right face
+## buttons the way the controller in use expects: bottom confirms on Xbox and
+## PlayStation, right confirms on Switch. Covers the game's own actions and
+## Godot's menu ones (ui_accept, ui_cancel).
+func apply_face_buttons() -> void:
+	var nintendo := pad_style() == "switch"
+	var confirm := JOY_BUTTON_B if nintendo else JOY_BUTTON_A
+	var cancel := JOY_BUTTON_A if nintendo else JOY_BUTTON_B
+	for pair in [["interact", confirm], ["ui_accept", confirm], ["roll", cancel], ["ui_cancel", cancel]]:
+		var action: String = pair[0]
+		if not InputMap.has_action(action):
+			continue
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton and ev.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+				InputMap.action_erase_event(action, ev)
+		var button := InputEventJoypadButton.new()
+		button.button_index = pair[1]
+		button.device = -1
+		InputMap.action_add_event(action, button)
+
+
+## The joypad face button (JOY_BUTTON_A or _B) an action is on right now.
+func face_button(action: String) -> int:
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton and ev.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+			return ev.button_index
+	return -1
 
 
 ## " (4)": a hotbar slot's number to put after a tool's name, or "" on a

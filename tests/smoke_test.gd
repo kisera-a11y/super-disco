@@ -590,9 +590,21 @@ func _ready() -> void:
 		"PlayStation shoulders, Options and the right stick")
 	Game.detected_pad = "switch"
 	main.hud._update_hints()
-	check(main.hud.hint_label.text.begins_with("Y use  B act  ZL block  ZR run  A roll  X ride  (-) items")
-		and Game.btn("pick") == "B" and Game.btn("leave") == "A" and Game.btn("menu") == "(+)",
-		"Switch names (buttons by position: the bottom one is B): %s" % main.hud.hint_label.text)
+	check(main.hud.hint_label.text.begins_with("Y use  A act  ZL block  ZR run  B roll  X ride  (-) items")
+		and Game.btn("pick") == "A" and Game.btn("leave") == "B" and Game.btn("back") == "B" and Game.btn("menu") == "(+)",
+		"Switch names, with A to confirm and B to go back: %s" % main.hud.hint_label.text)
+	Game.apply_face_buttons()
+	check(Game.face_button("interact") == JOY_BUTTON_B and Game.face_button("ui_accept") == JOY_BUTTON_B
+		and Game.face_button("roll") == JOY_BUTTON_A and Game.face_button("ui_cancel") == JOY_BUTTON_A,
+		"on Switch, the right button (A) confirms and the bottom one (B) goes back")
+	Game.detected_pad = "xbox"
+	Game.apply_face_buttons()
+	check(Game.face_button("interact") == JOY_BUTTON_A and Game.face_button("ui_accept") == JOY_BUTTON_A
+		and Game.face_button("roll") == JOY_BUTTON_B and Game.face_button("ui_cancel") == JOY_BUTTON_B
+		and InputMap.action_get_events("interact").filter(func(ev): return ev is InputEventJoypadButton).size() == 1,
+		"on Xbox the bottom button (A) confirms again, with no doubled-up buttons")
+	Game.set_pad_style("switch")
+	check(Game.face_button("ui_accept") == JOY_BUTTON_B, "choosing Switch in the pause menu swaps them too")
 	Game.detected_pad = "xbox"
 	Game.set_pad_style("playstation")
 	check(Game.btn("interact") == "Cross", "the pause menu setting can force PlayStation names on any controller")
