@@ -689,7 +689,11 @@ tests/smoke_test.tscn   headless logic test
 ## Art pipeline
 
 Sprites are cut out of the sheets in `art/source/` by `tools/slice_sprites.py`.
-Crop growth stages, seed packets, produce, farm tools and soil tiles come from
+The ground (grass, dirt roads and tilled soil, dry and watered, in each season)
+comes from the four ground atlases in `art/source/ground/`, cut by
+`tools/slice_ground.py`. Change a tile by changing its number in `PICKS`
+(`python3 tools/slice_ground.py --boxes` writes numbered maps of the atlases).
+Crop growth stages, seed packets, produce and farm tools come from
 `farm_sheet_c.png` (see `CROP_STAGES`, `CROP_ICONS`, `FARM_SPRITES` and
 `FARM_TILES` in the script); the other two farm sheets are there for fences,
 rocks, stumps and animals later. The script needs Pillow, NumPy and SciPy.

@@ -5,8 +5,6 @@ extends Node2D
 const TILE := 32
 ## The homestead (the first screen around the house), in tiles: where the hoe works.
 const HOMESTEAD := Rect2i(1, 1, 29, 19)
-const SOIL_DRY := preload("res://assets/sprites/soil_dry.png")
-const SOIL_WET := preload("res://assets/sprites/soil_wet.png")
 ## Watered soil and crops are drawn a bit darker.
 const WET_TINT := Color(0.78, 0.72, 0.72)
 
@@ -192,6 +190,11 @@ func set_cursor(cell: Vector2i) -> void:
 		queue_redraw()
 
 
+## This season's tilled soil, dry and watered.
+var soil_dry: Texture2D
+var soil_wet: Texture2D
+
+
 func _draw() -> void:
 	# Marker stakes along the homestead's edge, where the hoe stops working.
 	var home := Rect2(Vector2(HOMESTEAD.position) * TILE, Vector2(HOMESTEAD.size) * TILE)
@@ -200,11 +203,15 @@ func _draw() -> void:
 	for x in range(int(home.position.x) + 16, int(home.end.x), 64):
 		_draw_stake(Vector2(x, home.end.y))
 
+	# Tilled soil, in this season's look (tools/slice_ground.py). Kept in
+	# members: a texture only held during _draw is freed before it's shown.
+	soil_dry = Game.season_texture("soil_dry")
+	soil_wet = Game.season_texture("soil_wet")
 	for cell in tiles:
 		var t: Dictionary = tiles[cell]
 		if t["tilled"] and t["crop"] == "":
 			var r := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
-			draw_texture_rect(SOIL_WET if t["watered"] else SOIL_DRY, r, false)
+			draw_texture_rect(soil_wet if t["watered"] else soil_dry, r, false)
 	# Crops back-to-front, so tall plants overlap the row behind them.
 	var planted := crop_cells()
 	planted.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))

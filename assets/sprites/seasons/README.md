@@ -13,7 +13,11 @@ normal sprite with `SEASON_TINT` in `scripts/game_state.gd`.
 Most of these are cut from `art/source/seasons_sheet.png` by
 `tools/slice_seasons.py` (run it again after changing a box there).
 
-Sprites that change with the seasons: `grass`, every `tree_*`, `sapling`,
+The ground (`grass`, `dirt` for roads and paths, `soil_dry` and `soil_wet`
+for tilled soil) is cut from the four ground atlases in `art/source/ground/`
+by `tools/slice_ground.py`, which also makes them repeat without seams.
+
+Sprites that change with the seasons: `grass`, `dirt`, `soil_dry`, `soil_wet`, every `tree_*`, `sapling`,
 `bush`, `bush_round`, `flowers_a`, `flowers_b`, `flower_bush`, `rock_big`,
 `rock_mid`, `rock_small`, `stump`, `fence_post`, `fence_rail`, `gate_open`,
 `gate_closed`, `wall_post`, `wall_rail` and `pond`.

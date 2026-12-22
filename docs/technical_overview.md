@@ -22,6 +22,7 @@ no single pixel scale yet.** That should be settled before more assets are made.
 - **Logic grid: 32×32 px** (`TILE := 32`). Tilling, watering, crops, fences and building footprints all snap to it.
 - **The farm map is 60×40 tiles** (1920×1280 px).
 - **No TileMap is used.** Grass is one repeating texture, dirt roads are drawn as rectangles, and objects are individual sprites.
+- **Ground tiles** (grass, dirt, dry and watered soil) come from the four seasonal ground atlases in `art/source/ground/`, cut by `tools/slice_ground.py` and made to repeat without seams. Grass and dirt are 64×64 (two tiles across); soil is 32×32. The atlases' other tiles (path edges, cobblestone, water and shore edges, cliffs, stairs, bridges, waterfalls) aren't used yet: using them needs tile-by-tile maps with edge pieces.
 - **The town uses a 12 px grid,** but only for walking and pathfinding (details in section 7).
 
 ## 4. Character sprite sizes (game pixels, drawn at 1×)

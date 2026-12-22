@@ -61,9 +61,8 @@ SPRITES = {
 # half-shifted copy of itself so it repeats without seams.
 # (The summer "rocks" on the sheet are mossy bushes, so summer rocks keep the
 # tinted normal rocks.)
-GROUND = {
-    "grass": (0.75, [(277, 199, 329, 245), (277, 199, 329, 245), (476, 198, 527, 246), (673, 198, 724, 246)]),
-}
+# (The seasonal grass now comes from the ground atlases: tools/slice_ground.py.)
+GROUND = {}
 
 
 # Farm objects and tools that the game didn't have yet (no seasons): written

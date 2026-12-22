@@ -154,6 +154,8 @@ func _ready() -> void:
 		for x in range(2, 6):
 			for y in range(11, 14):
 				farm.till(Vector2i(x, y))
+				if x < 4:
+					farm.water(Vector2i(x, y))
 		for x in range(16, 22):
 			farm.till(Vector2i(x, 14))
 		main.player.global_position = Vector2(860, 450)

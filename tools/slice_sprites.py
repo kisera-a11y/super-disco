@@ -101,9 +101,8 @@ SPRITES = {
 # Background colour tolerance per sheet (characters have dark outlines close to the bg).
 TOLERANCE = {"characters": 16, "town": 36, "weapons": 30}
 
+# (grass and dirt now come from the ground atlases: tools/slice_ground.py.)
 TEXTURES = {
-    "grass": ("town", (130, 805, 230, 880)),
-    "dirt": ("town", (280, 806, 328, 854)),
     "cobble": ("town", (438, 810, 476, 866)),
 }
 
@@ -193,10 +192,8 @@ FARM_SPRITES = {
     "nest_box": ("a", (250, 963, 311, 1016), 20),
 }
 # Field soil tiles, scaled to exactly one 32x32 tile.
-FARM_TILES = {
-    "soil_dry": ("c", (722, 8, 829, 114)),
-    "soil_wet": ("c", (842, 8, 949, 114)),
-}
+# (soil_dry and soil_wet now come from the ground atlases: tools/slice_ground.py.)
+FARM_TILES = {}
 
 
 def cut_alpha(img, box):

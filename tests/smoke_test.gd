@@ -1641,6 +1641,11 @@ func _ready() -> void:
 	main._apply_season()
 	check(Game.season() == "winter" and main.grass_tex.resource_path.ends_with("seasons/winter/grass.png")
 		and main.ponds[0].texture.resource_path.ends_with("seasons/winter/pond.png"), "winter: snow on the ground and an icy pond")
+	await get_tree().process_frame
+	check(main.dirt_tex.resource_path.ends_with("seasons/winter/dirt.png") and main.farm.soil_dry != null
+		and main.farm.soil_dry.resource_path.ends_with("seasons/winter/soil_dry.png")
+		and main.farm.soil_wet.resource_path.ends_with("seasons/winter/soil_wet.png"),
+		"the roads and tilled soil change with the season too")
 	var flutter: Array = get_tree().get_nodes_in_group("critters").filter(func(c): return c.kind == "butterfly")
 	check(not flutter.is_empty() and flutter.all(func(b): return not b.visible), "no butterflies in winter")
 	check(get_tree().get_nodes_in_group("seasonal_props").filter(func(p): return p is Sprite2D).all(func(p): return not p.visible),

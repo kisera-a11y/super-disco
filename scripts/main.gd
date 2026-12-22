@@ -109,6 +109,9 @@ var rng := RandomNumberGenerator.new()
 ## its own layer so the season shader only touches the grass, not the roads.
 var grass_tex: Texture2D = GRASS
 var grass_layer: Node2D
+## The dirt of roads and paths, for the current season.
+var dirt_tex: Texture2D = DIRT
+var roads_layer: Node2D
 ## The farm's ponds (sprites), for fishing.
 var ponds: Array[Sprite2D] = []
 var pond_image: Image
@@ -121,13 +124,15 @@ func _ready() -> void:
 	_setup_input()
 
 	grass_layer = Node2D.new()
-	grass_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	# The ground tiles (tools/slice_ground.py) repeat seamlessly.
+	grass_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	grass_layer.draw.connect(_draw_grass)
 	add_child(grass_layer)
 	var roads := Node2D.new()
-	roads.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	roads.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	roads.draw.connect(_draw_roads.bind(roads))
 	add_child(roads)
+	roads_layer = roads
 	farm = FarmScript.new()
 	farm.no_till = PATHS
 	add_child(farm)
@@ -699,6 +704,9 @@ func _apply_season() -> void:
 	grass_tex = Game.season_texture("grass")
 	grass_layer.material = Game.season_material_for("grass")
 	grass_layer.queue_redraw()
+	dirt_tex = Game.season_texture("dirt")
+	roads_layer.queue_redraw()
+	farm.queue_redraw()
 
 
 func _add_wall(rect: Rect2) -> void:
@@ -1482,9 +1490,9 @@ func _draw_grass() -> void:
 
 func _draw_roads(layer: Node2D) -> void:
 	for path in PATHS:
-		layer.draw_texture_rect(DIRT, path, true)
+		layer.draw_texture_rect(dirt_tex, path, true)
 	for path in WildsScript.PATHS:
-		layer.draw_texture_rect(DIRT, Rect2(WILDS_ORIGIN + path.position, path.size), true)
+		layer.draw_texture_rect(dirt_tex, Rect2(WILDS_ORIGIN + path.position, path.size), true)
 
 
 # ---------------------------------------------------------------- battles
