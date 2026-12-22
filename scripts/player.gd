@@ -31,7 +31,7 @@ const Frames := preload("res://scripts/player_frames.gd")
 ## Where his feet are, from the body's position (the collision circle's bottom).
 const FEET := Vector2(0, 13)
 ## Tool and weapon actions: which animation each plays.
-const SWING_ANIMS := {"hoe": "hoe", "water": "water", "axe": "axe", "mallet": "pickaxe",
+const SWING_ANIMS := {"hoe": "hoe", "water": "water", "axe": "axe", "mallet": "hammer",
 	"scythe": "scythe", "hammer": "hammer", "thrust": "thrust", "bow": "bow"}
 
 var farm: Node2D
@@ -91,6 +91,10 @@ var mount: Dictionary = {}
 ## face sideways or three-quarter, so this picks which way they're mirrored.
 var ride_side := 1.0
 var shield_sprite: Sprite2D
+## The equipped weapon, drawn in his hand while he swings it.
+var weapon_sprite: Sprite2D
+## Weapon angle now (radians, 0 = pointing up, clockwise, facing right).
+var weapon_angle := 0.0
 ## Where the shield is held (local), while blocking.
 var shield_pos := Vector2.ZERO
 var hand_pos := Vector2(0, -12)
@@ -112,6 +116,9 @@ func _ready() -> void:
 	sprite = Sprite2D.new()
 	sprite.centered = false
 	add_child(sprite)
+	weapon_sprite = Sprite2D.new()
+	weapon_sprite.visible = false
+	add_child(weapon_sprite)
 	shield_sprite = Sprite2D.new()
 	shield_sprite.visible = false
 	add_child(shield_sprite)
@@ -272,6 +279,8 @@ func current_anim(moving: bool) -> String:
 		return "hurt"
 	if one_shot_time > 0.0:
 		return one_shot
+	if blocking and view() == "side":
+		return "block_side"
 	if moving and not blocking:
 		return ("run_" if running else "walk_") + view()
 	return "idle_" + view()
@@ -317,6 +326,12 @@ func _update_sprite(moving: bool) -> void:
 	sprite.visible = not (invulnerable > 0.0 and roll_time <= 0.0 and int(invulnerable * 20) % 2 == 0)
 	var side := -1.0 if left else 1.0
 	hand_pos = FEET + Vector2(10.0 * side, -24.0)
+	if Frames.HANDS.has(anim_frame):
+		var h: Vector2 = Frames.HANDS[anim_frame]
+		if left:
+			h.x = tex.get_width() - h.x
+		hand_pos = sprite.position + h
+	_update_weapon()
 
 
 func frame_texture(name: String) -> Texture2D:
@@ -540,6 +555,49 @@ func _start_swing(kind: String, duration: float) -> void:
 	anim_clock = 0.0
 
 
+## Where along each weapon's sprite (from the top, 0..1) his hand grips it.
+const GRIPS := {"rusty_sword": 0.8, "dagger": 0.78, "steel_sword": 0.8, "spear": 0.72,
+	"axe": 0.82, "greatsword": 0.84}
+
+## How the weapon turns over a swing: start and end angles in degrees
+## (0 = pointing up, 90 = pointing the way he faces, 180 = down).
+const SWING_ARCS := {
+	"slash": [-40.0, 150.0], "slash_b": [150.0, -20.0],
+	"slash_up": [150.0, -30.0], "slash_down": [-40.0, 170.0],
+	"thrust": [90.0, 90.0], "spin": [90.0, 450.0],
+}
+
+
+## Puts the equipped weapon in his hand while he swings it, turning it
+## through the swing. The sheet's spin frames face back and front, so in
+## the spin the blade sweeps all the way round him.
+func _update_weapon() -> void:
+	var melee := swing_time > 0.0 and SWING_ARCS.has(swing_anim) and GRIPS.has(Game.weapon)
+	weapon_sprite.visible = melee and sprite.visible
+	if not weapon_sprite.visible:
+		return
+	var tex: Texture2D = load("res://assets/sprites/weapon_%s.png" % Game.weapon)
+	weapon_sprite.texture = tex
+	var grip: float = GRIPS[Game.weapon]
+	weapon_sprite.offset = Vector2(0, -(tex.get_height() * (grip - 0.5)))
+	var arc: Array = SWING_ARCS[swing_anim]
+	var t := _action_progress(swing_anim)
+	# Ease out: the blade whips through, then slows at the end.
+	var e := 1.0 - pow(1.0 - t, 2.0)
+	weapon_angle = deg_to_rad(lerpf(arc[0], arc[1], e))
+	var left := sprite.flip_h
+	weapon_sprite.rotation = -weapon_angle if left else weapon_angle
+	weapon_sprite.flip_h = left
+	var pos := hand_pos
+	if swing_anim == "thrust":
+		pos += Vector2(-1.0 if left else 1.0, 0) * 8.0 * sin(t * PI)
+	weapon_sprite.position = pos
+	# Behind him while the blade is raised over his back, in front otherwise.
+	var behind := swing_anim == "spin" and anim_frame == "idle_3"
+	move_child(weapon_sprite, 0 if behind else get_child_count() - 1)
+	queue_redraw()
+
+
 ## Puts the shield on the farmer's arm while blocking: in front of him from the
 ## side and the front, on his back arm (behind him) seen from behind.
 func _update_shield() -> void:
@@ -550,7 +608,8 @@ func _update_shield() -> void:
 	var side := -1.0 if sprite.flip_h else 1.0
 	match view():
 		"side":
-			shield_pos = FEET + Vector2(9.0 * side, -24.0)
+			# Braced pose: the shield on his forward arm.
+			shield_pos = hand_pos + Vector2(1.0 * side, 2.0)
 		"down":
 			shield_pos = FEET + Vector2(3.0 * side, -21.0)
 		_:
@@ -608,6 +667,20 @@ func _draw() -> void:
 			var phase := fmod(t * 2.0 + i * 0.2, 1.0)
 			var d := pour_target + Vector2((i - 2) * 4.0, -16.0 + phase * 18.0)
 			draw_line(d, d + Vector2(0, 4), Color(0.55, 0.8, 1.0, 1.0 - phase * 0.5), 2.0)
+	if weapon_sprite and weapon_sprite.visible and swing_anim != "thrust":
+		# A light swoosh following the tip of the blade.
+		var arc: Array = SWING_ARCS[swing_anim]
+		var reach: float = weapon_sprite.texture.get_height() * GRIPS[Game.weapon]
+		var a0 := deg_to_rad(arc[0])
+		var side := -1.0 if sprite.flip_h else 1.0
+		var pts := PackedVector2Array()
+		for i in 9:
+			var ang := lerpf(a0, weapon_angle, i / 8.0)
+			pts.append(hand_pos + Vector2(sin(ang) * side, -cos(ang)) * reach)
+		var cols := PackedColorArray()
+		for i in 9:
+			cols.append(Color(1, 1, 1, 0.05 + 0.5 * i / 8.0))
+		draw_polyline_colors(pts, cols, 3.0)
 	if block_flash > 0.0:
 		# Spark where the blow landed on the shield.
 		var c := (shield_pos if blocking else hand_pos) + facing * 8

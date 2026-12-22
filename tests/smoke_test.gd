@@ -385,6 +385,9 @@ func _ready() -> void:
 		player.attack()
 		await get_tree().physics_frame
 		check(player.anim == expected[f], "%s attack plays %s" % [f, expected[f]])
+		check(player.weapon_sprite.visible and player.weapon_sprite.texture.resource_path.ends_with("weapon_steel_sword.png")
+			and player.weapon_sprite.position.distance_to(player.hand_pos) < 9.0,
+			"%s attack swings the steel sword in his hand" % f)
 	# Keep swinging: slash, slash back, then a spin that hits all round.
 	player.facing = Vector2.RIGHT
 	player.swing_time = 0.0
@@ -406,7 +409,26 @@ func _ready() -> void:
 	player.action_cooldown = 0.0
 	player.attack()
 	await get_tree().physics_frame
-	check(player.anim == "thrust", "the spear thrusts")
+	check(player.anim == "thrust" and player.weapon_sprite.visible
+		and player.weapon_sprite.texture.resource_path.ends_with("weapon_spear.png"), "the spear thrusts, spear in hand")
+	var angle_a: float = player.weapon_angle
+	for i in 4:
+		await get_tree().physics_frame
+	check(is_equal_approx(player.weapon_angle, angle_a), "the spear stays pointed forward as it thrusts")
+	player.swing_time = 0.0
+	Game.weapon = "axe"
+	player.action_cooldown = 0.0
+	player.combo_clock = 0.0
+	player.attack()
+	await get_tree().physics_frame
+	var axe_a: float = player.weapon_angle
+	for i in 6:
+		await get_tree().physics_frame
+	check(player.weapon_sprite.texture.resource_path.ends_with("weapon_axe.png") and player.weapon_angle > axe_a + 0.3,
+		"the battle axe is swung through an arc")
+	player.swing_time = 0.0
+	await get_tree().physics_frame
+	check(not player.weapon_sprite.visible, "the weapon is put away after the swing")
 	player.swing_time = 0.0
 	Game.weapon = "bow"
 	player.action_cooldown = 0.0
@@ -420,6 +442,8 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	check(player.blocking and player.shield_sprite.visible and player.shield_sprite.position == player.shield_pos,
 		"blocking holds the shield up in front of him")
+	check(player.anim == "block_side" and player.shield_sprite.position.distance_to(player.hand_pos) < 4.0,
+		"from the side he braces behind the shield, held in his forward hand")
 	Input.action_release("block")
 	await get_tree().physics_frame
 	check(not player.shield_sprite.visible, "lowering the shield puts it away")

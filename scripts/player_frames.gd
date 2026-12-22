@@ -23,7 +23,7 @@ const FRAMES := {
 	"idle_16": Vector2(14.0, 47.4),
 	"idle_17": Vector2(15.8, 47.4),
 	"walk_0": Vector2(21.5, 53.1),
-	"walk_1": Vector2(16.9, 48.5),
+	"walk_1": Vector2(19.2, 48.5),
 	"walk_2": Vector2(17.7, 46.2),
 	"walk_3": Vector2(13.1, 46.9),
 	"walk_4": Vector2(15.4, 46.9),
@@ -59,12 +59,12 @@ const FRAMES := {
 	"run_extra_1": Vector2(20.5, 46.4),
 	"run_extra_2": Vector2(16.4, 46.6),
 	"sit_0": Vector2(15.3, 45.2),
-	"sit_1": Vector2(16.9, 41.1),
+	"sit_1": Vector2(19.4, 41.1),
 	"sit_2": Vector2(16.9, 44.4),
 	"sit_3": Vector2(13.7, 43.5),
 	"sit_4": Vector2(15.3, 40.3),
 	"kneel_0": Vector2(21.0, 46.8),
-	"kneel_1": Vector2(14.5, 46.8),
+	"kneel_1": Vector2(16.1, 46.8),
 	"kneel_2": Vector2(17.7, 45.2),
 	"kneel_3": Vector2(19.4, 45.2),
 	"kneel_4": Vector2(12.9, 44.4),
@@ -144,7 +144,7 @@ const FRAMES := {
 	"downward_0": Vector2(25.8, 53.2),
 	"downward_1": Vector2(24.1, 50.0),
 	"bow_aim_0": Vector2(20.2, 46.8),
-	"bow_aim_1": Vector2(21.0, 50.0),
+	"bow_aim_1": Vector2(20.2, 50.0),
 	"bow_aim_2": Vector2(20.5, 39.3),
 	"bow_aim_3": Vector2(24.1, 48.2),
 	"bow_shoot_0": Vector2(20.0, 50.0),
@@ -249,6 +249,15 @@ const FRAMES := {
 	"dismount_1": Vector2(15.4, 55.8),
 }
 
+## Where his hand is in the frames he holds a weapon or shield in (pixels).
+const HANDS := {
+	"emote_4": Vector2(3, 20),
+	"point_1": Vector2(35, 30),
+	"use_0": Vector2(28, 36),
+	"pull_0": Vector2(27, 32),
+	"push_0": Vector2(33, 20),
+}
+
 ## The animations the game plays: frames, frames per second (0: spread over
 ## the action's length), and whether it loops.
 const ANIMS := {
@@ -268,13 +277,14 @@ const ANIMS := {
 	"pickaxe": {"frames": ["pickaxe_0", "pickaxe_2", "pickaxe_3"], "fps": 0.0, "loop": false},
 	"scythe": {"frames": ["scythe_0", "scythe_1", "scythe_3"], "fps": 0.0, "loop": false},
 	"hammer": {"frames": ["hammer_0", "hammer_1"], "fps": 0.0, "loop": false},
-	"slash": {"frames": ["slash_0", "slash_2", "slash_3"], "fps": 0.0, "loop": false},
-	"slash_b": {"frames": ["slash_0", "slash_1"], "fps": 0.0, "loop": false},
-	"thrust": {"frames": ["thrust_0", "thrust_3", "thrust_2"], "fps": 0.0, "loop": false},
-	"spin": {"frames": ["spin_1", "spin_0", "spin_3"], "fps": 0.0, "loop": false},
-	"slash_up": {"frames": ["upward_0", "upward_1"], "fps": 0.0, "loop": false},
-	"slash_down": {"frames": ["downward_0", "downward_1"], "fps": 0.0, "loop": false},
+	"slash": {"frames": ["emote_4", "point_1", "use_0"], "fps": 0.0, "loop": false},
+	"slash_b": {"frames": ["use_0", "point_1", "emote_4"], "fps": 0.0, "loop": false},
+	"slash_up": {"frames": ["use_0", "point_1", "emote_4"], "fps": 0.0, "loop": false},
+	"slash_down": {"frames": ["emote_4", "point_1", "use_0"], "fps": 0.0, "loop": false},
+	"thrust": {"frames": ["pull_0", "point_1", "point_1"], "fps": 0.0, "loop": false},
+	"spin": {"frames": ["point_1", "idle_13", "point_1", "idle_3"], "fps": 0.0, "loop": false},
 	"bow": {"frames": ["bow_aim_1", "bow_draw_0", "bow_shoot_0"], "fps": 0.0, "loop": false},
+	"block_side": {"frames": ["push_0"], "fps": 1.0, "loop": true},
 	"hurt": {"frames": ["hurt_5", "hurt_6", "hurt_7"], "fps": 10.0, "loop": false},
 	"kneel": {"frames": ["kneel_1", "kneel_2"], "fps": 6.0, "loop": false},
 	"use": {"frames": ["use_0"], "fps": 4.0, "loop": false},

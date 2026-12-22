@@ -374,13 +374,17 @@ lines each one up by his feet, evens out his size from row to row, and writes
   the way you last moved sideways.
 - **Dodge roll (V):** a quick dash; nothing can hit you while you roll. You can
   roll again after 0.7 seconds.
-- **Tools:** hoeing, watering, chopping with the axe, the pickaxe swing for the
-  mallet, the scythe, and the hammer for building.
-- **Weapons:** swords, daggers, axes and the greatsword slash. Swing again
+- **Tools:** hoeing, watering, chopping with the axe, the scythe, and the
+  hammer swing for the mallet and for building.
+- **Weapons:** he swings the weapon you have equipped, held in his hand: the
+  rusty sword, dagger, steel sword, battle axe and greatsword slash through an
+  arc with a light swoosh trail, and the spear thrusts forward. Swing again
   quickly for a back-slash, and a third time for a **spin attack** that hits
-  everything around you. Facing up or down he slashes upward or downward. The
-  spear thrusts and the bow draws and shoots. The sword swooshes are part of the
-  sheet's frames.
+  everything around you. The bow draws and shoots using the sheet's own bow
+  frames.
+- **Shields:** from the side he braces behind your equipped shield, held out
+  in his forward hand; from the front it's on his arm, and from behind it's
+  on his back.
 - **Reactions:** flinching when hit; kneeling to plant seeds; reaching out to
   harvest and to use the shipping bin; opening hidden chests; sitting down to
   rest at the inn or in the hay; cheering when the bandits are driven off.
@@ -394,9 +398,13 @@ ready in `assets/sprites/player/` for when the game has a use for them.
 **Limits of the sheet:**
 - Actions (tools, weapons, reactions) are only drawn from the side, so facing
   up or down he does them side-on, turned to the way you last moved sideways.
-- The weapons drawn in the frames are all swords, so the spear, battle axe and
-  greatsword look like swords when swung (the forge still shows each one).
-- There are no shield frames: the shield is drawn on his arm.
+- The sheet's own sword attacks have a sword drawn in, so weapon swings use
+  his empty-handed poses (reaching back, pointing, reaching forward) with your
+  weapon drawn in his hand and turned through the swing. The hand positions in
+  those frames are in `HANDS` in `tools/slice_player.py`, and each weapon's
+  grip and swing arcs are `GRIPS` and `SWING_ARCS` in `scripts/player.gd`.
+- There are no shield frames: blocking uses his braced pose from the "Push"
+  frames with the shield placed in his hand.
 
 To change which frames an animation uses, edit `ANIMS` in
 `tools/slice_player.py` and run it (needs Pillow, NumPy and SciPy):

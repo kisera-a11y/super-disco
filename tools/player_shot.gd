@@ -16,12 +16,20 @@ var STATES := [
 	["hoe", Vector2.RIGHT, {"swing": "hoe"}], ["water", Vector2.RIGHT, {"swing": "water"}],
 	["axe", Vector2.RIGHT, {"swing": "axe"}], ["mallet", Vector2.RIGHT, {"swing": "mallet"}],
 	["scythe", Vector2.RIGHT, {"swing": "scythe"}], ["hammer", Vector2.RIGHT, {"swing": "hammer"}],
-	["slash", Vector2.RIGHT, {"anim": "slash"}], ["slash 2", Vector2.RIGHT, {"anim": "slash_b"}],
-	["spin", Vector2.RIGHT, {"anim": "spin"}], ["slash up", Vector2.UP, {"anim": "slash_up"}],
-	["slash down", Vector2.DOWN, {"anim": "slash_down"}], ["thrust", Vector2.RIGHT, {"swing": "thrust"}],
+	["rusty sword", Vector2.RIGHT, {"anim": "slash", "weapon": "rusty_sword"}],
+	["dagger", Vector2.RIGHT, {"anim": "slash_b", "weapon": "dagger"}],
+	["steel sword", Vector2.LEFT, {"anim": "slash", "weapon": "steel_sword"}],
+	["battle axe", Vector2.RIGHT, {"anim": "slash", "weapon": "axe"}],
+	["greatsword", Vector2.RIGHT, {"anim": "slash", "weapon": "greatsword"}],
+	["spin", Vector2.RIGHT, {"anim": "spin", "weapon": "steel_sword"}],
+	["slash up", Vector2.UP, {"anim": "slash_up", "weapon": "steel_sword"}],
+	["slash down", Vector2.DOWN, {"anim": "slash_down", "weapon": "steel_sword"}],
+	["spear", Vector2.RIGHT, {"swing": "thrust", "weapon": "spear"}],
 	["bow", Vector2.RIGHT, {"swing": "bow"}],
-	["block", Vector2.RIGHT, {"block": true}], ["block", Vector2.DOWN, {"block": true}],
-	["block", Vector2.UP, {"block": true}],
+	["buckler", Vector2.RIGHT, {"block": true, "shield": "buckler"}],
+	["kite", Vector2.LEFT, {"block": true, "shield": "kite"}],
+	["knight", Vector2.DOWN, {"block": true, "shield": "knight"}],
+	["warden", Vector2.UP, {"block": true, "shield": "warden"}],
 	["hurt", Vector2.RIGHT, {"hurt": true}], ["kneel", Vector2.RIGHT, {"action": "kneel"}],
 	["use", Vector2.RIGHT, {"action": "use"}], ["open", Vector2.RIGHT, {"action": "open"}],
 	["cheer", Vector2.DOWN, {"action": "cheer"}], ["sit", Vector2.DOWN, {"action": "sit"}],
@@ -36,18 +44,19 @@ func _ready() -> void:
 	bg.size = Vector2(960, 640)
 	add_child(bg)
 	var t := float(OS.get_environment("SHOT_T")) if OS.get_environment("SHOT_T") != "" else 0.5
-	Game.shield = "kite" if Game.shield == "" else Game.shield
-	var cols := 9
+	var cols := 10
 	for i in STATES.size():
 		var st: Array = STATES[i]
 		var p: CharacterBody2D = PlayerScript.new()
-		p.position = Vector2(55 + (i % cols) * 105, 95 + int(i / cols) * 150)
+		p.position = Vector2(50 + (i % cols) * 94, 95 + int(i / cols) * 150)
 		add_child(p)
 		p.set_physics_process(false)
 		p.facing = st[1]
 		if st[1].x != 0.0:
 			p.ride_side = st[1].x
 		var cfg: Dictionary = st[2]
+		Game.weapon = cfg.get("weapon", "rusty_sword")
+		Game.shield = cfg.get("shield", "kite")
 		p.running = cfg.get("running", false)
 		p.anim_clock = 0.35
 		if cfg.has("swing"):
@@ -76,6 +85,7 @@ func _ready() -> void:
 		p.anim_clock = 0.35 if not cfg.has("action") else t
 		p._update_sprite(cfg.get("moving", false))
 		p._update_shield()
+		p.queue_redraw()
 		var label := Label.new()
 		label.text = st[0]
 		label.position = p.position + Vector2(-40, 18)

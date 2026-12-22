@@ -81,14 +81,20 @@ ANIMS = {
     "pickaxe": (["pickaxe_0", "pickaxe_2", "pickaxe_3"], 0.0, False),
     "scythe": (["scythe_0", "scythe_1", "scythe_3"], 0.0, False),
     "hammer": (["hammer_0", "hammer_1"], 0.0, False),
-    # Weapons.
-    "slash": (["slash_0", "slash_2", "slash_3"], 0.0, False),
-    "slash_b": (["slash_0", "slash_1"], 0.0, False),
-    "thrust": (["thrust_0", "thrust_3", "thrust_2"], 0.0, False),
-    "spin": (["spin_1", "spin_0", "spin_3"], 0.0, False),
-    "slash_up": (["upward_0", "upward_1"], 0.0, False),
-    "slash_down": (["downward_0", "downward_1"], 0.0, False),
+    # Weapons. The sheet's own sword attacks have a sword drawn in, so melee
+    # swings use empty-handed poses instead and the game puts the equipped
+    # weapon in his hand (see HANDS): wind-up, strike, follow-through.
+    "slash": (["emote_4", "point_1", "use_0"], 0.0, False),
+    "slash_b": (["use_0", "point_1", "emote_4"], 0.0, False),
+    "slash_up": (["use_0", "point_1", "emote_4"], 0.0, False),
+    "slash_down": (["emote_4", "point_1", "use_0"], 0.0, False),
+    "thrust": (["pull_0", "point_1", "point_1"], 0.0, False),
+    # Turning on the spot: side, back, other side, front (the game mirrors the third).
+    "spin": (["point_1", "idle_13", "point_1", "idle_3"], 0.0, False),
+    # Only one bow, so the sheet's bow frames are kept as drawn.
     "bow": (["bow_aim_1", "bow_draw_0", "bow_shoot_0"], 0.0, False),
+    # Shield raised, seen from the side: braced, both hands forward.
+    "block_side": (["push_0"], 1.0, True),
     # Reactions and actions.
     "hurt": (["hurt_5", "hurt_6", "hurt_7"], 10.0, False),
     "kneel": (["kneel_1", "kneel_2"], 6.0, False),
@@ -100,6 +106,13 @@ ANIMS = {
     "ride_still": (["mount_1"], 1.0, True),
     "ride": (["mount_0", "mount_1", "mount_2", "mount_1"], 9.0, True),
     "dismount": (["dismount_0", "dismount_1"], 0.0, False),
+}
+
+
+# Where his hand is in the frames weapons and shields are held in (pixels in
+# the cut frame, facing right).
+HANDS = {
+    "emote_4": (3, 20), "point_1": (35, 30), "use_0": (28, 36), "pull_0": (27, 32), "push_0": (33, 20),
 }
 
 
@@ -214,7 +227,12 @@ def in_rows(boxes):
 def cut(im, d, box):
     x0, y0, x1, y1 = box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2
     m = d[y0:y1, x0:x1] > 45
-    m = ndimage.binary_fill_holes(ndimage.binary_closing(m, np.ones((2, 2))))
+    m = ndimage.binary_closing(m, np.ones((2, 2)))
+    # Fill small gaps inside him, but not big ones (like the space inside a drawn bow).
+    holes, nh = ndimage.label(ndimage.binary_fill_holes(m) & ~m)
+    if nh:
+        hs = ndimage.sum(np.ones_like(holes), holes, range(1, nh + 1))
+        m |= np.isin(holes, [k + 1 for k, v in enumerate(hs) if v < 60])
     lab, n = ndimage.label(m)
     if n > 1:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
@@ -315,6 +333,11 @@ def main():
         g.write("const FRAMES := {\n")
         for k, (ax, ay) in anchors.items():
             g.write(f'\t"{k}": Vector2({ax}, {ay}),\n')
+        g.write("}\n\n")
+        g.write("## Where his hand is in the frames he holds a weapon or shield in (pixels).\n")
+        g.write("const HANDS := {\n")
+        for k, (hx, hy) in HANDS.items():
+            g.write(f'\t"{k}": Vector2({hx}, {hy}),\n')
         g.write("}\n\n")
         g.write("## The animations the game plays: frames, frames per second (0: spread over\n")
         g.write("## the action's length), and whether it loops.\n")
