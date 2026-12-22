@@ -348,14 +348,21 @@ func _ready() -> void:
 	player.hurt_time = 0.0
 	await get_tree().physics_frame
 	check(player.anim == "idle_down", "standing still plays the idle animation")
-	check(player.anim_frame == "front_walk_0" and not player.sprite.flip_h, "facing down shows his front view")
+	check(player.anim_frame == "walk4_0" and not player.sprite.flip_h, "facing down shows his front view")
 	player.ride_side = -1.0
 	Input.action_press("move_down")
 	for i in 8:
 		await get_tree().physics_frame
 	Input.action_release("move_down")
-	check(player.anim == "walk_down" and player.anim_frame.begins_with("front_walk_") and not player.sprite.flip_h,
+	check(player.anim == "walk_down" and player.anim_frame.begins_with("walk4_") and not player.sprite.flip_h,
 		"walking down uses the front-view walk, never mirrored")
+	player.global_position = Vector2(400, 300)
+	Input.action_press("move_up")
+	for i in 8:
+		await get_tree().physics_frame
+	Input.action_release("move_up")
+	check(player.anim == "walk_up" and int(player.anim_frame.substr(6)) in range(8, 16) and not player.sprite.flip_h,
+		"walking up uses the back-view walk from the same sheet, never mirrored")
 	player.ride_side = 1.0
 	player.global_position = Vector2(400, 300)
 	player.facing = Vector2.DOWN

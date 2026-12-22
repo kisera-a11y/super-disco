@@ -348,7 +348,7 @@ func _update_sprite(moving: bool) -> void:
 	# Every frame faces right. Side views turn with you; the rest follow the
 	# way you last moved sideways. The front view faces you and is never mirrored.
 	var left := facing.x < 0.0 if (view() == "side" and not riding()) else ride_side < 0.0
-	if anim_frame.begins_with("front_"):
+	if anim_frame.begins_with("front_") or _faces_you_or_away(anim_frame):
 		left = false
 	sprite.flip_h = left
 	var feet: Vector2 = Frames.FRAMES[anim_frame]
@@ -392,6 +392,12 @@ func _variant(wanted: String, fallback: String) -> String:
 	if not _has_frame.has(wanted):
 		_has_frame[wanted] = ResourceLoader.exists("res://assets/sprites/player/%s.png" % wanted)
 	return wanted if _has_frame[wanted] else fallback
+
+
+## The new-style walk's down and up frames (walk4_0..15) face you or away
+## from you: mirroring them would only swap his headband tail's side.
+func _faces_you_or_away(frame: String) -> bool:
+	return frame.begins_with("walk4_") and int(frame.substr(6)) < 16
 
 
 func frame_texture(name: String) -> Texture2D:

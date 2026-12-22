@@ -29,7 +29,13 @@ FRONT_SHEETS = {
     "front_hoe": ("art/source/player_front_hoe.png", 332),
     "front_shield": ("art/source/player_front_shield.png", 328),
     "front_sword": ("art/source/player_front_sword.png", 276),
+    # Walking in all four directions, one row each: down, up, left, right
+    # (cut as walk4_0..31: down 0-7, up 8-15, left 16-23, right 24-31).
+    "walk4": ("art/source/player_walk_4dir.png", 242),
 }
+# Sheets whose frames are each lined up on their own body and feet (walks),
+# rather than on the sheet's grid (actions, where the swing moves him).
+FRONT_LOOSE = ["front_walk", "walk4"]
 # Standing height in game pixels (the walk is scaled by 46/398).
 FRONT_HEIGHT = 411 * 46 / 398
 OUT = "assets/sprites/player"
@@ -79,15 +85,18 @@ CH_W, CH_H = 50, 72
 ANIMS = {
     # Standing and walking. "down" uses the front-view sheet (front_walk_*),
     # which the game doesn't mirror; the rest face right.
-    "idle_down": (["front_walk_0"], 1.0, True),
-    "idle_side": (["idle_9", "idle_10"], 1.6, True),
-    "idle_up": (["idle_13", "idle_14"], 1.6, True),
-    "walk_side": (["walk_0", "walk_1", "walk_2", "walk_3", "walk_4", "walk_5"], 10.0, True),
-    "walk_down": ([f"front_walk_{i}" for i in range(8)], 10.0, True),
-    "walk_up": (["walk_12", "walk_13", "walk_14", "walk_15", "walk_16", "walk_17"], 10.0, True),
-    "run_side": (["run_0", "run_1", "run_2", "run_3", "run_4", "run_extra_0"], 14.0, True),
-    "run_down": ([f"front_walk_{i}" for i in range(8)], 16.0, True),
-    "run_up": (["walk_12", "walk_13", "walk_14", "walk_15", "walk_16", "walk_17"], 15.0, True),
+    # Standing, walking and running: the four-direction walk sheet in the new
+    # style (down 0-7, up 8-15, right 24-31; the game mirrors right for left).
+    # Running plays the walk faster.
+    "idle_down": (["walk4_0"], 1.0, True),
+    "idle_side": (["walk4_24"], 1.0, True),
+    "idle_up": (["walk4_8"], 1.0, True),
+    "walk_side": ([f"walk4_{i}" for i in range(24, 32)], 10.0, True),
+    "walk_down": ([f"walk4_{i}" for i in range(0, 8)], 10.0, True),
+    "walk_up": ([f"walk4_{i}" for i in range(8, 16)], 10.0, True),
+    "run_side": ([f"walk4_{i}" for i in range(24, 32)], 16.0, True),
+    "run_down": ([f"walk4_{i}" for i in range(0, 8)], 16.0, True),
+    "run_up": ([f"walk4_{i}" for i in range(8, 16)], 16.0, True),
     "roll": (["roll_0", "roll_1", "roll_2", "roll_4"], 0.0, False),
     # Front view (facing down), from the newer front sheets. The sword sheet has
     # its sword drawn in, so the game uses it only for swords (see player.gd),
@@ -328,7 +337,9 @@ def front_frames(im):
     solid = im[..., 3] > 160
     lab, n = ndimage.label(ndimage.binary_dilation(solid, iterations=5))
     slices = ndimage.find_objects(lab)
-    tall = [i for i, sl in enumerate(slices, 1) if sl[0].stop - sl[0].start > im.shape[0] // 4]
+    heights = [sl[0].stop - sl[0].start for sl in slices]
+    tall = [i for i, sl in enumerate(slices, 1) if heights[i - 1] > max(heights) * 0.6]
+    figure_h = float(np.median([heights[i - 1] for i in tall]))
     owner = {i: i for i in tall}
     for i, sl in enumerate(slices, 1):
         if i in owner:
@@ -338,15 +349,23 @@ def front_frames(im):
             t = slices[j - 1]
             return abs(cy - (t[0].start + t[0].stop) / 2) + abs(cx - (t[1].start + t[1].stop) / 2)
         nearest = min(tall, key=dist)
-        if dist(nearest) < im.shape[0] / 3:
+        if dist(nearest) < figure_h * 0.8:
             owner[i] = nearest
     frames = []
     for j in tall:
         mask = solid & np.isin(lab, [i for i, o in owner.items() if o == j])
         ys, xs = np.where(mask)
-        frames.append(((ys.mean() > im.shape[0] / 2) * 1, xs.mean(), mask))
+        frames.append([ys.mean(), xs.mean(), mask])
+    # Rows: a new row starts where the figures' middles jump down.
+    frames.sort(key=lambda f: f[0])
+    row, last = 0, frames[0][0]
+    for f in frames:
+        if f[0] - last > figure_h / 2:
+            row += 1
+        last = f[0]
+        f[0] = row
     frames.sort(key=lambda f: (f[0], f[1]))
-    return [(row, mask) for row, _, mask in frames]
+    return [(r, mask) for r, _, mask in frames]
 
 
 def body_x(mask):
@@ -382,7 +401,7 @@ def cut_front(anchors):
             img = Image.fromarray(part, "RGBA")
             box = img.getbbox()
             img = img.crop(box)
-            if name == "front_walk":
+            if name in FRONT_LOOSE:
                 ax, ay = body_x(m) - box[0], float(img.height)
             else:
                 ax = (i % per_row) * cell + cell / 2 + shift - box[0]
@@ -392,7 +411,7 @@ def cut_front(anchors):
             px = np.asarray(img).copy()
             px[..., 3] = np.where(px[..., 3] > 110, 255, 0)
             Image.fromarray(px, "RGBA").save(f"{OUT}/{name}_{i}.png")
-            anchors[f"{name}_{i}"] = (round(ax * scale, 1), float(h) if name == "front_walk" else round(ay * scale, 1))
+            anchors[f"{name}_{i}"] = (round(ax * scale, 1), float(h) if name in FRONT_LOOSE else round(ay * scale, 1))
         print(f"cut {len(frames)} {name} frames")
 
 

@@ -569,9 +569,12 @@ lines each one up by his feet, evens out his size from row to row, and writes
 `scripts/player_frames.gd`. The game plays:
 
 - **Standing, walking and running** facing down, sideways and up. Hold **C** to
-  run (60% faster). Facing down uses his true front view, an eight-frame walk
-  towards you from its own sheet (`art/source/player_front_walk.png`, cut as
-  `front_walk_0..7`; it's never mirrored). Running down plays the same walk faster.
+  run (60% faster). These use the new-style four-direction walk sheet
+  (`art/source/player_walk_4dir.png`, cut as `walk4_0..31`: down, up, left and
+  right rows of eight). The game uses the right-facing row mirrored for left,
+  and never mirrors the down and up rows. Running plays the walk faster.
+  (`art/source/player_front_walk.png`, the first front walk, is still cut as
+  `front_walk_*`: the other front sheets are scaled to match it.)
 - **Front-view actions:** facing down, the hoe swing, the sword slash and
   holding up the shield also use front-view sheets in the newer style
   (`art/source/player_front_hoe.png`, `player_front_sword.png`,
@@ -580,7 +583,10 @@ lines each one up by his feet, evens out his size from row to row, and writes
   and steel swords use it; other weapons keep the side-on swing facing down.
   The shield sheet draws the Blue Buckler, and `tools/tool_frames.py` repaints
   it in the other shields' colours; it also makes the iron and gold hoe.
-  `art/source/player_front_plan.png` is the planned full front-view set.
+  `art/source/player_front_plan.png` is the planned full front-view set, and
+  `art/source/player_plan_*.png` are the planned full sets in every direction
+  and the equipment chart. They're references for making more sheets, not cut:
+  their figures are too small and sit on labelled panels.
 - **Dodge roll (V):** a quick dash; nothing can hit you while you roll. You can
   roll again after 0.7 seconds.
 - **Tools:** hoeing, watering, chopping with the axe, the scythe, and the

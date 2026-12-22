@@ -6,6 +6,7 @@ extends Node
 ##      [SHOT_FENCES=1 (fence ring with a gate, a stump, and the build preview)] \
 ##      [SHOT_LIVESTOCK=1 (chickens, a chick and horses in the barn/stable)] [SHOT_MENU=livestock] \
 ##      [SHOT_TILL=1 (plots dug around the homestead)] [SHOT_MAP=1 (whole farm, zoomed out)] [SHOT_RIDE=1 (riding a horse, another grazing)] \
+##      [SHOT_WALK=down|up|left|right (walking that way), SHOT_STEPS=frames walked] \
 ##      [SHOT_FISH=wait|bite|reel (fishing at the farm pond)] [SHOT_STONE=1 (stone walls, rocks, mallet swing)] \
 ##      [SHOT_BUILD=1 (farmhouse, barn, stable going up) | 2 (ruined barn, house expanding)] \
 ##      [SHOT_SEASON=spring|summer|fall|winter] [SHOT_TOWN=1 (town square) [SHOT_TALK=lila|ardan (chat, at 10:00) SHOT_FRIEND=points [SHOT_HEART=lila_2 SHOT_PAGE=n]] | map (whole town) | raid (bandits, a wrecked cottage)] \
@@ -411,6 +412,15 @@ func _ready() -> void:
 					f["hp"] = 1
 				bt.act({"type": "skill", "skill": "sweep"})
 				await get_tree().create_timer(9.0).timeout
+	# SHOT_WALK=down|up|left|right: caught mid-stride, walking that way.
+	if OS.get_environment("SHOT_WALK") != "":
+		main.player.tool = 0
+		main.player.swing_time = 0.0
+		main.player.one_shot_time = 0.0
+		Input.action_press("move_" + OS.get_environment("SHOT_WALK"))
+		for i in int(OS.get_environment("SHOT_STEPS")) if OS.get_environment("SHOT_STEPS") != "" else 9:
+			await get_tree().physics_frame
+		print("SHOT_PLAYER_SCREEN ", main.player.get_global_transform_with_canvas().origin)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
