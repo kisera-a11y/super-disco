@@ -98,6 +98,7 @@ var grass_layer: Node2D
 ## The farm's ponds (sprites), for fishing.
 var ponds: Array[Sprite2D] = []
 var pond_image: Image
+var pond_image_for: Texture2D
 
 
 func _ready() -> void:
@@ -520,8 +521,9 @@ func water_spot(p: Vector2) -> String:
 	if location != "outside":
 		return ""
 	for pond in ponds:
-		if pond_image == null:
+		if pond_image == null or pond_image_for != pond.texture:
 			pond_image = pond.texture.get_image()
+			pond_image_for = pond.texture
 		var local := Vector2i((p - pond.position + Vector2(pond_image.get_width() / 2.0, 0)).floor())
 		if local.x >= 0 and local.y >= 0 and local.x < pond_image.get_width() and local.y < pond_image.get_height():
 			return "pond" if Game.is_water_color(pond_image.get_pixelv(local)) else ""
@@ -545,7 +547,8 @@ func _place(sprite_name: String, base: Vector2, scale_factor := 1.0) -> Sprite2D
 	spr.position = base
 	spr.scale = Vector2.ONE * scale_factor
 	# Trees, bushes and flowers change with the seasons.
-	if sprite_name.begins_with("tree_") or sprite_name.begins_with("bush") or sprite_name.begins_with("flower"):
+	if sprite_name.begins_with("tree_") or sprite_name.begins_with("bush") or sprite_name.begins_with("flower") \
+			or sprite_name == "pond":
 		spr.add_to_group("seasonal")
 		spr.set_meta("sprite", sprite_name)
 		spr.texture = Game.season_texture(sprite_name)
@@ -554,7 +557,8 @@ func _place(sprite_name: String, base: Vector2, scale_factor := 1.0) -> Sprite2D
 	return spr
 
 
-## Updates the grass, trees, bushes and flowers for the current season.
+## Updates the grass, trees, bushes, flowers, rocks, fences and ponds for the
+## current season.
 func _apply_season() -> void:
 	for spr in get_tree().get_nodes_in_group("seasonal"):
 		var sprite_name: String = spr.get_meta("sprite")
@@ -562,6 +566,11 @@ func _apply_season() -> void:
 		spr.material = Game.season_material_for(sprite_name)
 	for t in get_tree().get_nodes_in_group("trees"):
 		t.refresh_look()
+	for r in get_tree().get_nodes_in_group("rocks"):
+		r.refresh_look()
+	for f in get_tree().get_nodes_in_group("fences"):
+		f.refresh()
+	pond_image = null
 	grass_tex = Game.season_texture("grass")
 	grass_layer.material = Game.season_material_for("grass")
 	grass_layer.queue_redraw()

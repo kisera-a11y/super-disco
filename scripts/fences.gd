@@ -126,7 +126,7 @@ func _relink_around(cell: Vector2i) -> void:
 
 ## Shows a see-through preview of the piece on `cell` (green: OK, red: can't).
 func show_ghost(cell: Vector2i, item: String) -> void:
-	var tex: Texture2D = {"gate": FenceScript.GATE_CLOSED, "wall": FenceScript.WALL_RAIL}.get(item, FenceScript.RAIL)
+	var tex: Texture2D = Game.season_texture({"gate": "gate_closed", "wall": "wall_rail"}.get(item, "fence_rail"))
 	ghost.texture = tex
 	ghost.offset = Vector2(0, -tex.get_height() / 2.0)
 	ghost.position = Vector2(cell.x * TILE + TILE / 2.0, (cell.y + 1) * TILE - 2)

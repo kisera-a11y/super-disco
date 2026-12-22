@@ -7,16 +7,20 @@ signal broken(fence: Node)
 
 const TILE := 32
 const GATE_LAYER := 8
-const RAIL := preload("res://assets/sprites/fence_rail.png")
-const POST := preload("res://assets/sprites/fence_post.png")
-const GATE_CLOSED := preload("res://assets/sprites/gate_closed.png")
-const GATE_OPEN := preload("res://assets/sprites/gate_open.png")
-const WALL_RAIL := preload("res://assets/sprites/wall_rail.png")
-const WALL_POST := preload("res://assets/sprites/wall_post.png")
-const STONE := Color(0.62, 0.6, 0.68)
-const STONE_DARK := Color(0.3, 0.29, 0.35)
-const RAIL_COLOR := Color(0.5, 0.3, 0.15)
-const RAIL_DARK := Color(0.3, 0.17, 0.08)
+## Colours of the rails and wall joining pieces up and down the screen (drawn,
+## not sprites), matched to each season's fence art: [light, dark].
+const WOOD_COLORS := {
+	"spring": [Color(0.62, 0.4, 0.2), Color(0.32, 0.18, 0.08)],
+	"summer": [Color(0.62, 0.4, 0.2), Color(0.32, 0.18, 0.08)],
+	"fall": [Color(0.72, 0.45, 0.2), Color(0.38, 0.2, 0.08)],
+	"winter": [Color(0.82, 0.86, 0.96), Color(0.42, 0.47, 0.62)],
+}
+const STONE_COLORS := {
+	"spring": [Color(0.72, 0.7, 0.76), Color(0.3, 0.29, 0.35)],
+	"summer": [Color(0.72, 0.7, 0.76), Color(0.3, 0.29, 0.35)],
+	"fall": [Color(0.8, 0.56, 0.3), Color(0.4, 0.24, 0.1)],
+	"winter": [Color(0.86, 0.89, 0.97), Color(0.42, 0.47, 0.62)],
+}
 
 var cell := Vector2i.ZERO
 var kind := "fence"
@@ -60,15 +64,17 @@ func place(at: Vector2i) -> void:
 func refresh() -> void:
 	if not sprite:
 		return
-	var tex: Texture2D
+	var piece: String
 	if kind == "gate":
-		tex = GATE_OPEN if is_open else GATE_CLOSED
+		piece = "gate_open" if is_open else "gate_closed"
 	elif kind == "wall":
-		tex = WALL_RAIL if link_left or link_right else WALL_POST
+		piece = "wall_rail" if link_left or link_right else "wall_post"
 	elif link_left or link_right:
-		tex = RAIL
+		piece = "fence_rail"
 	else:
-		tex = POST
+		piece = "fence_post"
+	# This season's art for the piece.
+	var tex: Texture2D = Game.season_texture(piece)
 	sprite.texture = tex
 	sprite.offset = Vector2(0, -tex.get_height() / 2.0)
 	queue_redraw()
@@ -100,14 +106,15 @@ func _draw() -> void:
 	# Vertical runs: rails up to the fence on the tile above.
 	if link_up and kind == "fence":
 		for x in [-3.0, 3.0]:
-			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), RAIL_DARK, 3.0)
-			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), RAIL_COLOR, 1.5)
+			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), WOOD_COLORS[Game.season()][1], 3.0)
+			draw_line(Vector2(x, -22), Vector2(x, -22 - TILE), WOOD_COLORS[Game.season()][0], 1.5)
 	elif link_up and kind == "wall":
 		# Stone courses up to the wall on the tile above.
-		draw_rect(Rect2(-7, -24 - TILE, 14, TILE + 2), STONE_DARK)
-		draw_rect(Rect2(-5, -24 - TILE, 10, TILE + 2), STONE)
+		var stone: Array = STONE_COLORS[Game.season()]
+		draw_rect(Rect2(-7, -24 - TILE, 14, TILE + 2), stone[1])
+		draw_rect(Rect2(-5, -24 - TILE, 10, TILE + 2), stone[0])
 		for y in range(0, TILE, 8):
-			draw_line(Vector2(-5, -24 - y), Vector2(5, -24 - y), STONE_DARK, 1.0)
+			draw_line(Vector2(-5, -24 - y), Vector2(5, -24 - y), stone[1], 1.0)
 	if hp < max_hp:
 		draw_rect(Rect2(-10, -34, 20, 3), Color(0.1, 0.05, 0.05, 0.8))
 		draw_rect(Rect2(-10, -34, 20.0 * hp / max_hp, 3), Color(0.95, 0.6, 0.2))

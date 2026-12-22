@@ -4,12 +4,6 @@ extends StaticBody2D
 
 signal cleared(rock: Node)
 
-const TEXTURES := {
-	"big": preload("res://assets/sprites/rock_big.png"),
-	"mid": preload("res://assets/sprites/rock_mid.png"),
-	"small": preload("res://assets/sprites/rock_small.png"),
-}
-
 var stage := "big"
 ## Blows taken on the current stage.
 var hits := 0
@@ -33,12 +27,19 @@ func _ready() -> void:
 func set_stage(new_stage: String) -> void:
 	stage = new_stage
 	hits = 0
-	var tex: Texture2D = TEXTURES[stage]
-	sprite.texture = tex
-	sprite.offset = Vector2(0, -tex.get_height() / 2.0 + 1)
-	var w := tex.get_width() - 6.0
+	refresh_look()
+	# Its footprint doesn't change with the season's art.
+	var base: Texture2D = load("res://assets/sprites/rock_%s.png" % stage)
+	var w := base.get_width() - 6.0
 	(shape.shape as RectangleShape2D).size = Vector2(w, 10)
 	shape.position = Vector2(0, -5)
+
+
+## The stage's sprite in this season's art.
+func refresh_look() -> void:
+	var tex: Texture2D = Game.season_texture("rock_" + stage)
+	sprite.texture = tex
+	sprite.offset = Vector2(0, -tex.get_height() / 2.0 + 1)
 
 
 ## One mallet blow. Returns the stone it gave (0 until the stage breaks).

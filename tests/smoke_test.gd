@@ -499,7 +499,7 @@ func _ready() -> void:
 	player.facing = Vector2.DOWN
 	await get_tree().physics_frame
 	check(not player.cast() and player.fish_state == "", "no casting onto dry land")
-	check(main.water_spot(Vector2(150, 530)) == "pond" and main.water_spot(Vector2(250, 530)) == "",
+	check(main.water_spot(Vector2(110, 535)) == "pond" and main.water_spot(Vector2(250, 530)) == "",
 		"the farm pond's water is fishable, the grass beside it isn't")
 	# Stand east of the first pond, facing it.
 	player.global_position = Vector2(205, 530)
@@ -898,7 +898,7 @@ func _ready() -> void:
 	check(fences.place(wcell, "wall") == "" and Game.stone == 3, "a stone wall costs 3 stone (no wood)")
 	fences.place(wcell + Vector2i.RIGHT, "wall")
 	var wall: Node = fences.fences[wcell]
-	check(wall.max_hp == 3 * Game.BUILDABLES["fence"]["hp"] and wall.sprite.texture == wall.WALL_RAIL,
+	check(wall.max_hp == 3 * Game.BUILDABLES["fence"]["hp"] and wall.sprite.texture == Game.season_texture("wall_rail"),
 		"walls are three times as tough as fences and join up")
 	player.global_position = farm.cell_center(wcell) + Vector2(0, -26)
 	player.facing = Vector2.DOWN
@@ -1271,9 +1271,20 @@ func _ready() -> void:
 	check(not farm.has_crop(sc) and farm.tiles.has(sc), "summer-only tomatoes wither when fall comes (soil stays tilled)")
 	check(farm.has_crop(sc2), "corn (summer and fall) keeps growing")
 	var any_tree = get_tree().get_nodes_in_group("trees").filter(func(t): return t.stage == "tree")[0]
-	check(any_tree.sprite.material == Game.season_material and main.grass_layer.material == Game.season_material
-		and Game.season_material.get_shader_parameter("tint") == Game.SEASON_LOOK["fall"]["tint"],
-		"the land takes on fall colours (stand-in shader until there's seasonal art)")
+	var fall_tree: String = any_tree.tree_sprite
+	check(any_tree.sprite.material == null and main.grass_tex.resource_path.ends_with("seasons/fall/grass.png")
+		and (any_tree.sprite.texture.resource_path.contains("seasons/fall/")
+			or not ResourceLoader.exists("res://assets/sprites/seasons/fall/%s.png" % fall_tree)),
+		"the land changes to its fall art: autumn grass and trees")
+	var a_rock = get_tree().get_nodes_in_group("rocks")[0]
+	check(a_rock.sprite.texture.resource_path.contains("seasons/fall/"), "rocks get their fall art")
+	check(main.ponds[0].texture.resource_path.ends_with("seasons/fall/pond.png"), "so do the ponds")
+	Game.day = 3 * 28 + 1
+	main._apply_season()
+	check(Game.season() == "winter" and main.grass_tex.resource_path.ends_with("seasons/winter/grass.png")
+		and main.ponds[0].texture.resource_path.ends_with("seasons/winter/pond.png"), "winter: snow on the ground and an icy pond")
+	Game.day = 57
+	main._apply_season()
 	Game.day = 1
 
 	# Townsfolk: where they are through the day.

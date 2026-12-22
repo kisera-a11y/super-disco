@@ -219,7 +219,14 @@ The year runs **spring, summer, fall, winter**, 28 days each (day 113 starts Yea
 - **Planting:** each crop can only be planted in its seasons (see the table above). The game tells you when a seed is out of season.
 - **Season change:** on the first morning of a new season, crops that can't grow in it wither. The soil stays tilled, ready for the new season's seeds. Crops that grow in both seasons (corn from summer into fall, for example) carry on.
 - **Winter:** nothing grows, and the seed shop has nothing to sell. A good time for chopping wood, breaking rocks, building, and looking after animals.
-- **Seasonal art:** for now the grass, trees, bushes and flowers get a stand-in look from a shader (`shaders/season.gdshader`, settings in `SEASON_LOOK` in `scripts/game_state.gd`): golden in summer, orange in fall, pale and snowy in winter. To use real art, put it in `assets/sprites/seasons/<season>/` with the same file name as the normal sprite (for example `assets/sprites/seasons/winter/tree_round.png`). The game picks it up automatically and drops the stand-in look for that sprite. See `assets/sprites/seasons/README.md` for the list of sprites that change.
+- **Seasonal art:** each season has its own art, cut from `art/source/seasons_sheet.png` by `tools/slice_seasons.py`:
+  - **Ground:** green grass in spring and summer, fallen leaves in fall, snow in winter.
+  - **Trees:** pink blossom in spring, green in summer, orange in fall, snow-covered in winter; the pines get snow in winter.
+  - **Bushes and flowering bushes**, **rocks** and **stumps**.
+  - **Fences, gates and stone walls**: weathered wood and mossy stone, autumn wood, and snow-capped in winter.
+  - **The farm ponds**: lily pads in spring, an icy pond in winter (you can still fish through the ice).
+
+  The cut-outs live in `assets/sprites/seasons/<season>/`, scaled to the size the game already used for each sprite. Anything without seasonal art (the flower patches, the pines outside winter, summer's smaller rocks) keeps the stand-in tint from `shaders/season.gdshader`. To change a piece, edit its box in `tools/slice_seasons.py` and run it.
 
 ## Wood, fences and gates
 
@@ -491,6 +498,7 @@ art/source/             original art sheets (farm_sheet_* have real transparency
 tools/slice_sprites.py  regenerates assets/sprites from art/source
 tools/slice_player.py   cuts the farmer's frames from art/source/player_sheet.png
 tools/make_fish_sprites.py  placeholder fish sprites and the rod icon
+tools/slice_seasons.py  cuts the four-season art from art/source/seasons_sheet.png
 tools/screenshot.tscn   renders a staged screenshot (needs a display)
 tools/title_shot.tscn   renders the title screen (needs a display)
 tests/smoke_test.tscn   headless logic test
