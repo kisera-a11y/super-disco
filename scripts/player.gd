@@ -339,7 +339,7 @@ func _update_sprite(moving: bool) -> void:
 	else:
 		i = mini(int(_action_progress(anim) * frames.size()), frames.size() - 1)
 	anim_frame = frames[i]
-	var tex := frame_texture(anim_frame)
+	var tex := frame_texture(_upgraded_frame(anim_frame))
 	sprite.texture = tex
 	# Every frame faces right. Side views turn with you; the rest follow the
 	# way you last moved sideways.
@@ -358,6 +358,26 @@ func _update_sprite(moving: bool) -> void:
 			h.x = tex.get_width() - h.x
 		hand_pos = sprite.position + h
 	_update_weapon()
+
+
+## Which upgradable tool each farm-tool swing uses (Game.tool_levels key).
+## Whether an upgraded copy of a frame exists (looked up once each).
+var _has_frame := {}
+const SWING_TOOLS := {"hoe": "hoe", "water": "can", "axe": "axe", "mallet": "mallet", "scythe": "scythe"}
+
+
+## The frame to show for this frame name: while swinging an upgraded tool,
+## its iron or gold copy (made by tools/tool_frames.py), if there is one.
+func _upgraded_frame(name: String) -> String:
+	if swing_time <= 0.0 or not SWING_TOOLS.has(swing_kind):
+		return name
+	var level := Game.tool_level(SWING_TOOLS[swing_kind])
+	if level == 0:
+		return name
+	var upgraded: String = name + ["", "_iron", "_gold"][level]
+	if not _has_frame.has(upgraded):
+		_has_frame[upgraded] = ResourceLoader.exists("res://assets/sprites/player/%s.png" % upgraded)
+	return upgraded if _has_frame[upgraded] else name
 
 
 func frame_texture(name: String) -> Texture2D:

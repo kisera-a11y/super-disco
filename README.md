@@ -396,6 +396,10 @@ Ronan upgrades your farm tools on the forge's **Tools** tab: basic, then **Iron*
 - **The hoe** skips anything it can't till (roads, fences, rocks) and tills the rest.
 - **The scythe** gathers every ripe crop in its area, but only ever cuts down a young crop on the tile straight ahead, so a wide swing can't wipe out a row by accident.
 - **Axe and mallet** upgrades hit harder, so stumps and rocks also take fewer blows; they also still take down fences and walls in one swing.
+- **In his hands:** he swings the upgraded tool, with its head in iron blue or gold (the build hammer stays as it is). `tools/tool_frames.py` makes these copies of the tool frames by recolouring just the tool's metal; `tools/slice_player.py` runs it after cutting the frames.
+
+  ![Each tool at basic, iron and gold, mid-swing](docs/tool_swings.png)
+
 - **Icons:** the iron and gold watering cans, the iron axe and mallet, and both scythes are from the seasons sheet; the others are the basic icon recoloured (`tools/slice_seasons.py`).
 
 ## Weapons
@@ -532,6 +536,7 @@ art/source/             original art sheets (farm_sheet_* have real transparency
 tools/slice_sprites.py  regenerates assets/sprites from art/source
 tools/slice_player.py   cuts the farmer's frames from art/source/player_sheet.png
 tools/make_fish_sprites.py  placeholder fish sprites and the rod icon
+tools/tool_frames.py  iron and gold copies of the farmer's tool frames
 tools/slice_seasons.py  cuts the four-season art from art/source/seasons_sheet.png
 tools/screenshot.tscn   renders a staged screenshot (needs a display)
 tools/title_shot.tscn   renders the title screen (needs a display)

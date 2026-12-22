@@ -362,3 +362,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Iron and gold copies of the tool frames (for upgraded tools).
+    import tool_frames
+    tool_frames.main()

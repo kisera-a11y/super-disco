@@ -1,7 +1,8 @@
 extends Node2D
 ## Renders the farmer in every animation he has, in a grid, for checking the
 ## character sheet's frames in the game (and for the README).
-## Run: SHOT_OUT=out.png [SHOT_T=0.5 (how far through actions)] \
+## Run: SHOT_OUT=out.png [SHOT_T=0.5 (how far through actions)] [SHOT_TOOLS=1 (each
+##      farm tool at basic, iron and gold)] \
 ##      godot --path . res://tools/player_shot.tscn
 
 const PlayerScript := preload("res://scripts/player.gd")
@@ -45,16 +46,26 @@ func _ready() -> void:
 	add_child(bg)
 	var t := float(OS.get_environment("SHOT_T")) if OS.get_environment("SHOT_T") != "" else 0.5
 	var cols := 10
-	for i in STATES.size():
-		var st: Array = STATES[i]
+	var states: Array = STATES
+	if OS.get_environment("SHOT_TOOLS") != "":
+		cols = 5
+		states = []
+		for level in 3:
+			for tool in [["hoe", "hoe"], ["water", "can"], ["axe", "axe"], ["mallet", "mallet"], ["scythe", "scythe"]]:
+				var label: String = Game.tool_name(tool[1], level)
+				states.append([label, Vector2.RIGHT, {"swing": tool[0], "tool": tool[1], "level": level}])
+	for i in states.size():
+		var st: Array = states[i]
 		var p: CharacterBody2D = PlayerScript.new()
-		p.position = Vector2(50 + (i % cols) * 94, 95 + int(i / cols) * 150)
+		p.position = Vector2(50 + (i % cols) * (94 if cols == 10 else 120), 95 + int(i / cols) * (150 if cols == 10 else 80))
 		add_child(p)
 		p.set_physics_process(false)
 		p.facing = st[1]
 		if st[1].x != 0.0:
 			p.ride_side = st[1].x
 		var cfg: Dictionary = st[2]
+		if cfg.has("tool"):
+			Game.tool_levels[cfg["tool"]] = cfg["level"]
 		Game.weapon = cfg.get("weapon", "rusty_sword")
 		Game.shield = cfg.get("shield", "kite")
 		p.running = cfg.get("running", false)

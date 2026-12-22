@@ -580,6 +580,30 @@ func _ready() -> void:
 	a_tree.set_stage("tree")
 	a_boulder.set_stage("big")
 	Game.produce["turnip"] = turnips_before
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player.tool = player.Tool.AXE
+	player.use_tool()
+	player.anim_clock = 0.0
+	player._update_sprite(false)
+	check(player.sprite.texture.resource_path.ends_with("_gold.png") and player.anim == "axe",
+		"he swings the gold axe in his hands (%s)" % player.sprite.texture.resource_path.get_file())
+	Game.tool_levels["axe"] = 1
+	player._update_sprite(false)
+	check(player.sprite.texture.resource_path.ends_with("_iron.png"), "and the iron one when it's iron")
+	Game.tool_levels["axe"] = 0
+	player._update_sprite(false)
+	check(not player.sprite.texture.resource_path.contains("_iron") and not player.sprite.texture.resource_path.contains("_gold"),
+		"the basic axe looks as before")
+	Game.tool_levels["axe"] = 2
+	player.tool = player.Tool.BUILD
+	player.swing_time = 0.0
+	player.action_cooldown = 0.0
+	player._start_swing("hammer", 0.3)
+	player._update_sprite(false)
+	check(player.anim == "hammer" and not player.sprite.texture.resource_path.contains("_gold"),
+		"the build hammer isn't changed by mallet upgrades")
+	player.swing_time = 0.0
 	var saved_levels: Dictionary = Game.export_state()["tool_levels"]
 	check(saved_levels["axe"] == 2 and saved_levels["can"] == 1, "tool levels are saved")
 	main.hud._update_hotbar()
