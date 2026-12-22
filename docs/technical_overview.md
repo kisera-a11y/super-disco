@@ -1,0 +1,138 @@
+# Super Disco Farm: technical overview
+
+A snapshot of how the project is built, for planning design, art and
+development. Written on 2026-12-22, at commit `7ca679a` on branch
+`claude/dreamy-franklin-uzcxcf` of `kisera-a11y/super-disco`. The code is about
+10,500 lines of GDScript, and 484 automated checks pass.
+
+The most important point for planning the art is in section 10: **the game has
+no single pixel scale yet.** That should be settled before more assets are made.
+
+## 1. Godot version
+- **Godot 4.3 stable**, using the **GL Compatibility** renderer (OpenGL 3 / WebGL 2), so it can also run in a web browser.
+- The only plugin-like piece is one autoload, `Game` (`scripts/game_state.gd`). There are no add-ons, and it's all GDScript (no C#).
+
+## 2. Resolution and viewport
+- **Viewport:** 960×640 (3:2), with stretch mode `canvas_items`, so it scales to fit the window.
+- **Filtering:** nearest-neighbour by default, which keeps pixel art crisp.
+- **Camera:** a Camera2D with no zoom (1:1). Outdoors it follows the player and stops at the edges of each map. Indoors it's fixed.
+- **HUD:** a top bar 28 px tall and a hotbar 62 px tall, both drawn over the play area.
+
+## 3. Tile size
+- **Logic grid: 32×32 px** (`TILE := 32`). Tilling, watering, crops, fences and building footprints all snap to it.
+- **The farm map is 60×40 tiles** (1920×1280 px).
+- **No TileMap is used.** Grass is one repeating texture, dirt roads are drawn as rectangles, and objects are individual sprites.
+- **The town uses a 12 px grid,** but only for walking and pathfinding (details in section 7).
+
+## 4. Character sprite sizes (game pixels, drawn at 1×)
+| Sprite | Size |
+| --- | --- |
+| Farmer frames | about 27–48 × 46–52 (typically 32×47). Every frame faces right; left is a mirror. |
+| Townsfolk (Lila, Tessa, Ronan, Ardan) | about 30×50 |
+| Bandits / Shade | 38×48 |
+| Cow / horse | 42×32 / 58×48 |
+| Portraits (dialogue, battle) | about 131–151 × 150 |
+| Battle foes | 26–38 px source art, shown 3–3.4× larger on the battle screen |
+
+## 5. Player movement and animation
+- **Physics:** the player is a `CharacterBody2D` moving freely in 8 directions with `move_and_slide`, not tile-locked. Walking speed is 140 px/s.
+  - Running is ×1.6, riding a horse ×2, and holding the shield up ×0.5.
+  - The dodge roll lasts 0.35 s with a 0.7 s cooldown.
+  - Knockback is added to the velocity.
+- **Animation:** there's no AnimatedSprite or AnimationPlayer. A single `Sprite2D` has its texture swapped from a data table.
+  - `tools/slice_player.py` cuts `art/source/player_sheet.png` into 269 PNGs in `assets/sprites/player/`.
+  - It also generates `scripts/player_frames.gd`. That file has `FRAMES` (each frame with its foot anchor point) and `ANIMS` (each animation's frame list, frames per second and looping).
+  - Example animations: `idle_down`, `walk_side`, `run_up`, `hoe`, `slash`, `bow`, `fish_bite`.
+- **Weapons and shields:** they're separate sprites positioned at a hand point stored for each frame. Iron and gold tool swings use recoloured copies of the frames, made by `tools/tool_frames.py`.
+- **Known gaps:**
+  - No true front-facing walk; facing down uses the three-quarter view.
+  - Tool and weapon actions are drawn only from the side.
+  - No shield-holding frames.
+  - Only one horse colour.
+
+## 6. Farming tiles and seasons
+- **Farm data:** `farm.gd` keeps a dictionary keyed by grid cell: `{tilled, watered, crop, age}`. It draws soil and crops itself in `_draw()`, using `soil_dry`/`soil_wet` (32×32) and `crop_<name>_<0-4>`.
+- **Where you can till:** anywhere inside `HOMESTEAD` except roads, fences and buildings. The mallet flattens soil back to grass.
+- **Each night:** watered crops grow one stage and the watering resets. Crop data (days to grow, seasons, prices) is in `Game.CROPS`.
+- **Calendar:** four seasons of 28 days. When a season changes, crops that can't grow in it wither.
+- **Seasonal art:** `Game.season_texture(name)` looks for `assets/sprites/seasons/<season>/<name>.png` first, then falls back to the base sprite.
+  - Sprites marked as seasonal have their texture swapped when the season changes.
+  - Sprites without seasonal art get a stand-in look from `shaders/season.gdshader` (tint, faded colour, snow).
+  - This means new seasonal art can be added just by dropping in files with matching names.
+
+## 7. The town
+- **Map:** the town is one **painted map**, built from `art/source/town_concept.png` (a 1536×840 concept painting) and scaled ×1.5 to a 2304×1260 ground image (`assets/maps/town_map.png`).
+- **Walking:** `assets/maps/town_walk.png` (192×105, one pixel per 12 px cell) marks where you can walk. Walls are built from it, and an `AStarGrid2D` lets townsfolk and bandits find their way around.
+- **Generated layout:** `tools/build_town.py` holds every town coordinate (doors, stalls, chests, canopies, raid entry points). It writes `scripts/town_layout.gd` and the building cut-outs (`townmap_*.png`), so buildings can be shown wrecked.
+- **Where maps sit:** everything is in one scene at different positions. The town is at (0, 1700), the wilds at (2600, 1700), and the interiors from x = 2000. Walking off a map edge teleports you between them.
+- **Interiors:** room art cut from `town_sheet.png`, shown at about 3× scale, with collision boxes set by hand.
+- **Swapping in new art:** separate tiles or buildings can replace parts of the painting one at a time.
+
+## 8. Combat
+**What works now:**
+- **On the farm:** real-time combat. Weapon arcs, the bow, the shield, the roll, a 3-hit combo, knockback, and thieves stealing crops and breaking fences.
+- **In the wilds and during town raids:** turn-based JRPG battles (`battle.gd`, with data in `battle_data.gd`).
+  - **Starting:** touching a foe starts a battle. Hitting it first gives you a free round; being caught from behind gives the foes one.
+  - **Commands:** Attack, Skill, Item, Defend and Run. Turns go in order of speed, and each weapon gives a skill.
+  - **Items:** food from the farm heals.
+  - **Progress:** experience and levels (up to 30); gear adds stats.
+  - **Losing:** game over, then load your last save.
+  - **Party:** the system supports up to three members. Comrades are added with the story effect `"join"`.
+
+**Still to do:**
+- Story-triggered or boss battles, including fights you can't run from.
+- Real comrades with their own data and portraits.
+- Battle art: foe sprites (the current ones are stand-ins) and backdrops (currently a blurred screenshot).
+- Status effects, MP-style magic and enemy variety.
+- Balancing.
+- Sound and music, which the game doesn't have anywhere yet.
+- Gating the wilds behind the story.
+
+## 9. Folders and naming
+```
+scenes/        main.tscn (game), title.tscn (start scene); everything else is built in code
+scripts/       one script per system (main, player, farm, town, battle, story, save_system...)
+               *_data.gd = editable data (story, townsfolk, battle); *_layout.gd / player_frames.gd = generated
+assets/sprites/<name>.png        flat folder, lowercase_snake_case
+assets/sprites/player/<anim>_<n>[_iron|_gold].png
+assets/sprites/seasons/<season>/<same name as base sprite>.png
+assets/sprites/foes/<foe_id>.png
+assets/maps/   town_map.png, town_walk.png
+art/source/    original sheets; never loaded by the game, only cut up by the tools
+tools/         Python slicers/generators + Godot screenshot scenes
+tests/         smoke_test.tscn (headless, 484 checks)
+docs/          screenshots used by README.md, and this overview
+```
+Name prefixes: `crop_<crop>_<stage>`, `npc_<id>_<down|up|side|walk>`, `portrait_<id>`, `interior_<room>`, `tool_<tool>[_iron|_gold]`, `weapon_<id>`, `shield_<id>`, `seeds_<crop>`, `produce_<item>`, `fish_<id>`, `animal_<kind>`, `townmap_<building>`.
+
+Sprites are referenced by file path, either directly or through a data table. A new asset therefore needs to use the expected name, or the table needs a one-line change.
+
+## 10. Limitations and decisions to know about
+1. **Mixed pixel scales: the most important point for art.**
+   - **The mix now:** the characters and farm objects are about 1:1, the town painting is ×1.5, and the interiors are about ×3.
+   - **Effect:** pixel sizes vary between areas, and the town and interiors look softer than the characters.
+   - **Proposed standard for new art:** 32×32 tiles, characters about 32×48, everything drawn at 1:1. Square tiles can be swapped in a bit at a time.
+2. **The world is built in code, not in the editor.** There's no TileMap, and the scene files hold almost nothing. Layouts live in code and Python tools, so a level designer can't place things in the Godot editor yet.
+   - Moving to TileMapLayer and per-area scenes would be a sizeable refactor, but worth doing before building many more areas.
+3. **One large scene.** The farm, town, wilds and every interior are loaded all at once, and `main.gd` is 1,577 lines. That's fine at this size, but it should be split into a scene per area before the map grows much more.
+4. **State storage.**
+   - All game state lives in the `Game` autoload, and saving copies its variables.
+   - Saves are Godot binary variant files (`store_var`) in `user://saves`, with 3 slots, not JSON. If the save format changes, older saves will need converting.
+5. **Art made by scripts.** Sprites are cut from AI-style sheets at hard-coded pixel boxes. Regenerating a sheet means updating its cutting boxes. Several stand-ins are drawn by scripts (fish, foes, the recoloured tool tiers).
+6. **Input.** Keyboard, Xbox, PlayStation and Switch controllers are supported, plus the mouse in the inventory and battles. The other menus have no mouse support yet.
+7. **No audio** of any kind.
+8. **Font.** The default font is missing some symbols (✕○□△ and most arrows), so on-screen hints use words instead.
+9. **Testing.** Logic is covered by one headless smoke test. Visuals are checked through staged screenshots, and none of it has been played with a keyboard or controller.
+
+## Next milestone
+**Lock the art spec and move the world to editor-built areas, before producing more content.** In order:
+1. **Set the art standard:** tile size, character size and the 1:1 scale.
+2. **Convert the farm to a `TileMapLayer`** with a terrain set, and give each area (farm, town, wilds, interiors) its own scene that loads when you travel there.
+3. **Add the first story-driven adventure slice:**
+   - a story beat that opens the wilds;
+   - a boss battle you can't run from;
+   - the first comrade joining your party;
+   - real art for the foes and battle backdrops.
+
+Step 3 is what turns the systems built so far into the story planned for the
+game. Steps 1 and 2 stop new art and areas from having to be redone later.
