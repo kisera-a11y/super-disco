@@ -26,9 +26,10 @@ The game opens on the title screen.
 
 ![Title screen](docs/title.png)
 
-- **Title screen:** **Continue** loads your most recent save, **New game** starts a fresh farm in one of three save slots, **Load game** picks a save, and **Quit** closes the game. Continue and Load are greyed out until there's a save.
+- **Title screen:** **Continue** loads your most recent save, **New game** starts a fresh farm in one of three save slots, **Load game** picks a save, **Delete save** removes one, and **Quit** closes the game. Continue, Load and Delete are greyed out until there's a save.
 - **Saving:** the game saves itself into your slot every time you **sleep in your bed**. You can also save any time from the **pause menu** (Esc or P), into any slot; saving over a different slot asks first. You can't save while thieves or bandits are about.
-- **Pause menu:** Esc or P pauses the game: Resume, Save game, Load game, or Quit to title (anything unsaved is lost).
+- **Pause menu:** Esc or P pauses the game: Resume, Save game, Load game, Delete a save, or Quit to title (anything unsaved is lost).
+- **Deleting:** pick a slot from Delete save (title screen) or Delete a save (pause menu). It always asks first, with "No, keep it" selected. Deleting the slot you're playing removes the file but not your game: it's saved there again the next time you sleep or save.
 - **What's saved:** everything: the date and time, where you are (and the horse you're riding), money, tools, seeds, your basket, wood and stone, weapons and shields, animals, tilled soil and crops, fences and walls, buildings (damage, wrecks and half-finished work included), trees and rocks, friendship, heart events and story progress, and any raid set for tonight.
 - **Where:** save files are in Godot's user data folder, under `saves/slot_1.save` to `slot_3.save` (on Windows `%APPDATA%\Godot\app_userdata\Super Disco Farm`, on Linux `~/.local/share/godot/app_userdata/Super Disco Farm`, on macOS `~/Library/Application Support/Godot/app_userdata/Super Disco Farm`). They can't contain code, so a save file from someone else is safe to load.
 

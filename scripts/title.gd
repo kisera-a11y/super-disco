@@ -101,20 +101,42 @@ func main_page() -> void:
 		{"label": cont, "action": load_slot.bind(latest), "disabled": latest == 0},
 		{"label": "New game", "action": slots_page.bind("new")},
 		{"label": "Load game", "action": slots_page.bind("load"), "disabled": latest == 0},
+		{"label": "Delete save", "action": slots_page.bind("delete"), "disabled": latest == 0},
 		{"label": "Quit", "action": func(): get_tree().quit()},
 	]})
 
 
-func slots_page(mode: String) -> void:
+## mode: "new", "load" or "delete". `text` replaces the usual instructions.
+func slots_page(mode: String, text := "") -> void:
 	var opts: Array = []
+	var actions := {"new": new_game, "load": load_slot, "delete": confirm_delete}
 	for slot in range(1, SaveSystem.SLOTS + 1):
 		var empty := not SaveSystem.exists(slot)
-		opts.append({"label": SaveSystem.describe(slot), "disabled": mode == "load" and empty,
-			"action": (new_game if mode == "new" else load_slot).bind(slot)})
+		opts.append({"label": SaveSystem.describe(slot), "disabled": mode != "new" and empty,
+			"action": actions[mode].bind(slot)})
 	opts.append({"label": "Back", "action": main_page})
-	menu.show_menu({"title": "New game" if mode == "new" else "Load game",
-		"text": "Choose a slot for your new farm." if mode == "new" else "Choose a save to load.",
+	var titles := {"new": "New game", "load": "Load game", "delete": "Delete save"}
+	var texts := {"new": "Choose a slot for your new farm.", "load": "Choose a save to load.",
+		"delete": "Choose a save to delete."}
+	menu.show_menu({"title": titles[mode], "text": text if text != "" else texts[mode],
 		"back": main_page, "options": opts})
+
+
+func confirm_delete(slot: int) -> void:
+	menu.show_menu({"title": "Delete this save?",
+		"text": "%s will be gone for good. This can't be undone." % SaveSystem.describe(slot),
+		"back": slots_page.bind("delete"), "options": [
+			{"label": "No, keep it", "action": slots_page.bind("delete")},
+			{"label": "Yes, delete it", "action": delete_slot.bind(slot)},
+		]})
+
+
+func delete_slot(slot: int) -> void:
+	SaveSystem.delete(slot)
+	if SaveSystem.latest_slot() == 0:
+		main_page()
+	else:
+		slots_page("delete", "Slot %d deleted." % slot)
 
 
 func new_game(slot: int) -> void:

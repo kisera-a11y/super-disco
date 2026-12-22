@@ -1382,7 +1382,26 @@ func _ready() -> void:
 	title.slots_page("load")
 	check(title.menu.options[0].get("disabled", false) and not title.menu.options[1].get("disabled", false),
 		"empty slots can't be loaded")
+	title.main_page()
+	title.menu.choose_label("Delete save")
+	title.menu.choose_label("Slot 2")
+	check(title.menu.title_label.text == "Delete this save?" and saves.exists(2), "deleting asks first")
+	title.menu.choose_label("No")
+	check(saves.exists(2), "saying no keeps the save")
+	title.menu.choose_label("Slot 2")
+	title.menu.choose_label("Yes")
+	check(not saves.exists(2) and saves.latest_slot() == 0 and title.menu.options[0].get("disabled", false),
+		"deleting the last save takes you back, with Continue greyed out")
 	title.queue_free()
+	saves.save_game(loaded, 3)
+	pause.open()
+	pause.menu.choose_label("Delete a save")
+	check(pause.menu.options[0].get("disabled", false) and not pause.menu.options[2].get("disabled", false),
+		"the pause menu's delete list skips empty slots")
+	pause.menu.choose_label("Slot 3")
+	pause.menu.choose_label("Yes")
+	check(not saves.exists(3) and "deleted" in pause.menu.text_label.text, "deleting from the pause menu")
+	pause.close()
 	for slot in range(1, saves.SLOTS + 1):
 		saves.delete(slot)
 

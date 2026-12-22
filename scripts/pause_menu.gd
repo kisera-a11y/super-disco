@@ -42,24 +42,44 @@ func _main_page(text := "") -> void:
 			{"label": "Resume", "action": close},
 			{"label": "Save game", "action": _slots_page.bind("save")},
 			{"label": "Load game", "action": _slots_page.bind("load")},
+			{"label": "Delete a save", "action": _slots_page.bind("delete")},
 			{"label": "Quit to title", "action": _confirm_quit},
 		]})
 
 
-func _slots_page(mode: String) -> void:
+## mode: "save", "load" or "delete". `text` replaces the usual instructions.
+func _slots_page(mode: String, text := "") -> void:
 	var opts: Array = []
+	var actions := {"save": _save_to, "load": _load_from, "delete": _confirm_delete}
 	for slot in range(1, SaveSystem.SLOTS + 1):
 		var label := SaveSystem.describe(slot)
 		if slot == Game.current_slot:
 			label += "  *"
 		var empty := not SaveSystem.exists(slot)
-		opts.append({"label": label, "disabled": mode == "load" and empty,
-			"action": (_save_to if mode == "save" else _load_from).bind(slot)})
+		opts.append({"label": label, "disabled": mode != "save" and empty, "action": actions[mode].bind(slot)})
 	opts.append({"label": "Back", "action": _main_page})
-	var text := "Choose a slot to save in. (* = the slot you're playing)" if mode == "save" \
-		else "Choose a save to load. Unsaved progress will be lost."
-	menu.show_menu({"title": "Save game" if mode == "save" else "Load game", "text": text,
+	var titles := {"save": "Save game", "load": "Load game", "delete": "Delete a save"}
+	var texts := {"save": "Choose a slot to save in. (* = the slot you're playing)",
+		"load": "Choose a save to load. Unsaved progress will be lost.",
+		"delete": "Choose a save to delete. (* = the slot you're playing)"}
+	menu.show_menu({"title": titles[mode], "text": text if text != "" else texts[mode],
 		"back": _main_page, "options": opts})
+
+
+func _confirm_delete(slot: int) -> void:
+	var text := "%s will be gone for good." % SaveSystem.describe(slot)
+	if slot == Game.current_slot:
+		text = "This is the farm you're playing. Its save goes, but you keep playing; it's saved again when you sleep."
+	menu.show_menu({"title": "Delete slot %d?" % slot, "text": text,
+		"back": _slots_page.bind("delete"), "options": [
+			{"label": "No, keep it", "action": _slots_page.bind("delete")},
+			{"label": "Yes, delete it", "action": _delete.bind(slot)},
+		]})
+
+
+func _delete(slot: int) -> void:
+	SaveSystem.delete(slot)
+	_slots_page("delete", "Slot %d deleted." % slot)
 
 
 func _save_to(slot: int) -> void:
