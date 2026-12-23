@@ -66,6 +66,21 @@ func _ready() -> void:
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
 	cam.make_current()
+	if OS.get_environment("ENV_PLAIN") != "":
+		# A plain lawn: the base grass alone, nothing on it, to judge repetition.
+		ground.queue_free()
+		ground = GroundLayers.new()
+		ground.batch = "spring"
+		add_child(ground)
+		move_child(ground, 0)
+		var lawn: Array[String] = []
+		for y in MAP.size():
+			lawn.append(".".repeat(MAP[0].length()))
+		ground.build(lawn)
+		ground.decor.visible = false
+		for n in get_children():
+			if n != ground and n is Node2D and not n is Camera2D:
+				n.visible = false
 	var zoom := OS.get_environment("ENV_ZOOM")
 	if zoom != "":
 		var z := zoom.split(",")

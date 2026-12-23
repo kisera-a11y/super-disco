@@ -1,0 +1,1 @@
+Revision 4 candidate. 32x32 tiles, four variants. Blend alpha masks retained from Revision 3: TL=1 TR=2 BL=4 BR=8, columns 0-15, rows variants. Source artwork resampled with periodic overlap and textured shared edges. Preview is assembled from these files. Godot validation pending. No soil changes.

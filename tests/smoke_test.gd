@@ -2503,6 +2503,92 @@ func _ready() -> void:
 	check(col0_empty and corners_ok, "all 16 dirt shapes are in the documented order (column 0 empty, corners match their bits)")
 	check(sides_bad == 0, "every dirt shape meets every compatible neighbour exactly, sideways and up-down (%d stray pixels)" % sides_bad)
 	check(fill_ok, "the all-dirt shape matches the plain dirt sheet, so filled paths have no seams")
+
+	# --- Tile quality: no visible grid, real variations, clean transitions ----
+	# Detail = the average colour change between neighbouring pixels. A tile
+	# whose edges are smoothed (Revision 3) reads as a grid even when it joins
+	# without a seam, so edge detail must be 85-115% of the tile's interior,
+	# and the band across every join at least 70% of it.
+	for q_nm in ["ground_maintained", "ground_dirt"]:
+		var q_img: Image = sp[q_nm]
+		var q_edge_sum := 0.0
+		var q_core_sum := 0.0
+		var q_per_var := []
+		var q_mid_sum := 0.0
+		for q_v in 4:
+			var q_ox := q_v * 32
+			var q_e := (_region_detail(q_img, Rect2i(q_ox, 0, 32, 4)) + _region_detail(q_img, Rect2i(q_ox, 28, 32, 4))
+				+ _region_detail(q_img, Rect2i(q_ox, 0, 4, 32)) + _region_detail(q_img, Rect2i(q_ox + 28, 0, 4, 32))) / 4.0
+			var q_c := _region_detail(q_img, Rect2i(q_ox + 4, 4, 24, 24))
+			q_edge_sum += q_e
+			q_core_sum += q_c
+			q_per_var.append("%d%%" % roundi(100.0 * q_e / q_c))
+			q_mid_sum += _region_detail(q_img, Rect2i(q_ox + 8, 8, 16, 16))
+		var q_edge_ratio := q_edge_sum / q_core_sum
+		check(q_edge_ratio >= 0.85 and q_edge_ratio <= 1.15,
+			"%s: edge detail is %d%% of the interior (target 85-115%%; variations %s)" % [q_nm, roundi(100.0 * q_edge_ratio), ", ".join(q_per_var)])
+		var q_join_sum := 0.0
+		var q_joins := 0
+		for q_va in 4:
+			for q_vb in 4:
+				q_join_sum += _join_detail(q_img, q_va, q_vb, true) + _join_detail(q_img, q_va, q_vb, false)
+				q_joins += 2
+		var q_join_ratio := (q_join_sum / q_joins) / (q_mid_sum / 4.0)
+		check(q_join_ratio >= 0.7, "%s: no smoothing across tile joins (%d%% of interior detail, minimum 70%%)" % [q_nm, roundi(100.0 * q_join_ratio)])
+		var q_max_corr := -1.0
+		for q_va in 4:
+			for q_vb in range(q_va + 1, 4):
+				q_max_corr = maxf(q_max_corr, _interior_corr(q_img, q_va, q_vb))
+		check(q_max_corr < 0.5, "%s: the four variations are different pictures, not copies (closest pair correlates %.2f)" % [q_nm, q_max_corr])
+		var q_opaque := true
+		for q_y in 32:
+			for q_x in 128:
+				if q_img.get_pixel(q_x, q_y).a < 1.0:
+					q_opaque = false
+		check(q_opaque, "%s: fully opaque" % q_nm)
+	# All 64 transition tiles: binary alpha, each shape a real mixture (15 all
+	# dirt), its four variations different, and every side whose two corners
+	# agree solid or clear at its midpoint, so diagonal shapes (6 and 9) meet
+	# any neighbour without a stray band.
+	var q_alpha_binary := true
+	var q_mixtures_ok := true
+	var q_variants_differ := true
+	var q_mids_ok := true
+	for q_m in 16:
+		var q_datas := []
+		for q_v in 4:
+			var q_r := Rect2i(q_m * 32, q_v * 32, 32, 32)
+			q_datas.append(bd.get_region(q_r).get_data())
+			var q_solid := 0
+			for q_y in 32:
+				for q_x in 32:
+					var q_al := bd.get_pixel(q_r.position.x + q_x, q_r.position.y + q_y).a
+					if q_al > 0.0 and q_al < 1.0:
+						q_alpha_binary = false
+					if q_al > 0.5:
+						q_solid += 1
+			if (q_m == 0 and q_solid != 0) or (q_m == 15 and q_solid != 1024) or (q_m > 0 and q_m < 15 and (q_solid == 0 or q_solid == 1024)):
+				q_mixtures_ok = false
+			if q_m == 0:
+				continue
+			var q_tl := q_m & 1
+			var q_tr := (q_m >> 1) & 1
+			var q_bl := (q_m >> 2) & 1
+			var q_br := (q_m >> 3) & 1
+			for q_side in [[q_tl, q_tr, Vector2i(16, 0)], [q_bl, q_br, Vector2i(16, 31)], [q_tl, q_bl, Vector2i(0, 16)], [q_tr, q_br, Vector2i(31, 16)]]:
+				if q_side[0] == q_side[1]:
+					var q_p: Vector2i = q_r.position + q_side[2]
+					if (bd.get_pixel(q_p.x, q_p.y).a > 0.5) != (q_side[0] == 1):
+						q_mids_ok = false
+		if q_m > 0:
+			for q_va in 4:
+				for q_vb in range(q_va + 1, 4):
+					if q_datas[q_va] == q_datas[q_vb]:
+						q_variants_differ = false
+	check(q_alpha_binary, "all 64 transition tiles use only fully clear or fully solid pixels")
+	check(q_mixtures_ok, "shape 0 is empty, shape 15 is all dirt, shapes 1-14 mix dirt and grass, in all 4 variations")
+	check(q_variants_differ, "every shape's four variations are different")
+	check(q_mids_ok, "every transition side meets its neighbour cleanly, including the diagonal shapes")
 	var soil_same := true
 	for y in 32:
 		for x in 128:
@@ -2531,6 +2617,59 @@ func _ready() -> void:
 
 func _color_step(a: Color, b: Color) -> float:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
+
+
+## Average colour change between neighbouring pixels inside `r`, across and down.
+func _region_detail(img: Image, r: Rect2i) -> float:
+	var across := 0.0
+	var down := 0.0
+	for y in r.size.y:
+		for x in r.size.x - 1:
+			across += _color_step(img.get_pixel(r.position.x + x, r.position.y + y), img.get_pixel(r.position.x + x + 1, r.position.y + y))
+	for y in r.size.y - 1:
+		for x in r.size.x:
+			down += _color_step(img.get_pixel(r.position.x + x, r.position.y + y), img.get_pixel(r.position.x + x, r.position.y + y + 1))
+	return (across / (r.size.y * (r.size.x - 1)) + down / ((r.size.y - 1) * r.size.x)) / 2.0
+
+
+## Detail in the 8-pixel band across the join where variation `vb` follows
+## variation `va`: sideways, or (horizontal = false) below it.
+func _join_detail(img: Image, va: int, vb: int, horizontal: bool) -> float:
+	var total := 0.0
+	for k in 32:
+		var line := []
+		for t in 8:
+			var src := va if t < 4 else vb
+			var off := 28 + t if t < 4 else t - 4
+			line.append(img.get_pixel(src * 32 + off, k) if horizontal else img.get_pixel(src * 32 + k, off))
+		for t in 7:
+			total += _color_step(line[t], line[t + 1])
+	return total / (32.0 * 7.0)
+
+
+## How alike two variations' interiors are (brightness correlation, -1..1).
+func _interior_corr(img: Image, va: int, vb: int) -> float:
+	var xs := []
+	var ys := []
+	for y in range(4, 28):
+		for x in range(4, 28):
+			xs.append(img.get_pixel(va * 32 + x, y).get_luminance())
+			ys.append(img.get_pixel(vb * 32 + x, y).get_luminance())
+	var mx := 0.0
+	var my := 0.0
+	for i in xs.size():
+		mx += xs[i]
+		my += ys[i]
+	mx /= xs.size()
+	my /= ys.size()
+	var sxy := 0.0
+	var sxx := 0.0
+	var syy := 0.0
+	for i in xs.size():
+		sxy += (xs[i] - mx) * (ys[i] - my)
+		sxx += (xs[i] - mx) * (xs[i] - mx)
+		syy += (ys[i] - my) * (ys[i] - my)
+	return sxy / sqrt(maxf(sxx * syy, 0.000001))
 
 
 func _spawn_thief(main: Node, pos: Vector2, hp: int) -> Node:
