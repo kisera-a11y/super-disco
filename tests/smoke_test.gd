@@ -2516,14 +2516,18 @@ func _ready() -> void:
 	for q_nm in ["ground_maintained", "ground_dirt", "ground_meadow", "ground_shaded", "ground_wild", "ground_flowered"]:
 		var q_img: Image = sp[q_nm]
 		# Edge brightness: a band brighter or darker than the tile's middle
-		# shows as stripes or rows even when the joins match (batch 2's shaded
-		# grass). Enforced on the approved sheets; reported for batch 2, which
-		# is awaiting a corrected revision.
+		# shows as stripes or rows even when the joins match (batch 2's first
+		# shaded grass).
 		var q_shift := _edge_brightness_shift(q_img)
-		if q_nm in ["ground_maintained", "ground_dirt"]:
-			check(q_shift <= 8.0, "%s: no edge band brighter or darker than the tile (largest shift %.0f of 255)" % [q_nm, q_shift])
+		check(q_shift <= 8.0, "%s: no edge band brighter or darker than the tile (largest shift %.1f of 255, limit 8)" % [q_nm, q_shift])
+		# Hard lines: a 1-pixel line 16+ pixels long repeats on every copy of
+		# the tile and reads as a grid. Sheets in KNOWN_ART_DEFECTS are awaiting
+		# a corrected revision: reported, not failed. Empty it once fixed.
+		var q_lines := _thin_lines(q_img)
+		if q_nm in KNOWN_ART_DEFECTS:
+			print("KNOWN ART DEFECT %s: %d thin line(s) 16+ px long (%s)" % [q_nm, q_lines, KNOWN_ART_DEFECTS[q_nm]])
 		else:
-			print("REPORT %s: edge band brightness shift %.0f of 255 (approved sheets stay within 8)" % [q_nm, q_shift])
+			check(q_lines == 0, "%s: no hard 1-pixel lines that would repeat as a grid (%d found)" % [q_nm, q_lines])
 		var q_edge_sum := 0.0
 		var q_core_sum := 0.0
 		var q_per_var := []
@@ -2624,6 +2628,19 @@ func _ready() -> void:
 	check(g4.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest-neighbour filtering (no smoothing)")
 	g4.queue_free()
 
+	# --- Batch 2 transition sheets ------------------------------------------
+	for q_bm in ["meadow", "shaded", "wild", "flowered"]:
+		var q_bpath: String = Lib.art("blend_" + q_bm, "spring")
+		var q_bimg: Image = load(q_bpath).get_image()
+		var q_r: Dictionary = _blend_sheet_report(q_bimg, sp["ground_" + q_bm])
+		check(q_bpath.contains("/spring/") and q_bimg.get_size() == Vector2i(512, 128), "blend_%s: supplied spring sheet, 512 x 128" % q_bm)
+		check(q_r["binary"], "blend_%s: only fully clear or fully solid pixels" % q_bm)
+		check(q_r["order"], "blend_%s: shapes in corner-bit order (0 empty, 15 full, corners match bits TL 1 TR 2 BL 4 BR 8), all 4 variations" % q_bm)
+		check(q_r["mids"], "blend_%s: inside and outside corners and diagonals meet their neighbours cleanly" % q_bm)
+		check(q_r["stray"] == 0, "blend_%s: every shape meets every compatible neighbour exactly (%d stray pixels)" % [q_bm, q_r["stray"]])
+		check(q_r["distinct"], "blend_%s: every shape's 4 variations differ" % q_bm)
+		check(q_r["fill"], "blend_%s: the full shape matches the ground sheet, so whole and edge tiles join" % q_bm)
+
 	# --- Batch 2 in the designed garden scene ---------------------------------
 	var garden_map: Array = load("res://scripts/env_test.gd").GARDEN
 	var gg = GL.new()
@@ -2638,9 +2655,9 @@ func _ready() -> void:
 		"the garden scene uses all five grass types")
 	var gg_supplied := true
 	for gq_gm in ["meadow", "shaded", "wild", "flowered"]:
-		if not gg.supplied(gq_gm) or gg.supplied_blend(gq_gm):
+		if not gg.supplied(gq_gm) or not gg.supplied_blend(gq_gm) or gg.textures.has("masked:" + gq_gm):
 			gg_supplied = false
-	check(gg_supplied, "meadow, shaded, wild and flowered come from the supplied sheets, with run-time edges (no transition sheets supplied)")
+	check(gg_supplied, "meadow, shaded, wild and flowered use the supplied ground and transition sheets (no run-time edges)")
 	# Full tiles use the supplied pixels exactly.
 	var gm_layer: TileMapLayer = gg.layers["meadow"]
 	var gm_full_ok := false
@@ -2650,19 +2667,14 @@ func _ready() -> void:
 			gm_full_ok = true
 			break
 	check(gm_full_ok, "whole meadow tiles are drawn straight from the supplied sheet")
-	# The masked edge tiles take their pixels from the supplied sheet.
-	var gm_tex: Texture2D = gg.textures["masked:meadow"]
-	var gm_img := gm_tex.get_image()
-	var gm_src: Image = sp["ground_meadow"]
-	var gm_match := true
-	for gq_gy in 32:
-		for gq_gx in 32:
-			var gq_mc := gm_img.get_pixel(15 * 32 + gq_gx, gq_gy)
-			if gq_mc.a > 0.99:
-				var gq_sc := gm_src.get_pixel(((0 + 15) % 4) * 32 + gq_gx, gq_gy)
-				if not Color(gq_mc.r, gq_mc.g, gq_mc.b).is_equal_approx(Color(gq_sc.r, gq_sc.g, gq_sc.b)):
-					gm_match = false
-	check(gm_match, "edge tiles show the supplied pixels unchanged where they're solid")
+	# Edge tiles are drawn from the supplied transition sheet.
+	var gm_edge_ok := false
+	for gq_c in gm_layer.get_used_cells():
+		var gq_tp: String = gg.tile_set.get_source(gm_layer.get_cell_source_id(gq_c)).texture.resource_path
+		if gq_tp.ends_with("spring/blend_meadow_spring.png"):
+			gm_edge_ok = true
+			break
+	check(gm_edge_ok, "meadow edge tiles are drawn from the supplied transition sheet")
 	# Grass carries on under the paths and the grass types above it: where
 	# meadow meets the track, the meadow layer covers the join.
 	var gm_under := true
@@ -2691,6 +2703,99 @@ func _ready() -> void:
 
 func _color_step(a: Color, b: Color) -> float:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
+
+
+## Supplied sheets with a known defect awaiting a corrected revision: their
+## hard-line check is reported instead of failed. Remove an entry once the
+## corrected art arrives.
+const KNOWN_ART_DEFECTS := {
+	"ground_flowered": "Batch 2 Revision 2: variation 3 has a dark 1-pixel line the full height of the tile, 27 px from its left edge",
+}
+
+
+## Thin lines: 1-pixel-wide runs of 16+ pixels at least 30 brightness levels
+## darker or lighter than both neighbours, within any tile, across or down.
+func _thin_lines(img: Image) -> int:
+	var count := 0
+	for v in img.get_width() / 32:
+		for vertical in [true, false]:
+			for k in range(1, 31):
+				var best := 0
+				var run := 0
+				for t in 32:
+					var x0: int = v * 32 + (k if vertical else t)
+					var y0: int = t if vertical else k
+					var here := img.get_pixel(x0, y0).get_luminance() * 255.0
+					var a := img.get_pixel(x0 - 1, y0).get_luminance() * 255.0 if vertical else img.get_pixel(x0, y0 - 1).get_luminance() * 255.0
+					var b := img.get_pixel(x0 + 1, y0).get_luminance() * 255.0 if vertical else img.get_pixel(x0, y0 + 1).get_luminance() * 255.0
+					if (here < a - 30.0 and here < b - 30.0) or (here > a + 30.0 and here > b + 30.0):
+						run += 1
+						best = maxi(best, run)
+					else:
+						run = 0
+				if best >= 16:
+					count += 1
+	return count
+
+
+## Checks a 512 x 128 transition sheet against its ground sheet: binary alpha,
+## shape order, side midpoints, neighbour agreement, distinct variations and
+## the full shape matching the ground sheet.
+func _blend_sheet_report(bimg: Image, gimg: Image) -> Dictionary:
+	var rep := {"binary": true, "order": true, "mids": true, "stray": 0, "distinct": true, "fill": true}
+	for m in 16:
+		var datas := []
+		for v in 4:
+			var r := Rect2i(m * 32, v * 32, 32, 32)
+			datas.append(bimg.get_region(r).get_data())
+			var solid := 0
+			for y in 32:
+				for x in 32:
+					var al := bimg.get_pixel(r.position.x + x, r.position.y + y).a
+					if al > 0.0 and al < 1.0:
+						rep["binary"] = false
+					if al > 0.5:
+						solid += 1
+			if (m == 0 and solid != 0) or (m == 15 and solid != 1024) or (m > 0 and m < 15 and (solid == 0 or solid == 1024)):
+				rep["order"] = false
+			if m == 0:
+				continue
+			var bits := [m & 1, (m >> 1) & 1, (m >> 2) & 1, (m >> 3) & 1]
+			var seen := [bimg.get_pixel(r.position.x, r.position.y).a > 0.5, bimg.get_pixel(r.position.x + 31, r.position.y).a > 0.5,
+				bimg.get_pixel(r.position.x, r.position.y + 31).a > 0.5, bimg.get_pixel(r.position.x + 31, r.position.y + 31).a > 0.5]
+			for k in 4:
+				if bool(bits[k]) != seen[k]:
+					rep["order"] = false
+			for side in [[bits[0], bits[1], Vector2i(16, 0)], [bits[2], bits[3], Vector2i(16, 31)], [bits[0], bits[2], Vector2i(0, 16)], [bits[1], bits[3], Vector2i(31, 16)]]:
+				if side[0] == side[1]:
+					var p: Vector2i = r.position + side[2]
+					if (bimg.get_pixel(p.x, p.y).a > 0.5) != (side[0] == 1):
+						rep["mids"] = false
+			if m == 15:
+				for y in 32:
+					for x in 32:
+						var bc := bimg.get_pixel(r.position.x + x, r.position.y + y)
+						var gc := gimg.get_pixel(v * 32 + x, y)
+						if not Color(bc.r, bc.g, bc.b).is_equal_approx(Color(gc.r, gc.g, gc.b)):
+							rep["fill"] = false
+		if m > 0:
+			for a in 4:
+				for b in range(a + 1, 4):
+					if datas[a] == datas[b]:
+						rep["distinct"] = false
+	for m in range(1, 16):
+		for n in range(1, 16):
+			for va in 4:
+				for vb in 4:
+					if ((m >> 1) & 1) == (n & 1) and ((m >> 3) & 1) == ((n >> 2) & 1):
+						for k in 32:
+							if (bimg.get_pixel(m * 32 + 31, va * 32 + k).a > 0.5) != (bimg.get_pixel(n * 32, vb * 32 + k).a > 0.5):
+								rep["stray"] += 1
+					if ((m >> 2) & 1) == (n & 1) and ((m >> 3) & 1) == ((n >> 1) & 1):
+						for k in 32:
+							if (bimg.get_pixel(m * 32 + k, va * 32 + 31).a > 0.5) != (bimg.get_pixel(n * 32 + k, vb * 32).a > 0.5):
+								rep["stray"] += 1
+	return rep
 
 
 ## The largest brightness difference (0-255) between a 3-pixel edge band of

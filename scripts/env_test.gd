@@ -76,6 +76,32 @@ const GARDEN := [
 	"mmmmmmmmmmmmmmmmmmmmmmwwhhhddh",
 ]
 
+## Puts all 15 transition shapes of a material on screen (X = the material):
+## single spots, diagonal pairs both ways, strips, an L, a bay and a ring.
+const SAMPLER := [
+	".............",
+	".X...XX......",
+	"..X..XXX.....",
+	".....X....X..",
+	".XX......X...",
+	"......XXX....",
+	"..X.X.X.X....",
+	"......XXX....",
+	".............",
+]
+## An organic patch with outside corners, inside corners and a notch.
+const BLOB := [
+	"..............",
+	"....XXXX......",
+	"...XXXXXXX....",
+	"..XXXXXXXXX...",
+	"..XXXX..XXXX..",
+	"...XXX...XXX..",
+	"....XXXXXXX...",
+	"......XXX.....",
+	"..............",
+]
+
 var ground: Node2D
 
 
@@ -84,6 +110,21 @@ func _ready() -> void:
 	var plain := OS.get_environment("ENV_PLAIN")
 	var lab := OS.get_environment("ENV_SCENE") == "lab"
 	var rows: Array = MAP if lab else GARDEN
+	var scene := OS.get_environment("ENV_SCENE")
+	if scene == "shapes" or scene == "blobs":
+		# Four quadrants on maintained grass: meadow, shaded / wild, flowered.
+		var pattern: Array = SAMPLER if scene == "shapes" else BLOB
+		rows = []
+		for y in 20:
+			rows.append(".".repeat(30))
+		var quads := [["m", 1, 1], ["h", 16, 1], ["w", 1, 11], ["f", 16, 11]]
+		for q in quads:
+			for py in pattern.size():
+				var row: String = rows[q[2] + py]
+				for px in pattern[py].length():
+					if pattern[py][px] == "X":
+						row = row.substr(0, q[1] + px) + q[0] + row.substr(q[1] + px + 1)
+				rows[q[2] + py] = row
 	if plain != "":
 		var ch := "."
 		for k in Lib.LEGEND:
@@ -104,7 +145,7 @@ func _ready() -> void:
 	things.y_sort_enabled = true
 	add_child(things)
 	var farmer: Sprite2D
-	if plain != "":
+	if plain != "" or scene == "shapes" or scene == "blobs":
 		ground.decor.visible = false
 		if OS.get_environment("ENV_FARMER") != "":
 			farmer = _stand(things, "res://assets/sprites/player/walk4_0.png", Vector2(480, 330))

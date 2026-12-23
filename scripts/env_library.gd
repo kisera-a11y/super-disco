@@ -26,11 +26,15 @@ const SUPPLIED_MD5 := {
 	"spring/blend_dirt_spring.png": "9df9f0b04bc17cab45efdeff37756d44",
 	"spring/soil_dry_spring.png": "0c5f792173dd21ea3830aa82a8d46541",
 	"spring/soil_wet_spring.png": "8fc786762d141014fe8ecabe9f2cadc0",
-	# Batch 2: meadow, shaded, wild, flowered (no transition sheets).
-	"spring/ground_meadow_spring.png": "bf8f7b45c3f85b3fe67f18b2da61b322",
-	"spring/ground_shaded_spring.png": "09928eb249ca54551d2fcebd5fd441ed",
-	"spring/ground_wild_spring.png": "5884e0fcb2f83617dcb63b730e262152",
-	"spring/ground_flowered_spring.png": "0baeae634fb924867daf0ceba1d53a7f",
+	# Batch 2 Revision 2: meadow, shaded, wild, flowered, with transitions.
+	"spring/ground_meadow_spring.png": "89421878b0f11bad0888aa22b27d5c06",
+	"spring/ground_shaded_spring.png": "1c60a7f42194786e2b59e9d9611f6e25",
+	"spring/ground_wild_spring.png": "a526a30a3d7a76d64622143f7fba59e1",
+	"spring/ground_flowered_spring.png": "3da65784d4445789253047908dbf0ca5",
+	"spring/blend_meadow_spring.png": "de9b1b1f7dd77d8c9796c2f184c2ab92",
+	"spring/blend_shaded_spring.png": "84019ae34b74310ea515667dec086e36",
+	"spring/blend_wild_spring.png": "dfaed82d2cf3dcc0cb61ffc915345b2f",
+	"spring/blend_flowered_spring.png": "27d794b22cd273d812a0802e8d0f60ce",
 }
 const TILE := 32
 ## Variations per ground material (all share one border, so any can touch any).
