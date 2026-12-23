@@ -2700,7 +2700,7 @@ func _ready() -> void:
 	await _rock_checks()
 	await _r2_checks()
 	await _r3a_checks("r3a", false)
-	await _r3a_checks("r3a2", true)
+	await _r3a_checks("r3a3", true)
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
@@ -3497,7 +3497,8 @@ const KNOWN_R3A_DEFECTS := {
 
 
 ## Validates one destruction candidate. R3-A (strict = false) reports its
-## known art defects; R3-A2 (strict = true) fails on any of them.
+## known art defects; R3-A3 (strict = true) fails on any of them. (R3-A2 was
+## checked strictly the same way; it is superseded by R3-A3.)
 func _r3a_checks(set_name := "r3a", strict := false) -> void:
 	var L = load("res://scripts/r3a_library.gd")
 	var R1 = load("res://scripts/rock_library.gd")
@@ -3508,7 +3509,14 @@ func _r3a_checks(set_name := "r3a", strict := false) -> void:
 	for f in md5:
 		if FileAccess.get_md5(L.dir() + f) != md5[f]:
 			bad.append(f)
-	check(bad.is_empty() and md5.size() == 18, "%s: the 17 sheets and the manifest are byte-for-byte as delivered %s" % [tag, bad])
+	if set_name == "r3a3":
+		# R3-A3 is made here from R3-A2: it must differ only at the 23 pixels
+		# its cleanup log lists (22 pinhole pixels filled, 1 speck cleared).
+		var diff_bad := _r3a3_pixel_diff(L)
+		check(bad.is_empty() and md5.size() == 18 and diff_bad.is_empty(),
+			"%s: the 17 sheets and the manifest match their checksums, and differ from R3-A2 only at the 23 logged cleanup pixels %s %s" % [tag, bad, diff_bad])
+	else:
+		check(bad.is_empty() and md5.size() == 18, "%s: the 17 sheets and the manifest are byte-for-byte as delivered %s" % [tag, bad])
 	var imp_bad := []
 	for id in L.ids():
 		var cfg := ConfigFile.new()
@@ -3676,6 +3684,37 @@ func _r3a_checks(set_name := "r3a", strict := false) -> void:
 	for what in results:
 		check(results[what].is_empty(), "%s, all rocks and stages: %s %s" % [tag, what, results[what]])
 	rt.queue_free()
+
+
+## Compares every R3-A3 pixel with R3-A2; returns anything that differs other
+## than exactly the pixels in cleanup_r3a3.json (or a logged pixel unchanged).
+func _r3a3_pixel_diff(L) -> Array:
+	var log: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(L.dir() + "cleanup_r3a3.json"))
+	var expected := {}
+	for c in log["changed_pixels"]:
+		expected["%s:%d,%d" % [c["id"], int(c["x"]) + 3 * 112, int(c["y"])]] = c
+	var problems := []
+	var found := 0
+	var src_dir: String = L.SETS["r3a2"]["dir"]
+	for id in L.ids():
+		var a := Image.load_from_file(ProjectSettings.globalize_path(src_dir + "sheets/" + id + ".png"))
+		var b := Image.load_from_file(ProjectSettings.globalize_path(L.sheet_path(id)))
+		a.convert(Image.FORMAT_RGBA8)
+		b.convert(Image.FORMAT_RGBA8)
+		if a.get_size() != b.get_size():
+			problems.append("%s size" % id)
+			continue
+		for y in a.get_height():
+			for x in a.get_width():
+				if a.get_pixel(x, y) != b.get_pixel(x, y):
+					var k := "%s:%d,%d" % [id, x, y]
+					if expected.has(k):
+						found += 1
+					else:
+						problems.append(k)
+	if found != 23 or expected.size() != 23:
+		problems.append("%d of %d logged pixels changed" % [found, expected.size()])
+	return problems
 
 
 ## Enclosed transparent holes of at most `max_px` pixels: their top-left points.

@@ -4,7 +4,7 @@ extends "res://scripts/rock_test.gd"
 ##   stages   - every rock: R1 as approved, then its five stages (default)
 ##   grasses  - rocks in three stages on all five grasses (R3A_STATES picks them)
 ##   debug    - footprints, origins, and farmers walked into rocks in each stage
-## R3A_SET picks the candidate: r3a2 (default) or r3a.
+## R3A_SET picks the candidate: r3a3 (default), r3a2 or r3a.
 ## ROCK_SHOT, ROCK_ZOOM and ROCK_SHADOWS work as in the R1 scene.
 
 const R3A := preload("res://scripts/r3a_library.gd")
@@ -16,7 +16,7 @@ func _ready() -> void:
 	# The automated checks choose the set themselves.
 	if not get_meta("checks_only", false):
 		var set_name := OS.get_environment("R3A_SET")
-		R3A.use(set_name if set_name != "" else "r3a2")
+		R3A.use(set_name if set_name != "" else "r3a3")
 	if OS.get_environment("ROCK_SCENE") == "":
 		OS.set_environment("ROCK_SCENE", "stages")
 	await super()

@@ -1,5 +1,5 @@
 extends RefCounted
-## ENV-002 R3-A / R3-A2: destruction stages for 17 of the approved R1 natural rocks.
+## ENV-002 R3-A / R3-A2 / R3-A3: destruction stages for 17 of the approved R1 natural rocks.
 ## Validation only (scenes/r3a_test.tscn). The playable farm, the R1 library,
 ## R2 deposits, mining, drops and the economy don't use this.
 ##
@@ -18,8 +18,9 @@ const RUBBLE_SHADOW_SCALE := 0.6
 const RUBBLE_SHADOW_ALPHA := 0.6
 
 ## The candidate sets, each installed exactly as supplied in its own
-## directory: R3-A (first candidate, superseded but kept for comparison) and
-## R3-A2 (its replacement). Both share the manifest layout.
+## directory: R3-A (first candidate, superseded), R3-A2 (its replacement,
+## superseded) and R3-A3 (R3-A2 with 23 pixels cleaned up by
+## tools/r3a3_cleanup.py). All share the manifest layout.
 const SETS := {
 	"r3a": {
 		"dir": "res://assets/env/env002/r3a/",
@@ -67,10 +68,33 @@ const SETS := {
 			"sheets/small_02.png": "f9b92991c52bfb542d43c132741a0565",
 		},
 	},
+	"r3a3": {
+		"dir": "res://assets/env/env002/r3a3/",
+		"md5": {
+			"manifest.json": "2969021867b5a9e53b04b63f298a2e14",
+			"sheets/small_01.png": "8485c28d1f3c8d2a33b1d5b8f364fd52",
+			"sheets/small_02.png": "339ff04d65decd8e427b122ba03238a3",
+			"sheets/medium_01.png": "fbb7565341f6d536e29537b76d0bcfca",
+			"sheets/medium_02.png": "925c56fa0b761d423c0c3aa95f43c942",
+			"sheets/medium_03.png": "97638e421a6c42820c818a289a0f3a1c",
+			"sheets/medium_04.png": "ea888f4391e3feae0a4dfeb8fcb943ee",
+			"sheets/large_01.png": "3ac1288d31e0bfd155cfa2517e5f2c5e",
+			"sheets/large_02.png": "e9787a7eff7e7c92ab037e2fcadeb430",
+			"sheets/boulder_01.png": "d9befc83e1d33b07b9b52964cd1cd968",
+			"sheets/boulder_02.png": "e66c0ee7958ad62147fbd816946d77a7",
+			"sheets/mossy_01.png": "1e03b363e68939941690dff437fccd19",
+			"sheets/mossy_02.png": "694f7398f1814557ea63f837b09af11e",
+			"sheets/cluster_01.png": "39664f45a588e18dd499f0cdf77a21e3",
+			"sheets/cluster_02.png": "577a94f86457db31b5e354523848f85e",
+			"sheets/cluster_03.png": "bab03fabecf71da529c8c64c411c40b7",
+			"sheets/cluster_04.png": "91896956314e2d0728cbb84114c1afdc",
+			"sheets/debris_04.png": "ff02a3be08b0c77be678e3cdc841781d",
+		},
+	},
 }
 
 ## The set in use; the validation scene picks it with R3A_SET.
-static var current := "r3a2"
+static var current := "r3a3"
 
 
 static func use(set_name: String) -> void:

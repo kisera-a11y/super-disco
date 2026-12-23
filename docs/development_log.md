@@ -2,7 +2,16 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
-## 2026-12-23: ENV-002 R3-A2 natural rock destruction (in review)
+## 2026-12-23: ENV-002 R3-A3 final pixel cleanup (ready for approval)
+
+- **What changed:** R3-A2's breaking frames, at only the reported defect pixels:
+  - 22 pinhole pixels filled with a neighbouring stone colour. The R3-A2 report had listed 18 holes; four of them are 2 px wide.
+  - 1 speck cleared.
+- **Unchanged:** every other pixel, the dimensions, origins, baselines, shadows, collision and Y-sort.
+- **Checks:** 759 of 759 passing on two runs. The R3-A3 checks replace the R3-A2 ones and include a pixel-by-pixel comparison with R3-A2.
+- **Report:** `env002_r3a3_destruction.md`. Package: `art/source/env/env002_r3a3/ENV002_R3A3_Natural_Destruction.zip`.
+
+## 2026-12-23: ENV-002 R3-A2 natural rock destruction (superseded by R3-A3)
 
 - **Art:** the replacement candidate, installed as supplied in its own directory. R3-A is kept for comparison.
 - **Fixed since R3-A:**
