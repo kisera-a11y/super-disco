@@ -2,6 +2,25 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
+## 2026-12-23: ENV-002 R3-A natural rock destruction (in review)
+
+- **Art:** 17 R1 rocks with five destruction stages, installed exactly as supplied, in a separate validation scene (`scenes/r3a_test.tscn`).
+- **Passed:**
+  - the intact stages are the R1 sprites pixel for pixel;
+  - the crack stages keep the outline exactly;
+  - binary alpha;
+  - R1 shadows;
+  - collision and Y-sort in every stage;
+  - rubble passable;
+  - all five grasses.
+- **Problems found:**
+  - a straight clear band through every breaking frame, which also sinks 2 px below the base;
+  - the rubble is a hollow crescent with floating pieces;
+  - cracks are faint at 1×;
+  - specks in cluster_04's breaking frame.
+- **Checks:** 19 new; 733 in all, passing on two runs.
+- **Report:** `env002_r3a_destruction.md`
+
 ## 2026-12-23: ENV-002 R2 destructible rocks and minerals (in review)
 
 - **Art:** 7 atlases (29 families × 5 states, plus effects and drops) installed exactly as supplied.
