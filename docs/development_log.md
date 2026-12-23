@@ -2,6 +2,24 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
+## 2026-12-23: ENV-002 R1 natural rocks in validation
+
+**What was installed:** the 45 rock sprites and 7 atlases, installed unchanged into `assets/env/env002/rocks/`. They're tested in a separate rock validation scene, `scenes/rock_test.tscn`.
+
+**What works:**
+- Y-sort at the base;
+- base-line collision footprints (debris doesn't block);
+- movement in front of and behind every rock;
+- every category on all five approved grasses.
+
+**Defects:** 87 colour-key pinholes in 19 rocks, and 3 loose specks.
+
+**Artistic requests for R2:** a contact shadow, and natural size variation.
+
+**Tests:** 669 checks.
+
+**Report:** `env002_r1_rocks.md`. It's awaiting ChatGPT's review before R2.
+
 ## 2026-12-23: ENV-001 Batch 2 closed; spring grass library approved
 
 **Approved:** the project owner approved the spring grass library after ChatGPT's visual review.

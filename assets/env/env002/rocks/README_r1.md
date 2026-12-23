@@ -1,0 +1,3 @@
+# ENV-002 R1 — Natural rocks, candidate 1
+Import only into an isolated test scene first. Preserve approved terrain and gameplay. Use manifest rects and origins, nearest filtering, no mipmaps, and existing pixel scale. Test Y-sort at feet, collisions at rock bases, player readability and alpha edges on all five grass types. Debris is nonblocking. Do not add mining or destruction yet. Report screenshots and tests before integrating into farm.
+These sprites were extracted from the approved concept using color-key masking and nearest-neighbor resizing; inspect edges and native scale. Large rocks have five source variants rather than eight; do not duplicate to pad counts. Collision footprints are not validated.

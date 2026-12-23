@@ -2697,6 +2697,8 @@ func _ready() -> void:
 	check(gg.build_ms < 1000.0, "the garden ground builds quickly (%.0f ms)" % gg.build_ms)
 	gg.queue_free()
 
+	await _rock_checks()
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
@@ -2904,3 +2906,215 @@ func _pick_option(main: Node, label: String) -> void:
 			box.choose(i)
 			return
 	print("no option ", label)
+
+
+# --- ENV-002 natural rocks (R1) ------------------------------------------------
+
+## Pinholes left by the colour-key extraction in R1: transparent pixels fully
+## enclosed inside a single rock, where the ground shows through. Reported, not
+## failed, until corrected art arrives; delete an entry to make it strict.
+const KNOWN_ROCK_DEFECTS := {
+	"pinholes": "ENV-002 R1: colour-key extraction left enclosed transparent pinholes inside 19 of the 31 single rocks (87 holes, up to 18 px); see docs/env002_r1_rocks.md",
+	"stray": "ENV-002 R1: debris_06 has two loose 1 px specks at (29, 21) and (29, 24); debris_07 a loose 2 px speck at (28, 12)",
+}
+
+
+## The PNG file as delivered (not the imported texture, whose importer may
+## change the colour of fully transparent pixels).
+func _rock_image(path: String) -> Image:
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+## Transparent regions not connected to the image border (4-connected).
+func _enclosed_holes(img: Image) -> int:
+	var w := img.get_width()
+	var h := img.get_height()
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var stack: Array = []
+	for x in w:
+		stack.append(Vector2i(x, 0))
+		stack.append(Vector2i(x, h - 1))
+	for y in h:
+		stack.append(Vector2i(0, y))
+		stack.append(Vector2i(w - 1, y))
+	while not stack.is_empty():
+		var p: Vector2i = stack.pop_back()
+		if p.x < 0 or p.y < 0 or p.x >= w or p.y >= h or seen[p.y * w + p.x] or img.get_pixel(p.x, p.y).a > 0.0:
+			continue
+		seen[p.y * w + p.x] = 1
+		stack.append_array([p + Vector2i.LEFT, p + Vector2i.RIGHT, p + Vector2i.UP, p + Vector2i.DOWN])
+	var holes := 0
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a == 0.0 and not seen[y * w + x]:
+				holes += 1
+				# Flood this hole so it's counted once.
+				var st: Array = [Vector2i(x, y)]
+				while not st.is_empty():
+					var q: Vector2i = st.pop_back()
+					if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or seen[q.y * w + q.x] or img.get_pixel(q.x, q.y).a > 0.0:
+						continue
+					seen[q.y * w + q.x] = 1
+					st.append_array([q + Vector2i.LEFT, q + Vector2i.RIGHT, q + Vector2i.UP, q + Vector2i.DOWN])
+	return holes
+
+
+## Opaque pieces (8-connected): returns sizes, largest first.
+func _pieces(img: Image) -> Array:
+	var w := img.get_width()
+	var h := img.get_height()
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var sizes := []
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a == 0.0 or seen[y * w + x]:
+				continue
+			var n := 0
+			var st: Array = [Vector2i(x, y)]
+			while not st.is_empty():
+				var q: Vector2i = st.pop_back()
+				if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or seen[q.y * w + q.x] or img.get_pixel(q.x, q.y).a == 0.0:
+					continue
+				seen[q.y * w + q.x] = 1
+				n += 1
+				for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+					st.append(q + d)
+			sizes.append(n)
+	sizes.sort()
+	sizes.reverse()
+	return sizes
+
+
+func _rock_checks() -> void:
+	var Rocks = load("res://scripts/rock_library.gd")
+	var dir: String = Rocks.DIR
+	# Files: exactly as supplied.
+	var rk_bad := []
+	for f in Rocks.SUPPLIED_MD5:
+		if FileAccess.get_md5(dir + f) != Rocks.SUPPLIED_MD5[f]:
+			rk_bad.append(f)
+	check(rk_bad.is_empty() and Rocks.SUPPLIED_MD5.size() == 53, "ENV-002 rocks: all 53 supplied files (45 sprites, 7 atlases, manifest) byte-for-byte as delivered %s" % [rk_bad])
+	var counts := {}
+	for id in Rocks.ids():
+		counts[Rocks.category(id)] = counts.get(Rocks.category(id), 0) + 1
+	check(Rocks.ids().size() == 45 and counts == {"small": 8, "medium": 8, "large": 5, "boulder": 4, "mossy": 6, "cluster": 6, "debris": 8},
+		"ENV-002 rocks: the manifest lists 45 sprites (small 8, medium 8, large 5, boulder 4, mossy 6, cluster 6, debris 8)")
+	# Import: nearest filtering (project default), no mipmaps, lossless.
+	var rk_imp := []
+	for f in Rocks.SUPPLIED_MD5:
+		if not f.ends_with(".png"):
+			continue
+		var cfg := ConfigFile.new()
+		cfg.load(dir + f + ".import")
+		if cfg.get_value("params", "mipmaps/generate", true) or cfg.get_value("params", "compress/mode", -1) != 0:
+			rk_imp.append(f)
+	check(rk_imp.is_empty() and ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter") == 0,
+		"ENV-002 rocks: imported lossless with no mipmaps, drawn with nearest filtering %s" % [rk_imp])
+	# Per sprite.
+	var atlas_bad := []
+	var alpha_bad := []
+	var origin_bad := []
+	var resampled := []
+	var size_bad := []
+	var holes_single := {}
+	var holes_group := {}
+	var strays := []
+	var fp_bad := []
+	var atlases := {}
+	for id in Rocks.ids():
+		var e: Dictionary = Rocks.entry(id)
+		var img := _rock_image(dir + e["file"])
+		var r: Array = e["rect"]
+		var want: Vector2i = {"small": Vector2i(32, 32), "medium": Vector2i(32, 32), "debris": Vector2i(32, 32), "boulder": Vector2i(96, 96)}.get(Rocks.category(id), Vector2i(64, 64))
+		if img.get_size() != want or Vector2i(r[2], r[3]) != want:
+			size_bad.append(id)
+		if not atlases.has(e["atlas"]):
+			atlases[e["atlas"]] = _rock_image(dir + e["atlas"])
+		var sub: Image = atlases[e["atlas"]].get_region(Rect2i(r[0], r[1], r[2], r[3]))
+		if sub.get_data() != img.get_data():
+			atlas_bad.append(id)
+		var top := img.get_height()
+		var bottom := -1
+		var x0 := img.get_width()
+		var x1 := -1
+		var dup_cols := 0
+		var cols := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var a := img.get_pixel(x, y).a
+				if a > 0.0 and a < 1.0:
+					if not id in alpha_bad:
+						alpha_bad.append(id)
+				if a > 0.0:
+					top = mini(top, y)
+					bottom = maxi(bottom, y)
+					x0 = mini(x0, x)
+					x1 = maxi(x1, x)
+		for x in range(x0, x1):
+			var same := true
+			var any := false
+			for y in range(top, bottom + 1):
+				if img.get_pixel(x, y).a > 0.0:
+					any = true
+					if img.get_pixel(x, y) != img.get_pixel(x + 1, y):
+						same = false
+						break
+			if any:
+				cols += 1
+				if same:
+					dup_cols += 1
+		if cols > 0 and float(dup_cols) / cols > 0.05:
+			resampled.append(id)
+		var o: Vector2 = Rocks.origin(id)
+		if bottom != int(o.y) - 1 or absf((x0 + x1 + 1) / 2.0 - o.x) > 2.0:
+			origin_bad.append("%s (base %d, origin %d)" % [id, bottom, o.y])
+		var cat: String = Rocks.category(id)
+		var nh := _enclosed_holes(img)
+		if cat in ["small", "medium", "large", "boulder", "mossy"]:
+			if nh > 0:
+				holes_single[id] = nh
+		elif nh > 0:
+			holes_group[id] = nh
+		var pcs := _pieces(img)
+		for k in range(1, pcs.size()):
+			if pcs[k] <= 3:
+				strays.append(id)
+				break
+		# Footprint: rocks block with a base-line footprint inside the sprite; debris doesn't.
+		var fp: Rect2 = Rocks.footprint(id)
+		if Rocks.blocks(id) == (cat == "debris"):
+			fp_bad.append(id + " (blocking)")
+		elif cat != "debris" and (fp.end.y != 0.0 or fp.position.x + o.x < x0 or fp.end.x + o.x > x1 + 1 or fp.size.y < 6.0):
+			fp_bad.append(id)
+	check(size_bad.is_empty(), "ENV-002 rocks: sprite and manifest sizes are 32, 64 or 96 px squares by category %s" % [size_bad])
+	check(atlas_bad.is_empty(), "ENV-002 rocks: every atlas rect is pixel-identical to its sprite file (45 of 45) %s" % [atlas_bad])
+	check(alpha_bad.is_empty(), "ENV-002 rocks: only fully clear or fully opaque pixels (no partial alpha, no soft halos) %s" % [alpha_bad])
+	check(origin_bad.is_empty(), "ENV-002 rocks: each origin sits 1 px below the lowest opaque row, centred on the rock (Y-sort at the base) %s" % [origin_bad])
+	check(resampled.is_empty(), "ENV-002 rocks: no duplicated pixel columns from upscaling (native 1:1 pixel scale) %s" % [resampled])
+	check(fp_bad.is_empty(), "ENV-002 rocks: all but debris block, each with a footprint on its base line and within its width %s" % [fp_bad])
+	var hole_total := 0
+	for k in holes_single:
+		hole_total += holes_single[k]
+	if KNOWN_ROCK_DEFECTS.has("pinholes"):
+		print("KNOWN ART DEFECT rocks: %d single rocks have enclosed pinholes (%d holes): %s (%s)" % [holes_single.size(), hole_total, holes_single, KNOWN_ROCK_DEFECTS["pinholes"]])
+	else:
+		check(holes_single.is_empty(), "ENV-002 rocks: no transparent pinholes inside single rocks %s" % [holes_single])
+	print("INFO rocks: gaps enclosed inside clusters and debris (may be gaps between stones): %s" % [holes_group])
+	if KNOWN_ROCK_DEFECTS.has("stray"):
+		print("KNOWN ART DEFECT rocks: loose specks of 3 px or less in %s (%s)" % [strays, KNOWN_ROCK_DEFECTS["stray"]])
+	else:
+		check(strays.is_empty(), "ENV-002 rocks: no loose specks of 3 px or less %s" % [strays])
+	# Movement and Y-sort, in the validation scene, far from the farm.
+	var rt: Node2D = load("res://scenes/rock_test.tscn").instantiate()
+	rt.set_meta("checks_only", true)
+	add_child(rt)
+	var results: Dictionary = await rt.run_checks(Vector2(-40000, -40000))
+	for cat in results:
+		for what in results[cat]:
+			var failed: Array = results[cat][what]
+			check(failed.is_empty(), "ENV-002 rocks, %s (%d): %s %s" % [cat, Rocks.ids(cat).size(), what, failed])
+	rt.queue_free()
