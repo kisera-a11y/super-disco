@@ -27,14 +27,15 @@ const SUPPLIED_MD5 := {
 	"spring/soil_dry_spring.png": "0c5f792173dd21ea3830aa82a8d46541",
 	"spring/soil_wet_spring.png": "8fc786762d141014fe8ecabe9f2cadc0",
 	# Batch 2 Revision 2: meadow, shaded, wild, flowered, with transitions.
+	# Flowered: the targeted correction (column x 123 / local x 27 repaired).
 	"spring/ground_meadow_spring.png": "89421878b0f11bad0888aa22b27d5c06",
 	"spring/ground_shaded_spring.png": "1c60a7f42194786e2b59e9d9611f6e25",
 	"spring/ground_wild_spring.png": "a526a30a3d7a76d64622143f7fba59e1",
-	"spring/ground_flowered_spring.png": "3da65784d4445789253047908dbf0ca5",
+	"spring/ground_flowered_spring.png": "dafb57e1de7775d44e9d5a168f3035f2",
 	"spring/blend_meadow_spring.png": "de9b1b1f7dd77d8c9796c2f184c2ab92",
 	"spring/blend_shaded_spring.png": "84019ae34b74310ea515667dec086e36",
 	"spring/blend_wild_spring.png": "dfaed82d2cf3dcc0cb61ffc915345b2f",
-	"spring/blend_flowered_spring.png": "27d794b22cd273d812a0802e8d0f60ce",
+	"spring/blend_flowered_spring.png": "46e34db8f5ff78eee854c6725863bc44",
 }
 const TILE := 32
 ## Variations per ground material (all share one border, so any can touch any).

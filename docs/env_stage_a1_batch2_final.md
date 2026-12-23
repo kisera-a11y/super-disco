@@ -115,3 +115,79 @@ No artwork, other grass material, the farm or any gameplay was changed.
 
 - **Spring grass library:** ready for final approval, apart from the flowered correction above (two files, one column).
 - **On hold:** further asset work. Batch 3 (cobblestone roads, farming soil), the farm conversion and Stage B wait for approval.
+
+---
+
+# Final correction: flowered grass fixed (ENV-001 Batch 2 is technically complete)
+
+The targeted correction package replaces the two flowered files. **ENV-001 Batch 2 is technically complete and ready for final visual approval.**
+
+## What was installed
+
+| File | Old MD5 (backed up) | New MD5 (installed, checked by the tests) |
+| --- | --- | --- |
+| `ground_flowered_spring.png` | 3da65784d4445789253047908dbf0ca5 | **dafb57e1de7775d44e9d5a168f3035f2** |
+| `blend_flowered_spring.png` | 27d794b22cd273d812a0802e8d0f60ce | **46e34db8f5ff78eee854c6725863bc44** |
+
+- **Checksums:** both delivered files matched the checksums in the brief before installing.
+- **Backups:** the previous files are kept in `art/source/env/batch2_revision2/superseded_flowered/`.
+- **Known defects:** `KNOWN_ART_DEFECTS` is now empty, so every check is strict for every sheet.
+
+## The correction changed only the defect
+
+I compared each file with the one it replaces, pixel by pixel:
+
+| File | Pixels changed | Where | Alpha |
+| --- | --- | --- | --- |
+| `ground_flowered_spring.png` | 30 | Column x 123 only, rows 1–30 | Identical |
+| `blend_flowered_spring.png` | 235 | Columns x 91, 123, 219, 251, 283, 315, 347, 379, 411, 443, 475, 507 only (local x 27 of row 3), rows 97–126 | Identical, still only fully clear or fully solid |
+
+- **The repaired column now blends in:** its average brightness is 131.7, between its neighbours (137.5 and 126.6). Before, it was 31.
+- **Sizes and modes:** unchanged (128 × 32 and 512 × 128, RGBA).
+
+## Results
+
+**Automated checks: 610, all passing on two runs, with no known-defect exceptions.** The count rose from 609 because the flowered line check, previously reported as a known defect, now runs as a normal check and passes.
+
+| Check (flowered) | Revision 2 | Corrected |
+| --- | --- | --- |
+| Hard 1-pixel lines 16+ px | 1 (known defect) | **0, pass** |
+| Edge brightness shift (limit 8) | 4.6 | 5.1, pass |
+| Edge detail (85–115%) | 105% | 106%, pass (106, 103, 109, 105%) |
+| Detail across joins (minimum 70%) | 98% | 98%, pass |
+| Variation similarity | 0.04 | 0.04, pass |
+| Transition sheet: binary alpha, order, corners and diagonals, 0 stray pixels, variations distinct, full tile matches ground | pass | pass |
+
+**All 16 transition configurations:**
+- **Masks:** the masks are unchanged, so every configuration passes the same checks as before. The sampler render (`03_…`) shows all of them with the corrected art.
+- **No new lines:** a scan of every tile finds no lines at least 16 px long in any sheet.
+- **One short run, not a seam:** a short dark run at local x 1 of variation 3 (rows 9–16, 8 px long) was already in the sheet before the correction. It is a grass stem, not a seam: it's half the length the check looks for, and it doesn't show as a line in the renders.
+
+**Rendered-frame verification, repeated:** in each of four scenes (full-screen flowered, the shape sampler, the patches and the garden), 0 of 614,400 pixels differ from the source PNGs. Also 0 tiles are off the 32 px grid, and 0 screen pixels are left without ground.
+
+**Performance:** the garden ground builds in 41–52 ms; 12 layers, 1,302 tiles.
+
+**A correction to my earlier report:** the earlier report said flowered's single-variation edge shift of 16.3 was "mostly the dark line". That was wrong. The 16.3 belongs to the third variation (index 2), not the one with the line, and it is the same in the corrected file. It's a measurement of one variation's edge on its own. The enforced whole-sheet value is 5.1, well inside the limit, and no framing shows in the renders.
+
+## Screenshots (`docs/stage_a1_batch2_final/`)
+
+| File | Shows |
+| --- | --- |
+| `02_flowered_full_screen.png` | Corrected flowered grass over a whole screen |
+| `03_flowered_transitions_before_after.png` | All 15 shapes on maintained grass, before and after, same scene and zoom (2.3×). The lines are gone. |
+| `03b_flowered_by_track_before_after.png` | Flowered grass by the track, before and after (4×) |
+| `04_garden_updated.png` | The garden scene with the corrected flowered grass |
+| `05_flowered_source_before_after.png` | The source tiles at 6×: variation 3 and transition shapes 10, 11 and 15 |
+| `06_character_on_flowered.png` | The farmer on corrected flowered grass at normal zoom (shown 2×) |
+
+## Nothing else changed
+
+- **Code:** only `scripts/env_library.gd` changed, to update the two checksums.
+- **Tests:** in `tests/smoke_test.gd`, the known-defect list is now empty.
+- **Artwork:** the other 11 supplied spring files are byte-for-byte unchanged and checked by the tests (meadow, shaded and wild with their transitions, Revision 4 maintained grass, dirt and its transitions, soil).
+- **Gameplay and the farm:** no gameplay script, scene or farm file was touched.
+
+## Status
+
+- **ENV-001 Batch 2 is technically complete:** every check passes, with no exceptions, and the render matches the source art exactly. Ready for final visual approval.
+- **On hold until approval:** Batch 3 (cobblestone roads and farming soil), the farm conversion and Stage B.
