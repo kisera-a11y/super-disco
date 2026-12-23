@@ -127,7 +127,14 @@ no single pixel scale yet.** That should be settled before more assets are made.
 - **Saving:** mined minerals are kept in `Game.minerals`. Deposit states save through `save_system.gd` when the scene has a deposit field.
 - **Validation:** `tests/smoke_test.gd` (`_r2_checks`). Art defects are listed in `KNOWN_R2_DEFECTS`.
 
-## 6e. Natural rock destruction (ENV-002 R3-A3 ready for approval; R3-A2 and R3-A superseded)
+## 6e. Natural rock destruction (ENV-002 R3-A3 in the playable farm; R3-A2 and R3-A archived)
+- **Farm rocks:**
+  - `scripts/rock.gd` draws R3-A3 frames at the R1 origin, with the R1 footprint, plus R1 shadows in `main.rock_shadows`.
+  - `scripts/quarry.gd` gives each spot a fixed kind (`VARIANTS`), measures mallet reach to the footprint edge, keeps rubble until morning, and supplies raider obstacle tiles.
+  - The mallet's blow lands on the impact frame (`player.pending_strike`).
+  - Physics layer 16 is ground clutter (debris and rubble): checked by the hoe, fences and buildings, never walked into.
+  - Saves store each rock's kind, stage and blows, plus `rock_rubble`.
+  - Report: `docs/env002_r3a3_farm_integration.md`.
 - **R3-A3:**
   - **Where it lives:** `assets/env/env002/r3a3/`.
   - **How it's made:** `tools/r3a3_cleanup.py` applies the 23-pixel cleanup to R3-A2.
@@ -165,7 +172,7 @@ assets/env/env002/r2/atlases/<atlas>.png, manifest.json   (regions "<family>_<st
 assets/sfx/rock_<hit|clang|break>.wav   (optional; none yet)
 art/source/    original sheets; never loaded by the game, only cut up by the tools
 tools/         Python slicers/generators + Godot screenshot scenes
-tests/         smoke_test.tscn (headless, 759 checks)
+tests/         smoke_test.tscn (headless, 768 checks)
 docs/          screenshots used by README.md, and this overview
 ```
 Name prefixes: `crop_<crop>_<stage>`, `npc_<id>_<down|up|side|walk>`, `portrait_<id>`, `interior_<room>`, `tool_<tool>[_iron|_gold]`, `weapon_<id>`, `shield_<id>`, `seeds_<crop>`, `produce_<item>`, `fish_<id>`, `animal_<kind>`, `townmap_<building>`.

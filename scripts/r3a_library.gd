@@ -1,7 +1,8 @@
 extends RefCounted
 ## ENV-002 R3-A / R3-A2 / R3-A3: destruction stages for 17 of the approved R1 natural rocks.
-## Validation only (scenes/r3a_test.tscn). The playable farm, the R1 library,
-## R2 deposits, mining, drops and the economy don't use this.
+## R3-A3 is the approved production set: the farm's rocks (rock.gd) draw
+## its frames, always naming the set. The others stay for the validation
+## scene (scenes/r3a_test.tscn) and archive. R2 deposits don't use this.
 ##
 ## Each rock is one sheet of five 112 x 112 cells: intact, cracked, heavily
 ## cracked, breaking, rubble, all sharing the origin (56, 104). The intact cell
@@ -113,36 +114,38 @@ static func supplied_md5() -> Dictionary:
 static var _manifests := {}
 
 
-static func manifest() -> Array:
-	if not _manifests.has(current):
-		_manifests[current] = JSON.parse_string(FileAccess.get_file_as_string(dir() + "manifest.json"))
-	return _manifests[current]
+static func manifest(set_name := "") -> Array:
+	var s := set_name if set_name != "" else current
+	if not _manifests.has(s):
+		_manifests[s] = JSON.parse_string(FileAccess.get_file_as_string(SETS[s]["dir"] + "manifest.json"))
+	return _manifests[s]
 
 
 static func ids() -> Array:
 	return manifest().map(func(e): return e["id"])
 
 
-static func entry(id: String) -> Dictionary:
-	for e in manifest():
+static func entry(id: String, set_name := "") -> Dictionary:
+	for e in manifest(set_name):
 		if e["id"] == id:
 			return e
 	return {}
 
 
-static func sheet_path(id: String) -> String:
-	return dir() + "sheets/" + entry(id)["file"]
+static func sheet_path(id: String, set_name := "") -> String:
+	var s := set_name if set_name != "" else current
+	return SETS[s]["dir"] + "sheets/" + entry(id, s)["file"]
 
 
-static func origin(id: String) -> Vector2:
-	var o: Array = entry(id)["origin"]
+static func origin(id: String, set_name := "") -> Vector2:
+	var o: Array = entry(id, set_name)["origin"]
 	return Vector2(o[0], o[1])
 
 
-static func frame(id: String, state: int) -> AtlasTexture:
-	var r: Array = entry(id)["rects"][state]
+static func frame(id: String, state: int, set_name := "") -> AtlasTexture:
+	var r: Array = entry(id, set_name)["rects"][state]
 	var t := AtlasTexture.new()
-	t.atlas = load(sheet_path(id))
+	t.atlas = load(sheet_path(id, set_name))
 	t.region = Rect2(r[0], r[1], r[2], r[3])
 	return t
 

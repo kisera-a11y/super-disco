@@ -56,7 +56,7 @@ func till_problem(cell: Vector2i) -> String:
 	box.size = Vector2(TILE - 8, TILE - 8)
 	query.shape = box
 	query.transform = Transform2D(0, r.get_center())
-	query.collision_mask = 1 | 8
+	query.collision_mask = 1 | 8 | 16  # 16: debris and rubble (rock.gd)
 	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return "Something's in the way of the hoe."
 	return ""

@@ -51,7 +51,7 @@ func placement_problem(cell: Vector2i, item: String) -> String:
 	box.size = Vector2(TILE - 6, TILE - 6)
 	query.shape = box
 	query.transform = Transform2D(0, Vector2(cell) * TILE + Vector2(TILE, TILE) / 2.0)
-	query.collision_mask = 1 | 2 | 4 | FenceScript.GATE_LAYER
+	query.collision_mask = 1 | 2 | 4 | FenceScript.GATE_LAYER | 16  # 16: debris and rubble
 	if not world.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return "Something's in the way."
 	return ""

@@ -123,6 +123,28 @@ func _ready() -> void:
 		Game.stone = 11
 		main.player.global_position = main.quarry.rocks[0].global_position + Vector2(-22, 0)
 		main.player.facing = Vector2.RIGHT
+	# SHOT_ROCKS=i: stand to the left of farm rock i with the mallet, facing it.
+	# SHOT_ROCK_STAGES=i:stage,...: set rocks to big, mid, small, breaking or rubble.
+	if OS.get_environment("SHOT_ROCK_STAGES") != "":
+		for pair in OS.get_environment("SHOT_ROCK_STAGES").split(","):
+			var kv := pair.split(":")
+			var r = main.quarry.rocks.get(int(kv[0]))
+			if r == null:
+				continue
+			if kv[1] in ["big", "mid", "small"]:
+				r.set_stage(kv[1])
+			else:
+				while not r.broken:
+					r.smash(4)
+				# Hold the breaking frame for the shot, or go straight to rubble.
+				r.breaking_time = 999.0 if kv[1] == "breaking" else 0.0001
+	if OS.get_environment("SHOT_ROCKS") != "":
+		var i := int(OS.get_environment("SHOT_ROCKS"))
+		var r = main.quarry.rocks.get(i, main.quarry.rubble.get(i))
+		var area: Rect2 = r.world_rect()
+		main.player.tool = main.player.Tool.MALLET
+		main.player.global_position = Vector2(area.position.x - 12, r.global_position.y - 2)
+		main.player.facing = Vector2.RIGHT
 	var ride_shot := OS.get_environment("SHOT_RIDE") != ""
 	if ride_shot:
 		var steed := Game.add_animal("horse")
@@ -425,5 +447,9 @@ func _ready() -> void:
 		print("SHOT_PLAYER_SCREEN ", main.player.get_global_transform_with_canvas().origin)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if OS.get_environment("SHOT_ROCKS") != "":
+		var i := int(OS.get_environment("SHOT_ROCKS"))
+		var r = main.quarry.rocks.get(i, main.quarry.rubble.get(i))
+		print("ROCK_SCREEN ", r.get_global_transform_with_canvas().origin)
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_OUT"))
 	get_tree().quit()

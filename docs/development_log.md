@@ -2,7 +2,20 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
-## 2026-12-23: ENV-002 R3-A3 final pixel cleanup (ready for approval)
+## 2026-12-23: ENV-002 R3-A3 production integration (in review)
+
+- **Rocks:** the farm's 21 rocks are now the approved R1 rocks (all 17 kinds) with R3-A3 destruction stages, R1 shadows and footprints.
+- **Mining:** unchanged: the mallet, 6/4/3 blows and 5 stone. The blow now lands on the impact frame; then breaking (0.18 s) and rubble until morning.
+- **Saves:** store each rock's kind, damage and rubble.
+- **Checks:** 768 of 768 on two runs.
+- **Outstanding:**
+  - no seasonal rock art;
+  - small rocks hidden under the south-east saplings;
+  - the same yield for every size;
+  - the pickaxe prop is hidden behind cluster_04.
+- **Report:** `env002_r3a3_farm_integration.md`
+
+## 2026-12-23: ENV-002 R3-A3 final pixel cleanup (approved)
 
 - **What changed:** R3-A2's breaking frames, at only the reported defect pixels:
   - 22 pinhole pixels filled with a neighbouring stone colour. The R3-A2 report had listed 18 holes; four of them are 2 px wide.

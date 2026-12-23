@@ -94,7 +94,7 @@ func _blocked(rect: Rect2, exclude: Array[RID] = []) -> bool:
 	box.size = rect.size
 	query.shape = box
 	query.transform = Transform2D(0, rect.get_center())
-	query.collision_mask = 1 | 2 | 4 | 8
+	query.collision_mask = 1 | 2 | 4 | 8 | 16  # 16: debris and rubble
 	query.exclude = exclude
 	return not world.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 

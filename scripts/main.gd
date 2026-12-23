@@ -70,6 +70,7 @@ var fences: Node
 var woodland: Node
 ## Rocks to break with the mallet for stone.
 var quarry: Node
+var rock_shadows: Node2D
 ## Buildings made with wood: the farmhouse (and its expansions), barn and stable.
 var construction: Node
 var player: CharacterBody2D
@@ -138,6 +139,9 @@ func _ready() -> void:
 	farm = FarmScript.new()
 	add_child(farm)
 	_build_interiors()
+	# Contact shadows of the farm's rocks: under the Y-sorted world.
+	rock_shadows = Node2D.new()
+	add_child(rock_shadows)
 
 	world = Node2D.new()
 	world.y_sort_enabled = true
@@ -163,7 +167,7 @@ func _ready() -> void:
 	player.woodland = woodland
 	quarry = QuarryScript.new()
 	add_child(quarry)
-	quarry.setup(world)
+	quarry.setup(world, rock_shadows)
 	player.quarry = quarry
 	construction = ConstructionScript.new()
 	add_child(construction)
@@ -253,8 +257,7 @@ func _update_raid_paths() -> void:
 	var cells: Array = []
 	for t in woodland.trees.values():
 		cells.append(farm.world_to_cell(t.global_position - Vector2(0, 4)))
-	for r in quarry.rocks.values():
-		cells.append(farm.world_to_cell(r.global_position - Vector2(0, 4)))
+	cells.append_array(quarry.obstacle_cells())
 	var all: Array = construction.buildings.values()
 	all.append(construction.house)
 	for b in all:

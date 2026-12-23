@@ -182,7 +182,9 @@ func _physics_process(delta: float) -> void:
 		if strike_in <= 0.0:
 			var target := pending_strike
 			pending_strike = null
-			if is_instance_valid(target) and deposits:
+			if is_instance_valid(target) and target.is_in_group("rocks"):
+				_strike_rock(target)
+			elif is_instance_valid(target) and deposits:
 				deposits.strike(target, Game.tool_level("mallet"))
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	block_flash = maxf(block_flash - delta, 0.0)
@@ -593,6 +595,13 @@ func smash() -> void:
 	var rock: Node = quarry.rock_in_reach(global_position, facing) if quarry else null
 	if rock == null:
 		return
+	# The blow lands on the swing's impact frame, once per swing.
+	pending_strike = rock
+	strike_in = impact_delay()
+
+
+## The mallet lands on a farm rock: its blow, and any stone it gives.
+func _strike_rock(rock: Node) -> void:
 	var was: String = rock.stage
 	var gained: int = rock.smash(Game.TOOL_POWER[Game.tool_level("mallet")])
 	if gained > 0:

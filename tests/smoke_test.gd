@@ -1240,20 +1240,24 @@ func _ready() -> void:
 	player.facing = Vector2.UP
 	Game.stone = 0
 	for i in 2:
-		player.smash()
+		await _mallet_blow(player)
 	check(Game.stone == 0 and rock.stage == "big", "a big rock takes 3 blows")
-	player.smash()
+	await _mallet_blow(player)
 	check(Game.stone == 2 and rock.stage == "mid", "breaking the big rock gives 2 stone and leaves a medium one")
 	for i in 3:
-		player.smash()
-	check(Game.stone == 5 and not quarry.rocks.has(0), "medium and small stages give 3 more stone, then it's gone")
-	var surfaced := false
+		await _mallet_blow(player)
+	check(Game.stone == 5 and not quarry.rocks.has(0) and quarry.rubble.has(0), "medium and small stages give 3 more stone, then only rubble is left")
+	quarry.new_day(func(_p): return false)
+	check(not quarry.rubble.has(0), "the rubble is cleared away overnight")
+	var surfaced: bool = quarry.rocks.has(0)
 	for i in 60:
-		quarry.new_day(func(_p): return false)
-		if quarry.rocks.has(0):
-			surfaced = true
+		if surfaced:
 			break
-	check(surfaced and quarry.rocks[0].stage == "big", "a new boulder surfaces in a cleared spot")
+		quarry.new_day(func(_p): return false)
+		surfaced = quarry.rocks.has(0)
+	check(surfaced and quarry.rocks[0].stage == "big" and quarry.rocks[0].variant == quarry.variant_at(0),
+		"a new rock (the same one) surfaces in a cleared spot")
+	await _farm_rock_checks(main)
 
 	var wcell := Vector2i(36, 16)
 	Game.stone = 2
@@ -1698,7 +1702,7 @@ func _ready() -> void:
 			or not ResourceLoader.exists("res://assets/sprites/seasons/fall/%s.png" % fall_tree)),
 		"the land changes to its fall art: autumn grass and trees")
 	var a_rock = get_tree().get_nodes_in_group("rocks")[0]
-	check(a_rock.sprite.texture.resource_path.contains("seasons/fall/"), "rocks get their fall art")
+	check(a_rock.sprite.texture.atlas.resource_path.contains("env002/r3a3/"), "rocks keep their approved R1 look in the fall (no seasonal rock art)")
 	check(main.terrain.sources["water"].texture.resource_path.ends_with("seasons/fall/terrain_water.png")
 		and main.terrain.sources["dirt"].texture.resource_path.ends_with("seasons/fall/terrain_dirt.png")
 		and main.terrain.sources["cliff"].texture.resource_path.ends_with("seasons/fall/terrain_cliff.png"),
@@ -2064,7 +2068,14 @@ func _ready() -> void:
 	gone.cleared.emit(gone)
 	gone.queue_free()
 	var rock_id: int = main.quarry.rocks.keys()[0]
-	main.quarry.rocks[rock_id].set_stage("small")
+	main.quarry.rocks[rock_id].set_stage("mid")
+	main.quarry.rocks[rock_id].hits = 1
+	var rock_variant: String = main.quarry.rocks[rock_id].variant
+	# A rock broken today: its rubble is saved too.
+	var rubble_id: int = main.quarry.rocks.keys()[1]
+	var rubble_variant: String = main.quarry.rocks[rubble_id].variant
+	while main.quarry.rocks.has(rubble_id):
+		main.quarry.rocks[rubble_id].smash(4)
 	con.buildings["windmill"].damage(999)
 	main.go_to_town()
 	box.close()
@@ -2109,7 +2120,13 @@ func _ready() -> void:
 		and loaded.fences.fences[wall_cell].hp == 3, "fences and walls come back, damage and all")
 	check(loaded.woodland.trees.size() == want["trees"] and loaded.woodland.trees[stumped].stage == "stump"
 		and not loaded.woodland.trees.has(felled), "trees come back: stumps stay stumps, felled trees stay gone")
-	check(loaded.quarry.rocks.size() == want["rocks"] and loaded.quarry.rocks[rock_id].stage == "small", "rocks come back")
+	var back_rock = loaded.quarry.rocks.get(rock_id)
+	check(loaded.quarry.rocks.size() == want["rocks"] and back_rock != null and back_rock.stage == "mid" and back_rock.hits == 1
+		and back_rock.variant == rock_variant and back_rock.state == 1, "rocks come back: the same rock, partly broken, cracked as before")
+	var back_rubble = loaded.quarry.rubble.get(rubble_id)
+	check(back_rubble != null and back_rubble.variant == rubble_variant and back_rubble.broken and back_rubble.state == 4
+		and back_rubble.collision_layer == 0 and not loaded.quarry.rocks.has(rubble_id) and back_rubble.smash(4) == 0,
+		"a broken rock comes back as rubble: no collision and no more stone")
 	check(loaded.construction.buildings.keys() == want["buildings"] and loaded.construction.buildings["windmill"].state == "ruined"
 		and not loaded.doors.has("windmill"), "buildings come back, wrecked ones still wrecked")
 	check(loaded.location == "town" and loaded.player.area == "town" and loaded.player.global_position == want["pos"],
@@ -3663,10 +3680,17 @@ func _r3a_checks(set_name := "r3a", strict := false) -> void:
 			print("KNOWN ART DEFECT %s: %s (%s)" % [tag, a[1], KNOWN_R3A_DEFECTS.get(a[2], "not listed")])
 	# Nothing outside the validation scene uses either set.
 	var users := []
-	for f in ["res://scripts/main.gd", "res://scripts/rock_library.gd", "res://scripts/destructible_rock.gd", "res://scripts/deposit_field.gd", "res://scripts/player.gd"]:
+	for f in ["res://scripts/main.gd", "res://scripts/rock_library.gd", "res://scripts/destructible_rock.gd", "res://scripts/deposit_field.gd",
+			"res://scripts/player.gd", "res://scripts/quarry.gd", "res://scripts/rock.gd", "res://scripts/save_system.gd"]:
 		if FileAccess.get_file_as_string(f).contains("r3a"):
 			users.append(f)
-	check(users.is_empty(), "%s: only the validation scene uses it (farm, R1 library, R2 deposits and mining untouched) %s" % [tag, users])
+	# The farm's rocks (rock.gd, quarry.gd) use R3-A3, by name; nothing else does.
+	var farm_set := FileAccess.get_file_as_string("res://scripts/rock.gd").contains('ART_SET := "r3a3"')
+	if set_name == "r3a3":
+		check(farm_set and users == ["res://scripts/quarry.gd", "res://scripts/rock.gd"],
+			"%s: the farm's rocks draw this set; the R1 library, R2 deposits and main game scripts don't use it %s" % [tag, users])
+	else:
+		check(farm_set, "%s: archived only: the farm draws R3-A3, not this set" % tag)
 	# Shadows: R1's for every stage; rubble's shrunk and faded, still centred.
 	var sh0: Sprite2D = L.make_shadow("boulder_02", Vector2(100, 100), 0)
 	var sh4: Sprite2D = L.make_shadow("boulder_02", Vector2(100, 100), 4)
@@ -3715,6 +3739,136 @@ func _r3a3_pixel_diff(L) -> Array:
 	if found != 23 or expected.size() != 23:
 		problems.append("%d of %d logged pixels changed" % [found, expected.size()])
 	return problems
+
+
+## One mallet swing, waiting for it to land on the swing's impact frame.
+func _mallet_blow(p: Node) -> void:
+	p.smash()
+	for i in 120:
+		if p.pending_strike == null:
+			return
+		await get_tree().physics_frame
+
+
+## Takes every rock off the farm and puts a fresh one on every spot.
+func _reset_quarry(quarry: Node) -> void:
+	for r in quarry.rocks.values() + quarry.rubble.values():
+		r.collision_layer = 0
+		r.queue_free()
+	quarry.rocks.clear()
+	quarry.rubble.clear()
+	await get_tree().process_frame
+	for i in quarry.spots.size():
+		quarry._spawn(i)
+	await get_tree().physics_frame
+
+
+## Whether anything on physics layer `mask` is at `pos`.
+func _solid_at(pos: Vector2, mask: int) -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = pos
+	q.collision_mask = mask
+	return not get_viewport().world_2d.direct_space_state.intersect_point(q, 1).is_empty()
+
+
+## ENV-002 R3-A3 in the playable farm: all 17 rocks placed, drawn, mined with
+## the mallet through all five stages, and cleared.
+func _farm_rock_checks(main: Node) -> void:
+	var R3A := preload("res://scripts/r3a_library.gd")
+	var R1 := preload("res://scripts/rock_library.gd")
+	var tag := "ENV-002 R3-A3 on the farm"
+	var quarry = main.quarry
+	var player = main.player
+	var farm = main.farm
+	await _reset_quarry(quarry)
+	var seen := {}
+	for r in quarry.rocks.values():
+		seen[r.variant] = true
+	check(seen.size() == 17 and quarry.rocks.size() == quarry.spots.size(),
+		"%s: every rock spot has a rock, and all 17 approved rocks are on the farm (%d kinds, %d rocks)" % [tag, seen.size(), quarry.rocks.size()])
+	var bad := []
+	for i in quarry.rocks:
+		var r = quarry.rocks[i]
+		var tex: AtlasTexture = r.sprite.texture
+		var ok: bool = tex.atlas.resource_path == R3A.sheet_path(r.variant, "r3a3") and tex.region == R3A.frame(r.variant, 0, "r3a3").region
+		ok = ok and r.sprite.offset == -Vector2(56, 104) and not r.sprite.centered and r.position == quarry.spots[i]
+		ok = ok and r.get_parent() == main.world and r.shadow != null and r.shadow.get_parent() == main.rock_shadows
+		ok = ok and r.shadow.texture == R1.shadow_texture(r.variant) and r.shadow.position == quarry.spots[i] + R1.shadow_offset(r.variant)
+		if r.blocks():
+			ok = ok and r.collision_layer == R1.SOLID_LAYER and r.shape.position == R1.footprint(r.variant).get_center()
+			ok = ok and _solid_at(r.world_rect().get_center(), 1)
+		else:
+			ok = ok and r.collision_layer == 0 and r.variant == "debris_04"
+		ok = ok and farm.till_problem(Vector2i(quarry.spots[i] / 32.0)) != ""
+		if not ok:
+			bad.append("%d:%s" % [i, r.variant])
+	check(bad.is_empty() and main.world.y_sort_enabled and main.rock_shadows.get_index() < main.world.get_index(),
+		"%s: each rock draws its intact R3-A3 frame at the R1 origin (56, 104) on its spot, Y-sorted in the world over its R1 contact shadow, blocks with its R1 footprint (debris_04 doesn't), and can't be tilled %s" % [tag, bad])
+	var blocking_cells := 0
+	for r in quarry.rocks.values():
+		if r.blocks():
+			blocking_cells += quarry.cells_of(r.world_rect()).size()
+	check(quarry.obstacle_cells().size() == blocking_cells and blocking_cells >= 20,
+		"%s: raiders path around every tile a rock's footprint covers (%d tiles)" % [tag, blocking_cells])
+
+	# Mine every rock with the basic mallet, from below.
+	Game.tool_levels["mallet"] = 0
+	player.tool = player.Tool.MALLET
+	var impact_ok := false
+	var problems := []
+	for i in quarry.rocks.keys():
+		var r = quarry.rocks[i]
+		player.global_position = r.global_position + Vector2(0, 10)
+		player.facing = Vector2.UP
+		Game.stone = 0
+		var states := [r.state]
+		var blows := 0
+		var stone_steps := []
+		while quarry.rocks.has(i) and blows < 12:
+			player.smash()
+			if blows == 0 and i == quarry.rocks.keys()[0]:
+				impact_ok = player.pending_strike == r and r.hits == 0 and player.impact_delay() > 0.0
+			for f in 120:
+				if player.pending_strike == null:
+					break
+				await get_tree().physics_frame
+			if blows == 0 and i == quarry.rocks.keys()[0]:
+				impact_ok = impact_ok and r.hits == 1
+			blows += 1
+			stone_steps.append(Game.stone)
+			if r.state != states.back():
+				states.append(r.state)
+		var breaking: bool = r.state == 3 and r.breaking_time > 0.0 and r.breaking_time <= 0.18
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var passable: bool = r.collision_layer == 0 and (r.shape == null or r.shape.disabled) and not _solid_at(r.world_rect().get_center(), 1)
+		await get_tree().create_timer(0.25).timeout
+		states.append(r.state)
+		var shadow_ok: bool = r.shadow != null and r.shadow.scale.x < 1.0 and r.shadow.get_parent() == main.rock_shadows
+		# Hitting the rubble gives nothing more.
+		var stone := Game.stone
+		player.smash()
+		for f in 30:
+			await get_tree().physics_frame
+		var no_more: bool = Game.stone == stone and r.smash(4) == 0 and quarry.rock_in_reach(player.global_position, Vector2.UP) == null
+		var ok: bool = blows == 6 and stone_steps == [0, 0, 2, 2, 4, 5] and states == [0, 1, 2, 3, 4] and breaking and passable
+		ok = ok and shadow_ok and no_more and quarry.rubble.get(i) == r and farm.till_problem(Vector2i(quarry.spots[i] / 32.0)) != ""
+		if not ok:
+			problems.append("%d:%s blows=%d stone=%s states=%s breaking=%s passable=%s shadow=%s no_more=%s" % [
+				i, r.variant, blows, stone_steps, states, breaking, passable, shadow_ok, no_more])
+	check(impact_ok, "%s: the mallet's blow lands on the swing's impact frame, not when the swing starts" % tag)
+	check(problems.is_empty(),
+		"%s, all 21 rocks: 6 basic-mallet blows give 2, 2 and 1 stone as before; intact -> cracked -> heavily cracked -> breaking (0.18 s) -> rubble; collision off at the break; rubble shadow; no more stone from rubble; rubble can't be tilled %s" % [tag, problems])
+	check(quarry.rocks.is_empty() and quarry.rubble.size() == quarry.spots.size() and quarry.obstacle_cells().is_empty(),
+		"%s: rubble doesn't block raiders' paths" % tag)
+	var shadows_before: int = main.rock_shadows.get_child_count()
+	quarry.new_day(func(_p): return true)
+	for f in 3:
+		await get_tree().process_frame
+	check(quarry.rubble.is_empty() and quarry.rocks.is_empty() and main.rock_shadows.get_child_count() == 0 and shadows_before == quarry.spots.size(),
+		"%s: overnight the rubble and its shadows are cleared away (no rock surfaces where something's in the way)" % tag)
+	await _reset_quarry(quarry)
+	Game.stone = 0
 
 
 ## Enclosed transparent holes of at most `max_px` pixels: their top-left points.

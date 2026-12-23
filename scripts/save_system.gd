@@ -103,7 +103,11 @@ static func capture(main: Node) -> Dictionary:
 	var rocks := {}
 	for i in main.quarry.rocks:
 		var r: Node = main.quarry.rocks[i]
-		rocks[i] = {"stage": r.stage, "hits": r.hits}
+		rocks[i] = {"stage": r.stage, "hits": r.hits, "variant": r.variant}
+	# Rubble from rocks broken today (cleared the next morning).
+	var rubble := {}
+	for i in main.quarry.rubble:
+		rubble[i] = main.quarry.rubble[i].variant
 	return {
 		"version": VERSION,
 		"summary": {"date": Game.date_text(), "clock": Game.clock_text(), "gold": Game.gold,
@@ -120,6 +124,7 @@ static func capture(main: Node) -> Dictionary:
 		"structures": structures,
 		"trees": trees,
 		"rocks": rocks,
+		"rock_rubble": rubble,
 		# Destructible deposits (ENV-002 R2): only where a map has them.
 		"deposits": main.deposits.capture() if main.get("deposits") != null else {},
 		"farm_layout": FARM_LAYOUT,
@@ -166,16 +171,22 @@ static func restore(main: Node, data: Dictionary) -> void:
 		tree.age = info["age"]
 		tree.refresh_look()
 	var quarry: Node = main.quarry
-	for r in quarry.rocks.values():
+	for r in quarry.rocks.values() + quarry.rubble.values():
 		r.collision_layer = 0
 		r.queue_free()
 	quarry.rocks.clear()
+	quarry.rubble.clear()
+	# Saves from before the R3-A3 rocks have no variant: each spot's own is used.
 	for i in data["rocks"]:
 		if old_farm and i >= quarry.spots.size():
 			continue
-		var rock: Node = quarry._spawn(i)
+		var rock: Node = quarry._spawn(i, data["rocks"][i].get("variant", ""))
 		rock.set_stage(data["rocks"][i]["stage"])
 		rock.hits = data["rocks"][i]["hits"]
+	var rubble_data: Dictionary = data.get("rock_rubble", {})
+	for i in rubble_data:
+		if i < quarry.spots.size() and not quarry.rocks.has(i):
+			quarry.restore_rubble(i, rubble_data[i])
 	# Destructible deposits (ENV-002 R2), where the map has them.
 	if main.get("deposits") != null:
 		main.deposits.restore(data.get("deposits", {}))
