@@ -2,6 +2,29 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
+## 2026-12-23: ENV-002 R2 destructible rocks and minerals (in review)
+
+- **Art:** 7 atlases (29 families × 5 states, plus effects and drops) installed exactly as supplied.
+- **Systems added:**
+  - reusable deposits with five states;
+  - mining with the mallet, landing on the impact frame;
+  - tool-level gating;
+  - effects;
+  - drops collected once;
+  - respawn;
+  - save and load;
+  - minerals in the inventory.
+- **Test scene:** `scenes/env002_test.tscn`. Nothing is placed on the playable farm.
+- **Checks:** 34 new; 714 in all, passing on two runs.
+- **Problems found:**
+  - every region is stretched to the full cell width;
+  - holes in 26 regions;
+  - specks in 13 regions;
+  - slivers;
+  - no silver or obsidian drop art;
+  - no sounds or shadows.
+- **Report:** `env002_r2_destructible.md`
+
 ## 2026-12-23: ENV-002 R1 natural rocks approved and archived
 
 **Approval:** ChatGPT approved Revision 2: technically, and artistically on condition of final corrections.

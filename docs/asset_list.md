@@ -73,7 +73,7 @@ These are references only and aren't cut: `player_front_plan.png`,
 
 **Environment art in progress:**
 - **Cobblestone and farming soil (ENV-001 Batch 3):** [specification](env_batch3_requirements.md).
-- **Destructible rocks (ENV-002 R2):** to be supplied separately by ChatGPT.
+- **Destructible rocks and minerals (ENV-002 R2, staging, in review):** 29 families × 5 states, effects and drops, in `assets/env/env002/r2/`; see the [R2 report](env002_r2_destructible.md). Corrections needed: final pixel sizes, holes, specks, slivers, silver and obsidian drop art, sounds.
 
 ## 3. Needed, in priority order
 

@@ -120,6 +120,8 @@ static func capture(main: Node) -> Dictionary:
 		"structures": structures,
 		"trees": trees,
 		"rocks": rocks,
+		# Destructible deposits (ENV-002 R2): only where a map has them.
+		"deposits": main.deposits.capture() if main.get("deposits") != null else {},
 		"farm_layout": FARM_LAYOUT,
 	}
 
@@ -174,6 +176,9 @@ static func restore(main: Node, data: Dictionary) -> void:
 		var rock: Node = quarry._spawn(i)
 		rock.set_stage(data["rocks"][i]["stage"])
 		rock.hits = data["rocks"][i]["hits"]
+	# Destructible deposits (ENV-002 R2), where the map has them.
+	if main.get("deposits") != null:
+		main.deposits.restore(data.get("deposits", {}))
 
 	# Fences, gates and walls.
 	for f in data["fences"]:

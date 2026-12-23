@@ -44,6 +44,12 @@ var fences: Node
 var woodland: Node
 ## Set by main: the breakable rocks.
 var quarry: Node
+## ENV-002 R2 destructible rocks and mineral deposits (deposit_field.gd).
+## Only the ENV-002 test scene sets this so far; the farm leaves it null.
+var deposits: Node
+## A deposit struck by the current mallet swing, waiting for the impact frame.
+var pending_strike: Node
+var strike_in := 0.0
 ## Set by main: barns, stables and the farmhouse.
 var construction: Node
 var tool := Tool.HOE
@@ -171,6 +177,13 @@ func _physics_process(delta: float) -> void:
 
 	action_cooldown = maxf(action_cooldown - delta, 0.0)
 	swing_time = maxf(swing_time - delta, 0.0)
+	if pending_strike != null:
+		strike_in -= delta
+		if strike_in <= 0.0:
+			var target := pending_strike
+			pending_strike = null
+			if is_instance_valid(target) and deposits:
+				deposits.strike(target, Game.tool_level("mallet"))
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	block_flash = maxf(block_flash - delta, 0.0)
 	roll_time = maxf(roll_time - delta, 0.0)
@@ -552,6 +565,16 @@ func chop() -> void:
 func smash() -> void:
 	_start_swing("mallet", 0.3)
 	action_cooldown = 0.45
+	# A destructible deposit in reach takes the blow when the mallet lands
+	# (the swing's last frame), once per swing.
+	if deposits:
+		var target: Node = deposits.target_in_reach(global_position, facing)
+		if target:
+			pending_strike = target
+			strike_in = impact_delay()
+			return
+	if farm == null:
+		return
 	var cell := target_cell()
 	if fences and fences.has_fence(cell):
 		var kind: String = fences.fences[cell].kind
@@ -645,6 +668,13 @@ func attack() -> void:
 		# Anything right on top of you always gets hit; otherwise it must be in the cone.
 		if to.length() < 14.0 or absf(angle_difference(facing.angle(), to.angle())) <= arc + 0.25:
 			enemy.hit(w["damage"], facing if to.length() < 1.0 else to.normalized(), w["knockback"])
+
+
+## Seconds from the start of the current swing to its impact frame (the last
+## frame of its animation, which the swing spreads evenly over its length).
+func impact_delay() -> float:
+	var n: int = Frames.ANIMS[swing_anim]["frames"].size() if Frames.ANIMS.has(swing_anim) else 1
+	return swing_total * float(n - 1) / n
 
 
 ## Starts an action: `kind` is the tool or weapon kind (see SWING_ANIMS).

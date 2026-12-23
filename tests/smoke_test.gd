@@ -2698,6 +2698,7 @@ func _ready() -> void:
 	gg.queue_free()
 
 	await _rock_checks()
+	await _r2_checks()
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
@@ -3218,4 +3219,261 @@ func _rock_checks() -> void:
 		for what in results[cat]:
 			var failed: Array = results[cat][what]
 			check(failed.is_empty(), "ENV-002 rocks, %s (%d): %s %s" % [cat, Rocks.ids(cat).size(), what, failed])
+	rt.queue_free()
+
+
+# --- ENV-002 R2 destructible rocks and mineral deposits (staging) -----------
+
+## Art defects in the R2 staging atlases: reported, not failed, until
+## corrected art arrives (see docs/env002_r2_destructible.md). Delete an entry
+## to make its check strict.
+const KNOWN_R2_DEFECTS := {
+	"holes": "R2 staging: enclosed transparency holes in 26 regions (deposits, effects and drops)",
+	"specks": "R2 staging: loose specks of 4 px or less in 13 regions",
+	"normalized": "R2 staging: every region's art is stretched to 58 px wide (x 3..60), so categories and states don't keep their relative sizes; display scale per category is set in mineral_data.gd",
+}
+
+
+func _r2_checks() -> void:
+	var Lib = load("res://scripts/destructible_library.gd")
+	var Data = load("res://scripts/mineral_data.gd")
+	var dir: String = Lib.DIR
+	# Files exactly as supplied.
+	var bad := []
+	for f in Lib.SUPPLIED_MD5:
+		if FileAccess.get_md5(dir + f) != Lib.SUPPLIED_MD5[f]:
+			bad.append(f)
+	check(bad.is_empty() and Lib.SUPPLIED_MD5.size() == 8, "ENV-002 R2: the 7 atlases and manifest are byte-for-byte as delivered %s" % [bad])
+	var imp_bad := []
+	for f in Lib.SUPPLIED_MD5:
+		if f.ends_with(".png"):
+			var cfg := ConfigFile.new()
+			cfg.load(dir + f + ".import")
+			if cfg.get_value("params", "mipmaps/generate", true) or cfg.get_value("params", "compress/mode", -1) != 0:
+				imp_bad.append(f)
+	check(imp_bad.is_empty(), "ENV-002 R2: atlases imported lossless with no mipmaps (drawn with nearest filtering) %s" % [imp_bad])
+	# Manifest: counts, 64 px cells on the grid, inside the atlas, origins.
+	var m: Dictionary = Lib.manifest()
+	var counts := {}
+	var grid_bad := []
+	var alpha_bad := []
+	var holes := {}
+	var specks := {}
+	var widths := {}
+	for atlas in m:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(Lib.atlas_path(atlas)))
+		img.convert(Image.FORMAT_RGBA8)
+		counts[atlas] = m[atlas]["entries"].size()
+		for e in m[atlas]["entries"]:
+			var r: Array = e["rect"]
+			if r[2] != 64 or r[3] != 64 or int(r[0]) % 64 != 0 or int(r[1]) % 64 != 0 or r[0] + r[2] > img.get_width() or r[1] + r[3] > img.get_height() or int(e["origin"][0]) != 32 or int(e["origin"][1]) != 60:
+				grid_bad.append(e["id"])
+				continue
+			var sub := img.get_region(Rect2i(r[0], r[1], r[2], r[3]))
+			for y in 64:
+				for x in 64:
+					var a := sub.get_pixel(x, y).a
+					if a > 0.0 and a < 1.0 and not e["id"] in alpha_bad:
+						alpha_bad.append(e["id"])
+			var nh := _enclosed_holes(sub)
+			if nh > 0:
+				holes["%s/%s" % [atlas, e["id"]]] = nh
+			var pcs := _pieces(sub)
+			for k in range(1, pcs.size()):
+				if pcs[k] <= 4:
+					specks["%s/%s" % [atlas, e["id"]]] = true
+					break
+			widths[sub.get_used_rect().size.x] = true
+	check(counts == {"rocks_small_medium": 30, "rocks_large_boulders": 20, "rocks_moss_clusters": 35, "ores_metals": 30, "ores_gems": 30, "effects": 21, "drops": 24},
+		"ENV-002 R2: the manifest lists 190 regions in 7 atlases (rocks 30 + 20 + 35, ores 30 + 30, effects 21, drops 24) %s" % [counts])
+	check(grid_bad.is_empty(), "ENV-002 R2: every region is a 64 x 64 cell on the atlas grid, inside the atlas, anchored at (32, 60) %s" % [grid_bad])
+	check(alpha_bad.is_empty(), "ENV-002 R2: only fully clear or fully opaque pixels (real transparency, no checkerboard or soft edges) %s" % [alpha_bad])
+	print("KNOWN ART DEFECT R2: enclosed transparency holes in %d regions: %s (%s)" % [holes.size(), holes, KNOWN_R2_DEFECTS["holes"]])
+	print("KNOWN ART DEFECT R2: loose specks in %d regions: %s (%s)" % [specks.size(), specks.keys(), KNOWN_R2_DEFECTS["specks"]])
+	print("KNOWN ART DEFECT R2: visible widths of all 190 regions: %s (%s)" % [widths.keys(), KNOWN_R2_DEFECTS["normalized"]])
+	# Families: five states each; three seven-frame effects; every mineral.
+	var fams: Array = Lib.families()
+	var state_bad := []
+	for f in fams:
+		for st in 5:
+			if Lib.region(Lib.frame_key(f, st)).is_empty():
+				state_bad.append("%s_%02d" % [f, st + 1])
+	check(fams.size() == 29 and state_bad.is_empty(), "ENV-002 R2: 29 families (17 rocks, 12 minerals), each with all five states %s" % [state_bad])
+	var minerals_missing := []
+	for mn in ["copper", "tin", "iron", "silver", "gold", "platinum", "mythril", "crystal", "ruby", "sapphire", "emerald", "obsidian"]:
+		if not mn in fams or not Data.MINERALS.has(mn):
+			minerals_missing.append(mn)
+	check(minerals_missing.is_empty(), "ENV-002 R2: all 12 minerals have a deposit and data (copper to obsidian) %s" % [minerals_missing])
+	check(Lib.effect_frames("spark").size() == 7 and Lib.effect_frames("dust").size() == 7 and Lib.effect_frames("fragments").size() == 7,
+		"ENV-002 R2: spark, dust and fragment effects have 7 frames each")
+	var no_icon := []
+	for mn in Data.MINERALS:
+		if Lib.item_icon(mn) == null:
+			no_icon.append(mn)
+	print("MISSING ART R2: no drop icon supplied for %s; no contact shadows; no sound effects" % [no_icon])
+	# The playable farm has no deposits.
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	check(not main_src.contains("deposit") and get_tree().get_nodes_in_group("deposits").is_empty(),
+		"ENV-002 R2: nothing is placed on the playable farm (main.gd makes no deposit field)")
+
+	# Behaviour, with a field far from the farm.
+	var FieldScript = load("res://scripts/deposit_field.gd")
+	var holder := Node2D.new()
+	holder.position = Vector2(-60000, -60000)
+	add_child(holder)
+	var field: Node2D = FieldScript.new()
+	field.notify = false
+	holder.add_child(field)
+	var stone0 := Game.stone
+	var minerals0: Dictionary = Game.minerals.duplicate()
+	var seq_bad := []
+	var drop_bad := []
+	var block_bad := []
+	for f in fams:
+		var rock: Node = field.add(f, Vector2(0, 0))
+		var seen := [rock.state]
+		var got := 0
+		var collected := [0]
+		var cb := func(_r, _d): collected[0] += 1
+		field.collected.connect(cb)
+		var stone_before := Game.stone
+		var min_before := int(Game.minerals.get(f, 0))
+		var res: Dictionary = {}
+		var guard := 0
+		while not rock.broken and guard < 100:
+			res = field.strike(rock, int(Data.family_info(f)["tool_level"]))
+			if not rock.broken:
+				seen.append(rock.state)
+			guard += 1
+		seen.append(rock.state)
+		rock.breaking_time = 0.0
+		rock._refresh()
+		seen.append(rock.state)
+		# States only move forward, end in breaking then rubble, and show the
+		# atlas frame for the state.
+		var ok: bool = seen[0] == 0 and seen[-2] == 3 and seen[-1] == 4 and rock.sprite.texture == Lib.frame(f, 4)
+		for i in range(1, seen.size()):
+			if seen[i] < seen[i - 1]:
+				ok = false
+		# Anything taking three or more blows shows both crack states.
+		if guard >= 3 and not (1 in seen and 2 in seen):
+			ok = false
+		if not ok:
+			seq_bad.append("%s %s" % [f, seen])
+		# Mining it again gives nothing more.
+		for i in 3:
+			field.strike(rock, 2)
+		var gained_stone := Game.stone - stone_before
+		var gained_min := int(Game.minerals.get(f, 0)) - min_before
+		var want: Dictionary = res.get("drops", {})
+		if collected[0] != 1 or gained_stone != int(want.get("stone", 0)) or (Data.MINERALS.has(f) and gained_min != int(want.get(f, 0))) or gained_stone + gained_min <= 0:
+			drop_bad.append("%s (collected %d, stone %d, %s %d, rolled %s)" % [f, collected[0], gained_stone, f, gained_min, want])
+		field.collected.disconnect(cb)
+	# Collision switches off at the end of the frame it breaks in.
+	await get_tree().process_frame
+	for rk in field.deposits.values():
+		if rk.collision_layer != 0 or not rk.shape.disabled:
+			block_bad.append(rk.family)
+	check(seq_bad.is_empty(), "ENV-002 R2: mining with the weakest mallet that works moves every family through intact, cracked and heavily cracked (when it takes 3+ blows), breaking, then rubble, never backwards %s" % [seq_bad])
+	check(drop_bad.is_empty(), "ENV-002 R2: each deposit's drops reach the inventory exactly once; striking the rubble again gives nothing %s" % [drop_bad])
+	check(block_bad.is_empty(), "ENV-002 R2: a broken deposit stops blocking (collision off) %s" % [block_bad])
+	# Tool levels: too weak a mallet clangs off without damage.
+	var gold_rock: Node = field.add("platinum", Vector2(200, 0))
+	var r1: Dictionary = field.strike(gold_rock, 0)
+	check(r1["result"] == "clang" and gold_rock.damage == 0 and gold_rock.last_sound == "clang",
+		"ENV-002 R2: a deposit needing a better mallet (platinum: gold) clangs off a basic one, with no damage")
+	var r2: Dictionary = field.strike(gold_rock, 2)
+	check(r2["result"] == "hit" and gold_rock.damage == Game.TOOL_POWER[2], "ENV-002 R2: a gold mallet damages it by the gold mallet's power (%d)" % Game.TOOL_POWER[2])
+	# Reach and facing.
+	var target: Node = field.add("boulder_a", Vector2(400, 0))
+	var tfp: Rect2 = target.footprint()
+	var body_left: Vector2 = target.global_position + Vector2(tfp.position.x - 14, tfp.get_center().y - 4)
+	check(field.target_in_reach(body_left, Vector2.RIGHT) == target, "ENV-002 R2: a swing reaches a deposit just in front of the farmer")
+	check(field.target_in_reach(body_left, Vector2.LEFT) == null, "ENV-002 R2: facing away from it, the swing misses")
+	check(field.target_in_reach(body_left - Vector2(30, 0), Vector2.RIGHT) == null, "ENV-002 R2: out of reach (30 px further), the swing misses")
+	# Save and reload: damaged and broken states survive, through the same
+	# text form a save file uses.
+	field.strike(target, 1)
+	var saved: Dictionary = str_to_var(var_to_str(field.capture()))
+	var field2: Node2D = FieldScript.new()
+	field2.notify = false
+	holder.add_child(field2)
+	for k in field.deposits:
+		var orig: Node = field.deposits[k]
+		field2.add(orig.family, orig.position, k)
+	field2.restore(saved)
+	await get_tree().physics_frame
+	var load_bad := []
+	for k in field.deposits:
+		var a: Node = field.deposits[k]
+		var b: Node = field2.deposits[k]
+		if a.damage != b.damage or a.broken != b.broken or a.state != b.state or (b.broken and not b.shape.disabled) or a.respawn_left != b.respawn_left:
+			load_bad.append(k)
+	check(load_bad.is_empty() and saved.size() >= fams.size(), "ENV-002 R2: after saving and loading, every damaged and broken deposit is as it was (%d saved) %s" % [saved.size(), load_bad])
+	var again := 0
+	for k in field2.deposits:
+		if field2.deposits[k].broken:
+			again += 1 if field2.strike(field2.deposits[k], 2)["result"] != "none" else 0
+	check(again == 0, "ENV-002 R2: a deposit broken before saving can't be mined again after loading (no duplicate drops)")
+	# Respawn: rubble grows back after its days, if its category says so.
+	var small: Node = field2.deposits.values().filter(func(d): return d.family == "small_a")[0]
+	var days: int = Data.CATEGORIES["small"]["respawn_days"]
+	for i in days - 1:
+		field2.advance_day()
+	var still: bool = small.broken
+	field2.advance_day()
+	await get_tree().physics_frame
+	check(still and not small.broken and small.state == 0 and not small.shape.disabled,
+		"ENV-002 R2: a small rock's rubble grows back into a full rock after %d days (configurable)" % days)
+	var ore: Node = field2.deposits.values().filter(func(d): return d.family == "gold")[0]
+	for i in 30:
+		field2.advance_day()
+	check(ore.broken, "ENV-002 R2: mined-out ore deposits don't grow back (respawn 0)")
+	# Inventory: minerals show on the Items page, and are saved.
+	check(int(Game.minerals.get("gold", 0)) > 0, "ENV-002 R2: mining a gold deposit put gold ore in the inventory (%d)" % int(Game.minerals.get("gold", 0)))
+	var inv: Control = load("res://scripts/inventory_screen.gd").new()
+	add_child(inv)
+	var items: Array = inv._entries_for("items")
+	inv.queue_free()
+	var shown := items.filter(func(e): return e["id"] == "gold")
+	check(not shown.is_empty() and shown[0]["name"] == "Gold Ore" and shown[0]["icon"] != null,
+		"ENV-002 R2: mined minerals appear on the inventory's Items page with their name and icon")
+	check(Game.export_state().has("minerals") and Game.export_state()["minerals"].get("gold", 0) == Game.minerals["gold"],
+		"ENV-002 R2: the mineral counts are part of the saved game")
+	# Impact timing with the real player: no damage at the swing's start, one
+	# blow at the impact frame, and only one per swing.
+	var PlayerScript = load("res://scripts/player.gd")
+	var p: CharacterBody2D = PlayerScript.new()
+	p.frozen = true
+	p.deposits = field2
+	var hit_rock: Node = field2.add("large_a", Vector2(800, 0))
+	var hfp: Rect2 = hit_rock.footprint()
+	p.position = hit_rock.position + Vector2(hfp.position.x - 14, hfp.get_center().y - 4)
+	p.facing = Vector2.RIGHT
+	holder.add_child(p)
+	await get_tree().physics_frame
+	p.smash()
+	var at_start: int = hit_rock.damage
+	var delay: float = p.impact_delay()
+	var t0 := Time.get_ticks_msec()
+	var impact_frame := ""
+	var impact_t := -1.0
+	while Time.get_ticks_msec() - t0 < 1000:
+		await get_tree().physics_frame
+		if hit_rock.damage > 0 and impact_t < 0.0:
+			impact_t = 1.0 - p.swing_time / p.swing_total
+			impact_frame = p.anim_frame
+	check(at_start == 0 and hit_rock.damage == Game.TOOL_POWER[Game.tool_level("mallet")] and impact_frame == "hammer_1" and impact_t >= 0.45,
+		"ENV-002 R2: the blow lands on the mallet's impact frame (%s, %.0f%% through the %.2f s swing; scheduled at %.2f s), once per swing" % [impact_frame, impact_t * 100.0, p.swing_total, delay])
+	holder.queue_free()
+	Game.stone = stone0
+	Game.minerals.clear()
+	Game.minerals.merge(minerals0)
+	# Collision and Y-sort for every family (the test scene's walks).
+	var rt: Node2D = load("res://scenes/env002_test.tscn").instantiate()
+	rt.set_meta("checks_only", true)
+	add_child(rt)
+	var results: Dictionary = await rt.run_r2_checks(Vector2(-70000, -70000))
+	for what in results:
+		check(results[what].is_empty(), "ENV-002 R2, all %d families: %s %s" % [fams.size(), what, results[what]])
 	rt.queue_free()

@@ -265,6 +265,9 @@ var owned_shields := []
 var wood := 10
 ## Stone from breaking rocks with the mallet; spent on stone walls.
 var stone := 0
+## Ores and gems from mineral deposits (ENV-002 R2): id -> count. See
+## mineral_data.gd for what they are; nothing uses them yet.
+var minerals := {}
 ## What the Build tool places: "fence" or "gate".
 var build_item := "fence"
 var house_level := 0
@@ -321,7 +324,7 @@ const SAVED_VARS := ["day", "minutes", "gold", "max_health", "health", "selected
 	"animals", "next_animal_id", "fodder", "incubating", "shipped_value", "events_done", "last_town_raid_day",
 	"friendship", "talked_today", "gifted_today", "met", "heart_events_done", "heart_event_today",
 	"story_done", "flags", "objective", "shipped_total", "raids_beaten", "fish_caught", "tool_levels",
-	"party", "levels", "xp", "party_hp", "party_sp", "foes_beaten"]
+	"party", "levels", "xp", "party_hp", "party_sp", "foes_beaten", "minerals"]
 
 ## The save slot being played (1-3; 0 = none, e.g. when the game scene is run
 ## on its own). Saves go here.

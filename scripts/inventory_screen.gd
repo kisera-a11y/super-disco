@@ -12,6 +12,8 @@ extends Control
 signal back_requested
 signal close_requested
 
+const MineralData := preload("res://scripts/mineral_data.gd")
+const DepositLib := preload("res://scripts/destructible_library.gd")
 const PAGES := ["tools", "weapons", "shields", "seeds", "items"]
 const PAGE_TITLES := ["Tools", "Weapons", "Shields", "Seeds", "Items"]
 const PANEL := Rect2(100, 36, 760, 534)
@@ -365,6 +367,16 @@ func _entries_for(page_id: String) -> Array[Dictionary]:
 					out.append({"id": m[0], "name": m[0].capitalize(), "icon": load("res://assets/sprites/%s_icon.png" % m[0]),
 						"desc": m[2], "count": "x%d" % m[1], "status": "%d %s" % [m[1], m[0]], "mark": "",
 						"use": "Used for building (Build hammer, slot 6)."})
+			# Ores and gems from mineral deposits (ENV-002 R2).
+			for id in MineralData.MINERALS:
+				var n: int = int(Game.minerals.get(id, 0))
+				if n <= 0:
+					continue
+				var md: Dictionary = MineralData.MINERALS[id]
+				out.append({"id": id, "name": md["name"], "icon": DepositLib.item_icon(id),
+					"desc": "Mined from a %s deposit with the mallet." % id,
+					"count": "x%d" % n, "status": "%d %s" % [n, md["name"]], "mark": "",
+					"use": "Not used for anything yet."})
 	return out
 
 
