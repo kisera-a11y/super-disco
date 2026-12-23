@@ -103,6 +103,18 @@ no single pixel scale yet.** That should be settled before more assets are made.
   - `ENV_VERIFY=1` in the test scene compares a rendered frame with the source PNGs, pixel by pixel.
   - Reports and history are in `docs/development_log.md`.
 
+## 6c. Natural rock library (ENV-002 R1, approved)
+- **Where it lives:** `assets/env/env002/rocks/`, holding sprites, atlases, shadows, tuft-free variants, `manifest.json` and `shadow_manifest.json`. The approval record is `docs/env002_r1_approved.md`.
+- **Who uses it:** only the rock validation scene (`scenes/rock_test.tscn`, `scripts/rock_test.gd`); the playable farm doesn't yet.
+- **The library script,** `scripts/rock_library.gd`, holds the checksums and:
+  - reads both manifests;
+  - places a rock at its origin, so Y-sort works at its base;
+  - gives every rock but debris a capsule footprint along its base;
+  - builds shadows as plain sprites, drawn on a layer under the Y-sorted objects.
+- **Validation:** `tests/smoke_test.gd` checks the files, alpha, origins, footprints, shadows and tuft-free variants. It also walks a farmer into every rock from all sides.
+- **Accepted limitation:** a few nearest-neighbour resize artifacts, listed in `KNOWN_ROCK_DEFECTS`.
+- **Next:** ENV-002 R2 (destructible rocks). Mining, resource drops and destruction aren't built yet.
+
 ## 9. Folders and naming
 ```
 scenes/        main.tscn (game), title.tscn (start scene); everything else is built in code
@@ -114,9 +126,10 @@ assets/sprites/seasons/<season>/<same name as base sprite>.png
 assets/sprites/foes/<foe_id>.png
 assets/maps/   town_map.png, town_walk.png
 assets/env/env001/<season>/ground_<material>_<season>.png (128x32, 4 variations), blend_<material>_<season>.png (512x128)
+assets/env/env002/rocks/sprites|shadows|tuft_free/<category>_<nn>.png, atlases/<category>.png, manifest.json, shadow_manifest.json
 art/source/    original sheets; never loaded by the game, only cut up by the tools
 tools/         Python slicers/generators + Godot screenshot scenes
-tests/         smoke_test.tscn (headless, 610 checks)
+tests/         smoke_test.tscn (headless, 680 checks)
 docs/          screenshots used by README.md, and this overview
 ```
 Name prefixes: `crop_<crop>_<stage>`, `npc_<id>_<down|up|side|walk>`, `portrait_<id>`, `interior_<room>`, `tool_<tool>[_iron|_gold]`, `weapon_<id>`, `shield_<id>`, `seeds_<crop>`, `produce_<item>`, `fish_<id>`, `animal_<kind>`, `townmap_<building>`.

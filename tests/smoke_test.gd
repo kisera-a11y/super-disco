@@ -2910,13 +2910,11 @@ func _pick_option(main: Node, label: String) -> void:
 
 # --- ENV-002 natural rocks (R1 Revision 2) -----------------------------------
 
-## Art defects still open in R1 Revision 2. Reported, not failed, until
-## corrected art arrives; delete an entry to make its check strict.
-## (R1's pinholes and its specks in debris_06 and debris_07 are fixed in
-## Revision 2, so those checks are strict now.)
+## Art limitations accepted at ENV-002 R1 approval: reported, not failed.
+## (Every defect found during validation is fixed: pinholes, loose specks and
+## the tuft-free fragments are strict checks now.)
 const KNOWN_ROCK_DEFECTS := {
-	"resampled": "ENV-002 R1 Rev 2: rocks enlarged for size variety were resized with nearest-neighbour, which repeats pixel columns and rows (uneven pixel density); see docs/env002_r1_rev2_rocks.md",
-	"stray": "ENV-002 R1 Rev 2: debris_01's smallest pebble shrank from 4 px to a 2 px speck at (23, 25) in resizing",
+	"resampled": "accepted, non-blocking: rocks enlarged for size variety were resized with nearest-neighbour, which repeats an occasional pixel column and row; not visible at normal gameplay scale (approved at ENV-002 R1 acceptance; see docs/env002_r1_approved.md)",
 }
 
 
@@ -2988,6 +2986,42 @@ func _pieces(img: Image) -> Array:
 	sizes.sort()
 	sizes.reverse()
 	return sizes
+
+
+## Pixels in loose pieces (8-connected, any but the largest) that are mostly
+## yellow-green vegetation colours.
+func _loose_vegetation(img: Image) -> int:
+	var w := img.get_width()
+	var h := img.get_height()
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var pieces: Array = []
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a == 0.0 or seen[y * w + x]:
+				continue
+			var px: Array = []
+			var st: Array = [Vector2i(x, y)]
+			while not st.is_empty():
+				var q: Vector2i = st.pop_back()
+				if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or seen[q.y * w + q.x] or img.get_pixel(q.x, q.y).a == 0.0:
+					continue
+				seen[q.y * w + q.x] = 1
+				px.append(q)
+				for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+					st.append(q + d)
+			pieces.append(px)
+	pieces.sort_custom(func(a, b): return a.size() > b.size())
+	var total := 0
+	for i in range(1, pieces.size()):
+		var veg := 0
+		for q in pieces[i]:
+			var c := img.get_pixel(q.x, q.y)
+			if c.g8 > c.b8 + 60 and c.r8 > c.b8 + 30:
+				veg += 1
+		if veg * 2 >= pieces[i].size():
+			total += pieces[i].size()
+	return total
 
 
 func _rock_checks() -> void:
@@ -3096,7 +3130,7 @@ func _rock_checks() -> void:
 	check(alpha_bad.is_empty(), "ENV-002 rocks: only fully clear or fully opaque pixels (no partial alpha, no soft halos) %s" % [alpha_bad])
 	check(origin_bad.is_empty(), "ENV-002 rocks: each origin sits 1 px below the lowest opaque row, centred on the rock (Y-sort at the base) %s" % [origin_bad])
 	if KNOWN_ROCK_DEFECTS.has("resampled"):
-		print("KNOWN ART DEFECT rocks: over 5%% of pixel columns repeated (enlarged with nearest-neighbour) in %s (%s)" % [resampled, KNOWN_ROCK_DEFECTS["resampled"]])
+		print("ACCEPTED ART LIMITATION rocks: over 5%% of pixel columns repeated (enlarged with nearest-neighbour) in %s (%s)" % [resampled, KNOWN_ROCK_DEFECTS["resampled"]])
 	else:
 		check(resampled.is_empty(), "ENV-002 rocks: no duplicated pixel columns from upscaling (native 1:1 pixel scale) %s" % [resampled])
 	check(fp_bad.is_empty(), "ENV-002 rocks: all but debris block, each with a footprint on its base line and within its width %s" % [fp_bad])
@@ -3105,10 +3139,7 @@ func _rock_checks() -> void:
 		hole_total += holes_single[k]
 	check(holes_single.is_empty(), "ENV-002 rocks: no transparent pinholes inside the 31 single rocks (%d holes) %s" % [hole_total, holes_single])
 	print("INFO rocks: gaps enclosed inside clusters and debris (may be gaps between stones): %s" % [holes_group])
-	if KNOWN_ROCK_DEFECTS.has("stray"):
-		print("KNOWN ART DEFECT rocks: loose specks of 3 px or less in %s (%s)" % [strays, KNOWN_ROCK_DEFECTS["stray"]])
-	else:
-		check(strays.is_empty(), "ENV-002 rocks: no loose specks of 3 px or less %s" % [strays])
+	check(strays.is_empty(), "ENV-002 rocks: no loose specks of 3 px or less in any of the 45 rocks %s" % [strays])
 	# Contact shadows (shadow_manifest.json): one per rock, one flat dark
 	# colour, 1-bit alpha, wider than the rock's base and straddling it.
 	var sh_bad := []
@@ -3170,16 +3201,14 @@ func _rock_checks() -> void:
 					changed += 1
 		if grass > 0 or changed > 0:
 			tf_bad.append("%s (%d grass, %d changed)" % [id, grass, changed])
-		var pcs := _pieces(t)
-		var tiny := []
-		for k in range(1, pcs.size()):
-			if pcs[k] <= 3:
-				tiny.append(pcs[k])
-		if not tiny.is_empty():
-			tf_specks[id] = tiny
+		# Loose vegetation: any opaque piece apart from the stones themselves
+		# that is mostly yellow-green.
+		var loose := _loose_vegetation(t)
+		if loose > 0:
+			tf_specks[id] = loose
 	check(tf_bad.is_empty() and Rocks.TUFT_FREE.size() == 5,
 		"ENV-002 rocks: the 5 tuft-free alternatives match their rock's size, with all grass removed and no stone pixel added or recoloured %s" % [tf_bad])
-	print("INFO rocks: tuft-free alternatives keep leftover fragments of 3 px or less (sizes): %s" % [tf_specks])
+	check(tf_specks.is_empty(), "ENV-002 rocks: the tuft-free alternatives have no loose yellow-green vegetation fragments %s" % [tf_specks])
 	# Movement and Y-sort, in the validation scene, far from the farm.
 	var rt: Node2D = load("res://scenes/rock_test.tscn").instantiate()
 	rt.set_meta("checks_only", true)

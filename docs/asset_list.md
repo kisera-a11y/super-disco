@@ -60,6 +60,8 @@ can be cut and added quickly; art that doesn't usually can't be used at all.
 | Crops: 7 crops × 4–5 growth stages, seed packets, produce, tools | `farm_sheet_c.png` |
 | Weapons (7) and shields (4), as icons and as held sprites | `weapons_sheet.png` |
 | Trees, bushes, flowers, rocks, stumps, fences, gates, ponds in 4 seasons | `seasons_sheet.png`, `farm_sheet_a.png` |
+| **Spring ground library (ENV-001, approved):** maintained, meadow, shaded, wild and flowered grass, dirt, with transitions | `assets/env/env001/spring/` ([baseline](env_baseline_spring.md)) |
+| **Natural rocks (ENV-002 R1, approved):** 45 rocks (small 8, medium 8, large 5, boulder 4, mossy 6, cluster 6, debris 8), 7 atlases, 45 contact shadows, 5 tuft-free variants | `assets/env/env002/rocks/` ([approval record](env002_r1_approved.md)) |
 | Town: the whole town as one painted map | `town_concept.png` |
 | Farm buildings (house, barn, stable) and 9 room interiors | `town_sheet.png` |
 | Townsfolk (Lila, Ardan, Tessa, Ronan), raiders, portraits (also Shade and the farmer) | `characters_sheet.png` |
@@ -68,6 +70,10 @@ can be cut and added quickly; art that doesn't usually can't be used at all.
 These are references only and aren't cut: `player_front_plan.png`,
 `player_plan_8dir.png`, `player_plan_actions.png`,
 `player_plan_complete.png`, `player_plan_equipment.png`.
+
+**Environment art in progress:**
+- **Cobblestone and farming soil (ENV-001 Batch 3):** [specification](env_batch3_requirements.md).
+- **Destructible rocks (ENV-002 R2):** to be supplied separately by ChatGPT.
 
 ## 3. Needed, in priority order
 

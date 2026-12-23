@@ -2,6 +2,20 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
+## 2026-12-23: ENV-002 R1 natural rocks approved and archived
+
+**Approval:** ChatGPT approved Revision 2: technically, and artistically on condition of final corrections.
+
+**Final corrections (pixel removals only, every one listed in `env002_r1_approved.md`):**
+- the 2 px speck in debris_01, in its sprite and atlas;
+- loose tuft fragments in the five tuft-free variants, 2 to 25 px each.
+
+**Tests:** the stray-speck and tuft-fragment checks are strict now. The nearest-neighbour resize artifacts are recorded as an accepted, non-blocking limitation. 680 checks pass on two runs.
+
+**Archive:** the library is archived in `art/source/env/env002_r1_approved/`.
+
+**Next asset milestone:** ENV-002 R2, destructible rocks. The playable farm and mining are untouched.
+
 ## 2026-12-23: ENV-002 R1 Revision 2 natural rocks in validation
 
 **What was installed:**

@@ -1,8 +1,12 @@
 extends RefCounted
-## ENV-002 natural rocks (R1 Revision 2, supplied by ChatGPT): reads the
-## package's manifests and builds rocks for the rock validation scene.
-## Nothing in the playable game uses these yet. R1 itself is kept in
-## art/source/env/env002_r1/superseded_r1/.
+## ENV-002 natural rocks (R1, approved): reads the library's manifests and
+## builds rocks for the rock validation scene. Nothing in the playable game
+## uses these yet.
+## The approved library is Revision 2 as supplied by ChatGPT, plus the final
+## acceptance clean-up (a 2 px speck removed from debris_01 and its atlas, and
+## loose tuft fragments removed from the five tuft-free variants). The files
+## before that clean-up are in art/source/env/env002_r1_rev2/before_final_cleanup/,
+## and R1 itself in art/source/env/env002_r1/superseded_r1/.
 ##
 ## Each manifest entry gives the sprite file, its rectangle in a category
 ## atlas, and its origin: the point at the middle of the rock's base, one
@@ -32,7 +36,7 @@ const SUPPLIED_MD5 := {
 	"sprites/cluster_04.png": "5722f24491c4bf64af8a7a62b2446f59",
 	"sprites/cluster_05.png": "a50d824e9cae20ecc6933d58217ab07c",
 	"sprites/cluster_06.png": "7cd368960351dfccb13a72ff76985b29",
-	"sprites/debris_01.png": "2ae46c1394ce382bd9b6aa17abd39aea",
+	"sprites/debris_01.png": "d4be7d8e9ed1dd91eda84fa55a49f503",
 	"sprites/debris_02.png": "d74e14b2c5ef622d0c9f04a29af144dd",
 	"sprites/debris_03.png": "3e2d2acf6687b7a9b30be612769161bb",
 	"sprites/debris_04.png": "536e5b4fd79d9068dbaa02c82cfc220d",
@@ -69,7 +73,7 @@ const SUPPLIED_MD5 := {
 	"sprites/small_08.png": "10cc5270c322d873cdcc4c8ffd8a820f",
 	"atlases/boulder.png": "51887817ff0eab1c5186ea7f990c645d",
 	"atlases/cluster.png": "20a575f89b50b6708a9c42e3588e0eaf",
-	"atlases/debris.png": "3bb4059fad9078f99aa60569ff654543",
+	"atlases/debris.png": "51bbff44d196200c42350c56f3c606e0",
 	"atlases/large.png": "7236169f8544fe0f4e98e2f926a5009c",
 	"atlases/medium.png": "1defec811345e3d580722cdc6716b392",
 	"atlases/mossy.png": "e48cd977754df166f028eb2c162a7173",
@@ -119,11 +123,11 @@ const SUPPLIED_MD5 := {
 	"shadows/small_06.png": "01c9d9e617ebe3bd993969b3256edb55",
 	"shadows/small_07.png": "044fae067b3f48c394b8775fa80fe8d2",
 	"shadows/small_08.png": "7094868e4ef18d589c6f35c810f7ac5e",
-	"tuft_free/cluster_05.png": "2ddc10fe459cdadb7846a6a91cbe2023",
-	"tuft_free/cluster_06.png": "5a5a4c853a4d2e49c07cd063b543e871",
-	"tuft_free/debris_06.png": "83ed131602712dd2641e2d1d89fa14bc",
-	"tuft_free/debris_07.png": "56f4eefae5b8a972aaafdaabcda4205f",
-	"tuft_free/debris_08.png": "a31b4c2db709e9f8ebbddb95220498e3",
+	"tuft_free/cluster_05.png": "47f71b5f3647d31b6e95f7d71fd60d6b",
+	"tuft_free/cluster_06.png": "7e876969fdb6155779bca0633a1e9595",
+	"tuft_free/debris_06.png": "21fa5663860e99619cc081d6bd1061c0",
+	"tuft_free/debris_07.png": "4168a2e423dbb2ea8ab9a75e701c248e",
+	"tuft_free/debris_08.png": "fba9c10c232fa9509c7b18fa3bfd6de4",
 	"manifest.json": "72af967eddee13160b86d602824b8b73",
 	"shadow_manifest.json": "2ec301358f5c0f9586a55bc0bf03ef95",
 }
