@@ -127,7 +127,13 @@ no single pixel scale yet.** That should be settled before more assets are made.
 - **Saving:** mined minerals are kept in `Game.minerals`. Deposit states save through `save_system.gd` when the scene has a deposit field.
 - **Validation:** `tests/smoke_test.gd` (`_r2_checks`). Art defects are listed in `KNOWN_R2_DEFECTS`.
 
-## 6e. Natural rock destruction (ENV-002 R3-A, in review)
+## 6e. Natural rock destruction (ENV-002 R3-A2 in review; R3-A superseded)
+- **R3-A2:**
+  - **Where it lives:** `assets/env/env002/r3a2/`.
+  - **Report:** `docs/env002_r3a2_destruction.md`.
+  - **Library:** `scripts/r3a_library.gd` holds both sets; `use()` picks one.
+  - **Validation scene:** defaults to R3-A2; `R3A_SET=r3a` shows R3-A.
+  - **Tests:** strict for R3-A2; R3-A's defects stay report-only.
 - **Where it lives:** `assets/env/env002/r3a/`, holding 17 sheets of five 112×112 stages each (origin 56, 104), plus `manifest.json`, all as supplied. The report is `docs/env002_r3a_destruction.md`.
 - **Who uses it:** only `scenes/r3a_test.tscn`. The farm, R1, R2 and mining don't.
 - **The library script,** `scripts/r3a_library.gd`, builds a rock in any stage using the R1 body, footprint and shadow:
@@ -147,12 +153,13 @@ assets/sprites/foes/<foe_id>.png
 assets/maps/   town_map.png, town_walk.png
 assets/env/env001/<season>/ground_<material>_<season>.png (128x32, 4 variations), blend_<material>_<season>.png (512x128)
 assets/env/env002/rocks/sprites|shadows|tuft_free/<category>_<nn>.png, atlases/<category>.png, manifest.json, shadow_manifest.json
-assets/env/env002/r3a/sheets/<rock id>.png (5 stages of 112x112), manifest.json
+assets/env/env002/r3a/sheets/<rock id>.png (5 stages of 112x112), manifest.json   (R3-A, superseded)
+assets/env/env002/r3a2/sheets/<rock id>.png, manifest.json                         (R3-A2, same layout)
 assets/env/env002/r2/atlases/<atlas>.png, manifest.json   (regions "<family>_<state 01-05>", keyed "<atlas>/<id>")
 assets/sfx/rock_<hit|clang|break>.wav   (optional; none yet)
 art/source/    original sheets; never loaded by the game, only cut up by the tools
 tools/         Python slicers/generators + Godot screenshot scenes
-tests/         smoke_test.tscn (headless, 733 checks)
+tests/         smoke_test.tscn (headless, 759 checks; 2 strict R3-A2 art checks fail until corrected art arrives)
 docs/          screenshots used by README.md, and this overview
 ```
 Name prefixes: `crop_<crop>_<stage>`, `npc_<id>_<down|up|side|walk>`, `portrait_<id>`, `interior_<room>`, `tool_<tool>[_iron|_gold]`, `weapon_<id>`, `shield_<id>`, `seeds_<crop>`, `produce_<item>`, `fish_<id>`, `animal_<kind>`, `townmap_<building>`.

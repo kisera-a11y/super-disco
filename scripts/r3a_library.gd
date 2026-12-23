@@ -1,5 +1,5 @@
 extends RefCounted
-## ENV-002 R3-A: destruction stages for 17 of the approved R1 natural rocks.
+## ENV-002 R3-A / R3-A2: destruction stages for 17 of the approved R1 natural rocks.
 ## Validation only (scenes/r3a_test.tscn). The playable farm, the R1 library,
 ## R2 deposits, mining, drops and the economy don't use this.
 ##
@@ -9,7 +9,6 @@ extends RefCounted
 
 const Rocks := preload("res://scripts/rock_library.gd")
 
-const DIR := "res://assets/env/env002/r3a/"
 const STATES := ["intact", "cracked", "heavily_cracked", "breaking", "rubble"]
 const RUBBLE := 4
 
@@ -18,35 +17,82 @@ const RUBBLE := 4
 const RUBBLE_SHADOW_SCALE := 0.6
 const RUBBLE_SHADOW_ALPHA := 0.6
 
-## The files exactly as supplied.
-const SUPPLIED_MD5 := {
-	"manifest.json": "323d82f027d1cf74db18514fdff5ff78",
-	"sheets/boulder_01.png": "731355720af5e5fe9e83545ad3b0dfcf",
-	"sheets/boulder_02.png": "a19afd23f437320cb75266d4a57bdf4c",
-	"sheets/cluster_01.png": "b11b933a679c2aa880acf685459e8ffb",
-	"sheets/cluster_02.png": "aa163aebb663dedb85da95de06131eb1",
-	"sheets/cluster_03.png": "b526dad7049038aa6728f888c65b74b9",
-	"sheets/cluster_04.png": "3af6bea5f0baff7242d32d2491024d67",
-	"sheets/debris_04.png": "8ef1a928565244ba9f8cd0c041d4342b",
-	"sheets/large_01.png": "32ffeb6dbd94cbe903c3565be0d2917d",
-	"sheets/large_02.png": "6751ad840259c98fa0e359c63c658bd2",
-	"sheets/medium_01.png": "f8c03fd374a6fb50a420bb700522fa02",
-	"sheets/medium_02.png": "0b13494d5041faf82bf63c4f7967649d",
-	"sheets/medium_03.png": "2891a52c3b26fcfac3fc67c670f7bbfd",
-	"sheets/medium_04.png": "fa43c17a111c2041999ee35ca78b21ec",
-	"sheets/mossy_01.png": "7d138e1aac1d151b1e8e0e0cffcb3853",
-	"sheets/mossy_02.png": "70ea4a880fe7c4a696dff2a3dd846049",
-	"sheets/small_01.png": "6696ca30ee4b45c8f73d4d38dfab85d2",
-	"sheets/small_02.png": "c3ad29307142dd3b990a93a9ab5f81c0",
+## The candidate sets, each installed exactly as supplied in its own
+## directory: R3-A (first candidate, superseded but kept for comparison) and
+## R3-A2 (its replacement). Both share the manifest layout.
+const SETS := {
+	"r3a": {
+		"dir": "res://assets/env/env002/r3a/",
+		"md5": {
+			"manifest.json": "323d82f027d1cf74db18514fdff5ff78",
+			"sheets/boulder_01.png": "731355720af5e5fe9e83545ad3b0dfcf",
+			"sheets/boulder_02.png": "a19afd23f437320cb75266d4a57bdf4c",
+			"sheets/cluster_01.png": "b11b933a679c2aa880acf685459e8ffb",
+			"sheets/cluster_02.png": "aa163aebb663dedb85da95de06131eb1",
+			"sheets/cluster_03.png": "b526dad7049038aa6728f888c65b74b9",
+			"sheets/cluster_04.png": "3af6bea5f0baff7242d32d2491024d67",
+			"sheets/debris_04.png": "8ef1a928565244ba9f8cd0c041d4342b",
+			"sheets/large_01.png": "32ffeb6dbd94cbe903c3565be0d2917d",
+			"sheets/large_02.png": "6751ad840259c98fa0e359c63c658bd2",
+			"sheets/medium_01.png": "f8c03fd374a6fb50a420bb700522fa02",
+			"sheets/medium_02.png": "0b13494d5041faf82bf63c4f7967649d",
+			"sheets/medium_03.png": "2891a52c3b26fcfac3fc67c670f7bbfd",
+			"sheets/medium_04.png": "fa43c17a111c2041999ee35ca78b21ec",
+			"sheets/mossy_01.png": "7d138e1aac1d151b1e8e0e0cffcb3853",
+			"sheets/mossy_02.png": "70ea4a880fe7c4a696dff2a3dd846049",
+			"sheets/small_01.png": "6696ca30ee4b45c8f73d4d38dfab85d2",
+			"sheets/small_02.png": "c3ad29307142dd3b990a93a9ab5f81c0",
+		},
+	},
+	"r3a2": {
+		"dir": "res://assets/env/env002/r3a2/",
+		"md5": {
+			"manifest.json": "323d82f027d1cf74db18514fdff5ff78",
+			"sheets/boulder_01.png": "46ea7b54cc3047d0be142a0b814a2d2f",
+			"sheets/boulder_02.png": "9de9cee052f64dcfd2407d86741335ae",
+			"sheets/cluster_01.png": "39664f45a588e18dd499f0cdf77a21e3",
+			"sheets/cluster_02.png": "577a94f86457db31b5e354523848f85e",
+			"sheets/cluster_03.png": "bab03fabecf71da529c8c64c411c40b7",
+			"sheets/cluster_04.png": "3126de8af3d6d4becb41aa98ff551b4f",
+			"sheets/debris_04.png": "ff02a3be08b0c77be678e3cdc841781d",
+			"sheets/large_01.png": "8903ee09f6363eb7f0e5772f844b8b68",
+			"sheets/large_02.png": "f925438ea4ca39cf3cc8c7490eea428d",
+			"sheets/medium_01.png": "792c2b809438822bcfc7a4875fd393b5",
+			"sheets/medium_02.png": "79fb86435048e104709a96caa833cd55",
+			"sheets/medium_03.png": "e0bd71e290e7395dccde6768c7232f17",
+			"sheets/medium_04.png": "a033963fe27e5641bf0ced8831393a08",
+			"sheets/mossy_01.png": "0f9f98d96b9b771e8d3a2db31c73c878",
+			"sheets/mossy_02.png": "b375deceb5b3378e96c42e6518eaae06",
+			"sheets/small_01.png": "4b54dc5e6e938de5f563adf11a003837",
+			"sheets/small_02.png": "f9b92991c52bfb542d43c132741a0565",
+		},
+	},
 }
 
-static var _manifest: Array = []
+## The set in use; the validation scene picks it with R3A_SET.
+static var current := "r3a2"
+
+
+static func use(set_name: String) -> void:
+	assert(SETS.has(set_name))
+	current = set_name
+
+
+static func dir() -> String:
+	return SETS[current]["dir"]
+
+
+static func supplied_md5() -> Dictionary:
+	return SETS[current]["md5"]
+
+
+static var _manifests := {}
 
 
 static func manifest() -> Array:
-	if _manifest.is_empty():
-		_manifest = JSON.parse_string(FileAccess.get_file_as_string(DIR + "manifest.json"))
-	return _manifest
+	if not _manifests.has(current):
+		_manifests[current] = JSON.parse_string(FileAccess.get_file_as_string(dir() + "manifest.json"))
+	return _manifests[current]
 
 
 static func ids() -> Array:
@@ -61,7 +107,7 @@ static func entry(id: String) -> Dictionary:
 
 
 static func sheet_path(id: String) -> String:
-	return DIR + "sheets/" + entry(id)["file"]
+	return dir() + "sheets/" + entry(id)["file"]
 
 
 static func origin(id: String) -> Vector2:

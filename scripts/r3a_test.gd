@@ -4,6 +4,7 @@ extends "res://scripts/rock_test.gd"
 ##   stages   - every rock: R1 as approved, then its five stages (default)
 ##   grasses  - rocks in three stages on all five grasses (R3A_STATES picks them)
 ##   debug    - footprints, origins, and farmers walked into rocks in each stage
+## R3A_SET picks the candidate: r3a2 (default) or r3a.
 ## ROCK_SHOT, ROCK_ZOOM and ROCK_SHADOWS work as in the R1 scene.
 
 const R3A := preload("res://scripts/r3a_library.gd")
@@ -12,6 +13,10 @@ const ROW_STEP := {"small": 40, "medium": 48, "large": 60, "boulder": 68, "mossy
 
 
 func _ready() -> void:
+	# The automated checks choose the set themselves.
+	if not get_meta("checks_only", false):
+		var set_name := OS.get_environment("R3A_SET")
+		R3A.use(set_name if set_name != "" else "r3a2")
 	if OS.get_environment("ROCK_SCENE") == "":
 		OS.set_environment("ROCK_SCENE", "stages")
 	await super()
@@ -44,7 +49,7 @@ func _layout_stages() -> void:
 			_rock(id, Vector2(x0 + 66 + 0 * 68 + 8, y))
 			for s in 5:
 				_r3a(id, Vector2(x0 + 66 + (s + 1) * 68 + 8, y), s)
-	_label("ENV-002 R3-A at gameplay size (1x), on maintained grass, with R1 contact shadows (rubble: shrunk and faded)", Vector2(8, 2))
+	_label("ENV-002 %s at gameplay size (1x), on maintained grass, with R1 contact shadows (rubble: shrunk and faded)" % R3A.current.to_upper().replace("R3A", "R3-A"), Vector2(8, 2))
 
 
 func _layout_grasses() -> void:

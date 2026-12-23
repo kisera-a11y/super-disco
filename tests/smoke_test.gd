@@ -2699,7 +2699,8 @@ func _ready() -> void:
 
 	await _rock_checks()
 	await _r2_checks()
-	await _r3a_checks()
+	await _r3a_checks("r3a", false)
+	await _r3a_checks("r3a2", true)
 
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
@@ -3490,42 +3491,52 @@ const KNOWN_R3A_DEFECTS := {
 	"specks": "R3-A: loose specks in cluster_04's breaking frame",
 	"rubble_base": "R3-A: large_02's rubble ends 1 px above the base line",
 	"rubble_floating": "R3-A: rubble pieces whose lowest pixel is 7 px or more above the base",
+	"pinholes": "R3-A: single see-through pixels in the breaking frames",
+	"cracks_faint": "R3-A: cracks too light to read at gameplay size",
 }
 
 
-func _r3a_checks() -> void:
+## Validates one destruction candidate. R3-A (strict = false) reports its
+## known art defects; R3-A2 (strict = true) fails on any of them.
+func _r3a_checks(set_name := "r3a", strict := false) -> void:
 	var L = load("res://scripts/r3a_library.gd")
 	var R1 = load("res://scripts/rock_library.gd")
+	L.use(set_name)
+	var tag: String = "ENV-002 " + set_name.to_upper().replace("R3A", "R3-A")
+	var md5: Dictionary = L.supplied_md5()
 	var bad := []
-	for f in L.SUPPLIED_MD5:
-		if FileAccess.get_md5(L.DIR + f) != L.SUPPLIED_MD5[f]:
+	for f in md5:
+		if FileAccess.get_md5(L.dir() + f) != md5[f]:
 			bad.append(f)
-	check(bad.is_empty() and L.SUPPLIED_MD5.size() == 18, "ENV-002 R3-A: the 17 sheets and the manifest are byte-for-byte as delivered %s" % [bad])
+	check(bad.is_empty() and md5.size() == 18, "%s: the 17 sheets and the manifest are byte-for-byte as delivered %s" % [tag, bad])
 	var imp_bad := []
 	for id in L.ids():
 		var cfg := ConfigFile.new()
 		cfg.load(L.sheet_path(id) + ".import")
 		if cfg.get_value("params", "mipmaps/generate", true) or cfg.get_value("params", "compress/mode", -1) != 0:
 			imp_bad.append(id)
-	check(imp_bad.is_empty(), "ENV-002 R3-A: sheets imported lossless with no mipmaps (drawn with nearest filtering) %s" % [imp_bad])
+	check(imp_bad.is_empty(), "%s: sheets imported lossless with no mipmaps (drawn with nearest filtering) %s" % [tag, imp_bad])
 	var r1_bad := []
 	var man_bad := []
 	var alpha_bad := []
 	var same_sil := []
 	var crack_none := []
 	var crack_order := []
+	var crack_faint := []
 	var holes_new := []
+	var pinholes := []
 	var specks := []
 	var rubble_big := []
 	var rubble_base := []
+	var floating := []
 	var cut := []
 	var sinks := []
-	var floating := []
 	for e in L.manifest():
 		var id: String = e["id"]
 		if L.STATES != e["states"] or e["rects"].size() != 5 or int(e["origin"][0]) != 56 or int(e["origin"][1]) != 104 or not R1.ids().has(id):
 			man_bad.append(id)
 			continue
+		var single := not (id.begins_with("cluster") or id.begins_with("debris"))
 		var cells := []
 		for st in 5:
 			var r: Array = e["rects"][st]
@@ -3534,6 +3545,8 @@ func _r3a_checks() -> void:
 			cells.append(L.frame_image(id, st))
 		for st in 5:
 			var c: Image = cells[st]
+			if c.get_size() != Vector2i(112, 112):
+				man_bad.append("%s:%d size" % [id, st])
 			for y in 112:
 				for x in 112:
 					var a := c.get_pixel(x, y).a
@@ -3547,11 +3560,12 @@ func _r3a_checks() -> void:
 		canvas.blit_rect(r1img, Rect2i(Vector2i.ZERO, r1img.get_size()), Vector2i(56 - int(o1.x), 104 - int(o1.y)))
 		if canvas.get_data() != cells[0].get_data():
 			r1_bad.append(id)
-		# Cracked and heavily cracked keep the intact silhouette and only
-		# recolour pixels; the heavy stage has more cracks than the first.
+		# Cracked and heavily cracked keep the intact outline and only recolour
+		# pixels; the heavy stage has more cracks, and cracks are dark enough
+		# to read: on average at least 70 of 255 levels darker than the stone.
 		var used0: Rect2i = cells[0].get_used_rect()
-		var d1 := 0
-		var d2 := 0
+		var d := [0, 0, 0]
+		var drop := [0.0, 0.0, 0.0]
 		for y in 112:
 			for x in 112:
 				var p0: Color = cells[0].get_pixel(x, y)
@@ -3561,15 +3575,15 @@ func _r3a_checks() -> void:
 						if not id in same_sil:
 							same_sil.append(id)
 					elif p != p0:
-						if st == 1:
-							d1 += 1
-						else:
-							d2 += 1
-		if d1 == 0 or d2 == 0:
+						d[st] += 1
+						drop[st] += (p0.get_luminance() - p.get_luminance()) * 255.0
+		if d[1] == 0 or d[2] == 0:
 			crack_none.append(id)
-		if d2 <= d1:
+		elif drop[1] / d[1] < 70.0 or drop[2] / d[2] < 70.0:
+			crack_faint.append("%s (%.0f, %.0f)" % [id, drop[1] / d[1], drop[2] / d[2]])
+		if d[2] <= d[1]:
 			crack_order.append(id)
-		# Holes and specks beyond those already in the R1 sprite.
+		# Holes and specks.
 		var h0 := _enclosed_holes(cells[0])
 		for st in range(1, 5):
 			if _enclosed_holes(cells[st]) > h0 and st < 3:
@@ -3579,7 +3593,14 @@ func _r3a_checks() -> void:
 				if pcs[k] <= 4:
 					specks.append("%s:%s" % [id, L.STATES[st]])
 					break
-		# Rubble: smaller than the rock, inside its width, resting on the base.
+			# Single rocks have no pinholes in R1; clusters and debris have
+			# natural gaps between their stones, as R1 allows.
+			if single:
+				var ph := _small_holes(cells[st], 2)
+				if not ph.is_empty():
+					pinholes.append("%s:%s %s" % [id, L.STATES[st], ph])
+		# Rubble: smaller than the rock, inside its width, resting on the base,
+		# with no piece standing clear of it.
 		var ur: Rect2i = cells[4].get_used_rect()
 		var n0 := 0
 		var n4 := 0
@@ -3591,15 +3612,16 @@ func _r3a_checks() -> void:
 			rubble_big.append(id)
 		if ur.end.y != used0.end.y:
 			rubble_base.append("%s (rubble ends row %d, rock %d)" % [id, ur.end.y - 1, used0.end.y - 1])
-		var rp := _piece_bottoms(cells[4])
-		for b in rp:
+		for b in _piece_bottoms(cells[4]):
 			if b <= used0.end.y - 7:
 				floating.append(id)
 				break
-		# The breaking frame's straight clear band and sinking.
-		var ub: Rect2i = cells[3].get_used_rect()
-		if ub.end.y > used0.end.y:
-			sinks.append("%s +%d px" % [id, ub.end.y - used0.end.y])
+		# Nothing below the base line in any stage.
+		for st in 5:
+			var u: Rect2i = cells[st].get_used_rect()
+			if u.end.y > used0.end.y:
+				sinks.append("%s:%s +%d px" % [id, L.STATES[st], u.end.y - used0.end.y])
+		# No straight clear band through the breaking frame.
 		for y in range(used0.position.y, used0.end.y):
 			var row0 := 0
 			var rowb := 0
@@ -3609,31 +3631,41 @@ func _r3a_checks() -> void:
 			if row0 > 4 and rowb == 0:
 				cut.append(id)
 				break
-	check(man_bad.is_empty() and L.ids().size() == 17, "ENV-002 R3-A: 17 R1 rocks, each with five 112 x 112 stages in order (intact, cracked, heavily cracked, breaking, rubble) and the common origin (56, 104) %s" % [man_bad])
-	check(alpha_bad.is_empty(), "ENV-002 R3-A: only fully clear or fully opaque pixels in every stage %s" % [alpha_bad])
-	check(r1_bad.is_empty(), "ENV-002 R3-A: every intact stage is the approved R1 sprite pixel for pixel, at the same base and scale %s" % [r1_bad])
-	check(same_sil.is_empty(), "ENV-002 R3-A: cracked and heavily cracked keep the intact outline exactly (same position, no shift) %s" % [same_sil])
-	check(crack_none.is_empty() and crack_order.is_empty(), "ENV-002 R3-A: cracks grow from cracked to heavily cracked on every rock %s %s" % [crack_none, crack_order])
-	check(holes_new.is_empty(), "ENV-002 R3-A: the crack stages add no transparency holes %s" % [holes_new])
-	print("KNOWN ART DEFECT R3-A: loose specks of 4 px or less: %s (%s)" % [specks, KNOWN_R3A_DEFECTS["specks"]])
-	check(rubble_big.is_empty(), "ENV-002 R3-A: rubble is smaller than the rock and stays within its width %s" % [rubble_big])
-	print("KNOWN ART DEFECT R3-A: rubble not on the base line: %s (%s)" % [rubble_base, KNOWN_R3A_DEFECTS["rubble_base"]])
-	print("KNOWN ART DEFECT R3-A: rubble with a piece standing clear of the base: %s (%s)" % [floating, KNOWN_R3A_DEFECTS["rubble_floating"]])
-	print("KNOWN ART DEFECT R3-A: straight clear band through the breaking frame in %d of 17 rocks: %s (%s)" % [cut.size(), cut, KNOWN_R3A_DEFECTS["breaking_cut"]])
-	print("KNOWN ART DEFECT R3-A: breaking frame below the base in %d of 17 rocks: %s (%s)" % [sinks.size(), sinks, KNOWN_R3A_DEFECTS["breaking_sinks"]])
-	# Nothing outside the validation scene uses R3-A.
+	check(man_bad.is_empty() and L.ids().size() == 17, "%s: 17 R1 rocks, each with five 112 x 112 stages in order (intact, cracked, heavily cracked, breaking, rubble) and the common origin (56, 104) %s" % [tag, man_bad])
+	check(alpha_bad.is_empty(), "%s: only fully clear or fully opaque pixels in every stage %s" % [tag, alpha_bad])
+	check(r1_bad.is_empty(), "%s: every intact stage is the approved R1 sprite pixel for pixel, at the same base and scale %s" % [tag, r1_bad])
+	check(same_sil.is_empty(), "%s: cracked and heavily cracked keep the intact outline exactly (same position, no shift) %s" % [tag, same_sil])
+	check(crack_none.is_empty() and crack_order.is_empty(), "%s: cracks grow from cracked to heavily cracked on every rock %s %s" % [tag, crack_none, crack_order])
+	check(holes_new.is_empty(), "%s: the crack stages add no transparency holes %s" % [tag, holes_new])
+	check(rubble_big.is_empty(), "%s: rubble is smaller than the rock and stays within its width %s" % [tag, rubble_big])
+	# The art-defect checks: strict for R3-A2, reported for R3-A.
+	var art := [
+		[cut.is_empty(), "no straight clear band through any breaking frame %s" % [cut], "breaking_cut"],
+		[sinks.is_empty(), "nothing below the base line (row 103) in any stage %s" % [sinks], "breaking_sinks"],
+		[rubble_base.is_empty(), "rubble rests on the base line %s" % [rubble_base], "rubble_base"],
+		[floating.is_empty(), "no rubble piece stands clear of the base %s" % [floating], "rubble_floating"],
+		[specks.is_empty(), "no loose specks of 4 px or less in any stage %s" % [specks], "specks"],
+		[pinholes.is_empty(), "no pinholes (2 px or less) in any stage of a single rock %s" % [pinholes], "pinholes"],
+		[crack_faint.is_empty(), "cracks are dark enough to read at gameplay size (at least 70 of 255 levels darker on average) %s" % [crack_faint], "cracks_faint"],
+	]
+	for a in art:
+		if strict:
+			check(a[0], "%s (strict): %s" % [tag, a[1]])
+		elif not a[0]:
+			print("KNOWN ART DEFECT %s: %s (%s)" % [tag, a[1], KNOWN_R3A_DEFECTS.get(a[2], "not listed")])
+	# Nothing outside the validation scene uses either set.
 	var users := []
 	for f in ["res://scripts/main.gd", "res://scripts/rock_library.gd", "res://scripts/destructible_rock.gd", "res://scripts/deposit_field.gd", "res://scripts/player.gd"]:
 		if FileAccess.get_file_as_string(f).contains("r3a"):
 			users.append(f)
-	check(users.is_empty(), "ENV-002 R3-A: only the validation scene uses it (farm, R1 library, R2 deposits and mining untouched) %s" % [users])
+	check(users.is_empty(), "%s: only the validation scene uses it (farm, R1 library, R2 deposits and mining untouched) %s" % [tag, users])
 	# Shadows: R1's for every stage; rubble's shrunk and faded, still centred.
 	var sh0: Sprite2D = L.make_shadow("boulder_02", Vector2(100, 100), 0)
 	var sh4: Sprite2D = L.make_shadow("boulder_02", Vector2(100, 100), 4)
 	var c0: Vector2 = sh0.position + sh0.texture.get_size() / 2.0
 	var c4: Vector2 = sh4.position + sh4.texture.get_size() * sh4.scale / 2.0
 	check(sh0.texture == R1.shadow_texture("boulder_02") and sh0.scale == Vector2.ONE and sh4.scale.x < 1.0 and sh4.modulate.a < 1.0 and c0.distance_to(c4) < 0.01,
-		"ENV-002 R3-A: every stage uses the approved R1 contact shadow; rubble's is shrunk and faded about the same centre")
+		"%s: every stage uses the approved R1 contact shadow; rubble's is shrunk and faded about the same centre" % tag)
 	sh0.free()
 	sh4.free()
 	# Collision and Y-sort, every rock in every stage.
@@ -3642,8 +3674,46 @@ func _r3a_checks() -> void:
 	add_child(rt)
 	var results: Dictionary = await rt.run_r3a_checks(Vector2(-80000, -80000))
 	for what in results:
-		check(results[what].is_empty(), "ENV-002 R3-A, all rocks and stages: %s %s" % [what, results[what]])
+		check(results[what].is_empty(), "%s, all rocks and stages: %s %s" % [tag, what, results[what]])
 	rt.queue_free()
+
+
+## Enclosed transparent holes of at most `max_px` pixels: their top-left points.
+func _small_holes(img: Image, max_px: int) -> Array:
+	var w := img.get_width()
+	var h := img.get_height()
+	var outside := PackedByteArray()
+	outside.resize(w * h)
+	var stack: Array = []
+	for x in w:
+		stack.append(Vector2i(x, 0))
+		stack.append(Vector2i(x, h - 1))
+	for y in h:
+		stack.append(Vector2i(0, y))
+		stack.append(Vector2i(w - 1, y))
+	while not stack.is_empty():
+		var p: Vector2i = stack.pop_back()
+		if p.x < 0 or p.y < 0 or p.x >= w or p.y >= h or outside[p.y * w + p.x] or img.get_pixel(p.x, p.y).a > 0.0:
+			continue
+		outside[p.y * w + p.x] = 1
+		stack.append_array([p + Vector2i.LEFT, p + Vector2i.RIGHT, p + Vector2i.UP, p + Vector2i.DOWN])
+	var found := []
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a > 0.0 or outside[y * w + x]:
+				continue
+			var cells := []
+			var st: Array = [Vector2i(x, y)]
+			while not st.is_empty():
+				var q: Vector2i = st.pop_back()
+				if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or outside[q.y * w + q.x] or img.get_pixel(q.x, q.y).a > 0.0:
+					continue
+				outside[q.y * w + q.x] = 1
+				cells.append(q)
+				st.append_array([q + Vector2i.LEFT, q + Vector2i.RIGHT, q + Vector2i.UP, q + Vector2i.DOWN])
+			if cells.size() <= max_px:
+				found.append(cells[0])
+	return found
 
 
 ## The lowest row (exclusive end) of each opaque piece, 8-connected.

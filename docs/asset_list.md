@@ -73,7 +73,8 @@ These are references only and aren't cut: `player_front_plan.png`,
 
 **Environment art in progress:**
 - **Cobblestone and farming soil (ENV-001 Batch 3):** [specification](env_batch3_requirements.md).
-- **Natural rock destruction (ENV-002 R3-A, in review):** five stages for 17 R1 rocks, in `assets/env/env002/r3a/`; see the [R3-A report](env002_r3a_destruction.md). Intact stages match R1 exactly. Corrections needed: the breaking stage's straight cut and sinking, and the rubble's shape.
+- **Natural rock destruction (ENV-002 R3-A2, in review):** the replacement candidate, in `assets/env/env002/r3a2/`; see the [R3-A2 report](env002_r3a2_destruction.md). It fixes every R3-A problem. Remaining: 18 pinholes in 12 breaking frames, and one speck in cluster_04's.
+- **Natural rock destruction (ENV-002 R3-A, superseded by R3-A2, kept for comparison):** five stages for 17 R1 rocks, in `assets/env/env002/r3a/`; see the [R3-A report](env002_r3a_destruction.md). Intact stages match R1 exactly. Corrections needed: the breaking stage's straight cut and sinking, and the rubble's shape.
 - **Destructible rocks and minerals (ENV-002 R2, staging, in review):** 29 families × 5 states, effects and drops, in `assets/env/env002/r2/`; see the [R2 report](env002_r2_destructible.md). Corrections needed: final pixel sizes, holes, specks, slivers, silver and obsidian drop art, sounds.
 
 ## 3. Needed, in priority order

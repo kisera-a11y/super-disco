@@ -2,7 +2,19 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
-## 2026-12-23: ENV-002 R3-A natural rock destruction (in review)
+## 2026-12-23: ENV-002 R3-A2 natural rock destruction (in review)
+
+- **Art:** the replacement candidate, installed as supplied in its own directory. R3-A is kept for comparison.
+- **Fixed since R3-A:**
+  - no straight band in the breaking frames;
+  - nothing below the base;
+  - rubble is a compact, grounded heap;
+  - darker cracks that read at 1×.
+- **Still to fix:** 18 one- or two-pixel pinholes in 12 breaking frames, and one speck in cluster_04's breaking frame.
+- **Checks:** the R3-A known-defect checks are now strict for this candidate. 759 checks, 757 passing on two runs; the 2 failures are those art defects.
+- **Report:** `env002_r3a2_destruction.md`
+
+## 2026-12-23: ENV-002 R3-A natural rock destruction (superseded by R3-A2)
 
 - **Art:** 17 R1 rocks with five destruction stages, installed exactly as supplied, in a separate validation scene (`scenes/r3a_test.tscn`).
 - **Passed:**
