@@ -2709,7 +2709,7 @@ func _color_step(a: Color, b: Color) -> float:
 ## hard-line check is reported instead of failed. Remove an entry once the
 ## corrected art arrives.
 const KNOWN_ART_DEFECTS := {
-	"ground_flowered": "Batch 2 Revision 2: variation 3 has a dark 1-pixel line the full height of the tile, 27 px from its left edge",
+	"ground_flowered": "Batch 2 Revision 2: pixel column x 123 (variation 3, local x 27) is near-black in rows y 1-30; it repeats in blend_flowered_spring.png row 3 at local x 27 (shapes 2, 3, 6-15). Renderer verified exact: the line is in the PNGs",
 }
 
 

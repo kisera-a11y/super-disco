@@ -173,6 +173,28 @@ func _ready() -> void:
 		var k := minf(960.0 / rect.size.x, 640.0 / rect.size.y)
 		cam.zoom = Vector2(k, k)
 		cam.position = rect.position
+	if OS.get_environment("ENV_VERIFY") != "":
+		# Rendering check: hide everything but the ground layers, draw a frame,
+		# then rebuild the expected screen pixel by pixel straight from the
+		# source PNGs (each layer's atlas coordinates, offset and alpha) and
+		# compare. Any difference would come from the renderer, not the art.
+		for n in get_children():
+			if n != ground and n is CanvasItem and not n is Camera2D:
+				n.visible = false
+		if ground.decor:
+			ground.decor.visible = false
+		for i in 4:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var got := get_viewport().get_texture().get_image()
+		got.convert(Image.FORMAT_RGBA8)
+		var report := _verify_render(got)
+		print("ENV verify: %d of %d pixels differ from the source PNGs (largest difference %.3f); %d tiles off the 32 px atlas grid; %d screen pixels with no opaque ground" % report)
+		var shot_v := OS.get_environment("ENV_SHOT")
+		if shot_v != "":
+			got.save_png(shot_v)
+		get_tree().quit()
+		return
 	var shot := OS.get_environment("ENV_SHOT")
 	if shot != "":
 		for i in 4:
@@ -180,6 +202,61 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)
 		get_tree().quit()
+
+
+## Rebuilds the screen from the source images: for each ground layer in
+## drawing order, each tile's atlas region (which must sit on the 32 px grid)
+## composited with its alpha. Returns [differing pixels, total, largest
+## difference, misaligned tiles, uncovered pixels].
+func _verify_render(got: Image) -> Array:
+	var w := got.get_width()
+	var h := got.get_height()
+	var expected := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var images := {}
+	var misaligned := 0
+	for layer in ground.get_children():
+		if not layer is TileMapLayer or not layer.visible:
+			continue
+		var off: Vector2 = layer.position
+		for c in layer.get_used_cells():
+			var src: TileSetAtlasSource = ground.tile_set.get_source(layer.get_cell_source_id(c))
+			var at: Vector2i = layer.get_cell_atlas_coords(c)
+			var region := src.get_tile_texture_region(at)
+			if region.position.x % 32 != 0 or region.position.y % 32 != 0 or region.size != Vector2i(32, 32):
+				misaligned += 1
+			var key := src.texture.get_rid().get_id()
+			if not images.has(key):
+				var im := src.texture.get_image()
+				im.convert(Image.FORMAT_RGBA8)
+				images[key] = im
+			var img: Image = images[key]
+			for y in 32:
+				var sy: int = int(off.y) + c.y * 32 + y
+				if sy < 0 or sy >= h:
+					continue
+				for x in 32:
+					var sx: int = int(off.x) + c.x * 32 + x
+					if sx < 0 or sx >= w:
+						continue
+					var col := img.get_pixel(region.position.x + x, region.position.y + y)
+					if col.a <= 0.0:
+						continue
+					var under := expected.get_pixel(sx, sy)
+					expected.set_pixel(sx, sy, under.lerp(Color(col.r, col.g, col.b, 1.0), col.a))
+	var differ := 0
+	var worst := 0.0
+	var uncovered := 0
+	for y in h:
+		for x in w:
+			var e := expected.get_pixel(x, y)
+			if e.a < 1.0:
+				uncovered += 1
+			var g := got.get_pixel(x, y)
+			var d := maxf(absf(e.r - g.r), maxf(absf(e.g - g.g), absf(e.b - g.b)))
+			if d > 1.5 / 255.0:
+				differ += 1
+			worst = maxf(worst, d)
+	return [differ, w * h, worst, misaligned, uncovered]
 
 
 func _tile_count() -> int:
