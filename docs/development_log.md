@@ -1,0 +1,52 @@
+# Development log
+
+Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
+
+## 2026-12-23: ENV-001 Batch 2 closed; spring grass library approved
+
+**Approved:** the project owner approved the spring grass library after ChatGPT's visual review.
+- **Baseline:** recorded in `env_baseline_spring.md`, which lists the files, checksums, validation figures and report history.
+- **Validation at approval:** 610 automated checks passing, with no known-defect exceptions.
+- **Render check:** the rendered frame matches the source art exactly.
+
+**Next asset batch:** Batch 3 (cobblestone and farming soil) is specified in `env_batch3_requirements.md`.
+- **Soil becomes a transition material,** so fields get natural edges and watered cells blend into dry ones.
+- **Crop sprites without baked soil** were identified as a follow-up need.
+
+**On hold:** Batch 3 integration, converting the playable farm, and Stage B wait for the art package and approval.
+
+## 2026-12-23: Batch 2 final correction
+
+- **Cause:** the dark vertical seams in flowered grass were traced to one pixel column in the supplied art. The renderer was proven exact: 0 of 614,400 pixels differ from the source PNGs.
+- **Fix:** ChatGPT repaired that column, and the correction is installed.
+- **Report:** `env_stage_a1_batch2_final.md`
+
+## 2026-12-23: Batch 2 Revision 2
+
+- **Art:** meadow, shaded, wild and flowered grass, now with supplied transition sheets. Run-time edge masking is no longer used.
+- **Edge brightness:** fixed. It had been 16–25 in Revision 1.
+- **Speed:** the ground builds in about half the time.
+- **Report:** `env_stage_a1_batch2_r2.md`
+
+## 2026-12-23: Batch 2 Revision 1
+
+- **Art:** the first meadow, shaded, wild and flowered grass, with run-time transitions.
+- **Problems found:** brightness bands at the tile edges, and stripes.
+- **Report:** `env_stage_a1_batch2.md`
+
+## 2026-12-23: Revisions 3 and 4
+
+- **Art approved:** Revision 4 maintained grass, dirt and dirt transitions.
+- **Permanent checks added:** tile quality (edge detail, smoothing, variations, transition order, alpha).
+- **Reports:** `env_stage_a1_rev3.md`, `env_stage_a1_rev4.md`
+
+## 2026-12-22: Stage A.1 started (ENV-001)
+
+- **Ground system:** a dual-grid ground-layer system and an environmental test scene (`scenes/env_test.tscn`), separate from the playable farm.
+- **First art:** the first spring batch was integrated.
+- **Reports:** `env_stage_a1.md`, `env_stage_a1_spring.md`
+
+## Stage A: farm redesign
+
+- **Rebuilt farm:** the farm was rebuilt on three levels using TileMapLayers, with collision and pathfinding.
+- **Report:** `farm_stage_a.md`

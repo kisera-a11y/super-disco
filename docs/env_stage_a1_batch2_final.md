@@ -191,3 +191,7 @@ I compared each file with the one it replaces, pixel by pixel:
 
 - **ENV-001 Batch 2 is technically complete:** every check passes, with no exceptions, and the render matches the source art exactly. Ready for final visual approval.
 - **On hold until approval:** Batch 3 (cobblestone roads and farming soil), the farm conversion and Stage B.
+
+## Closure
+
+**ENV-001 Batch 2 is complete.** The owner approved it after ChatGPT's visual review. The spring library is now the baseline for all later work; see `env_baseline_spring.md`. Batch 3 is specified in `env_batch3_requirements.md`.

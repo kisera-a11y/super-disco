@@ -39,7 +39,7 @@ The game opens on the title screen.
 
 ![The whole farm](docs/farm_map.png)
 
-The farm is 60 x 40 tiles (four screens), on three levels joined by stairs. The camera follows you outdoors. It follows the farm concept (`art/source/farm_concept.png`); see [the Stage A report](docs/farm_stage_a.md) for how it's built. New ground art (ENV-001) is being trialled in a separate test area first: see [the Stage A.1 report](docs/env_stage_a1.md).
+The farm is 60 x 40 tiles (four screens), on three levels joined by stairs. The camera follows you outdoors. It follows the farm concept (`art/source/farm_concept.png`); see [the Stage A report](docs/farm_stage_a.md) for how it's built. New ground art (ENV-001) is trialled in a separate test area first. The spring grass library is approved ([baseline](docs/env_baseline_spring.md)); cobblestone and farming soil come next ([Batch 3 requirements](docs/env_batch3_requirements.md)). History: [development log](docs/development_log.md).
 
 - **North:** the cobbled **road to town** comes in under the forest at the top, down a flight of stairs off the ridge.
 - **Your house** (north-west) sits on a cobbled lane, with the shipping bin, mailbox and flower pots out front and room to the east for its extensions. The **well** is by the main road.

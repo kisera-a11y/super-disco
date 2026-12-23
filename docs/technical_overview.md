@@ -89,6 +89,20 @@ no single pixel scale yet.** That should be settled before more assets are made.
 - Sound and music, which the game doesn't have anywhere yet.
 - Gating the wilds behind the story.
 
+## 6b. Environment art library (ENV-001)
+- **Where it lives now:** the ground art library lives in `assets/env/env001/`. Only the environmental test scene (`scenes/env_test.tscn`, `scripts/env_test.gd`) uses it; the playable farm doesn't yet.
+- **How the ground is built:** `scripts/ground_layers.gd` uses a half-tile **dual grid**:
+  - each display tile picks one of 16 shapes from its four corners (top-left 1, top-right 2, bottom-left 4, bottom-right 8);
+  - materials are stacked in a fixed order;
+  - each layer runs under the layers above it, so no gaps show.
+- **Lookup and checksums:** `scripts/env_library.gd` finds the files and lists the checksum of every supplied file.
+- **Approved baseline:** spring grass and dirt, recorded in `docs/env_baseline_spring.md`.
+- **Next art:** Batch 3 (cobblestone and soil) is specified in `docs/env_batch3_requirements.md`. Soil will become a dual-grid material; gameplay cells and saves don't change.
+- **Validation:**
+  - `tests/smoke_test.gd` checks every supplied sheet: size, checksum, edge brightness and detail, joins, variations, grid lines, and transition order, alpha and neighbours.
+  - `ENV_VERIFY=1` in the test scene compares a rendered frame with the source PNGs, pixel by pixel.
+  - Reports and history are in `docs/development_log.md`.
+
 ## 9. Folders and naming
 ```
 scenes/        main.tscn (game), title.tscn (start scene); everything else is built in code
@@ -99,9 +113,10 @@ assets/sprites/player/<anim>_<n>[_iron|_gold].png
 assets/sprites/seasons/<season>/<same name as base sprite>.png
 assets/sprites/foes/<foe_id>.png
 assets/maps/   town_map.png, town_walk.png
+assets/env/env001/<season>/ground_<material>_<season>.png (128x32, 4 variations), blend_<material>_<season>.png (512x128)
 art/source/    original sheets; never loaded by the game, only cut up by the tools
 tools/         Python slicers/generators + Godot screenshot scenes
-tests/         smoke_test.tscn (headless, 484 checks)
+tests/         smoke_test.tscn (headless, 610 checks)
 docs/          screenshots used by README.md, and this overview
 ```
 Name prefixes: `crop_<crop>_<stage>`, `npc_<id>_<down|up|side|walk>`, `portrait_<id>`, `interior_<room>`, `tool_<tool>[_iron|_gold]`, `weapon_<id>`, `shield_<id>`, `seeds_<crop>`, `produce_<item>`, `fish_<id>`, `animal_<kind>`, `townmap_<building>`.
