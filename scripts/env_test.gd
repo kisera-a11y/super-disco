@@ -8,12 +8,19 @@ extends Node2D
 ## dots and blocks in the bottom-left corner put every one of the 16 path
 ## shapes on screen.
 ##
+## ENV_SCENE=lab shows the original material lab (MAP, used by the tests);
+## the default is the designed garden scene (GARDEN). ENV_PLAIN=<material>
+## fills the screen with one material and nothing on it (ENV_FARMER=1 keeps
+## the farmer, centred); ENV_CUT=meadow,shaded,... draws those materials from
+## the reference cuts instead of the supplied art, for comparisons.
+##
 ## Run it from the editor, or for a screenshot:
 ##   ENV_SHOT=out.png [ENV_BATCH=cut (only the cut-from-reference art)]
 ##   [ENV_OLD=1 (the farm's previous art)] [ENV_ZOOM=x,y,w,h (a close-up, scaled up)]
 ##   godot --path . res://scenes/env_test.tscn
 
 const GroundLayers := preload("res://scripts/ground_layers.gd")
+const Lib := preload("res://scripts/env_library.gd")
 const FRAMES := preload("res://scripts/player_frames.gd")
 
 ## . maintained  m meadow  h shaded  w wild  f flowered  r rocky  g mossy
@@ -41,46 +48,83 @@ const MAP := [
 	"mmmm...dd.....dd............ww",
 ]
 
+## The designed scene: a farmhouse, its tilled plot and
+## well on maintained grass; a dirt track east and south through open meadow;
+## a forest edge along the top right (shaded under the trees, wild grass at
+## its edge); a lone tree with its shade; an overgrown corner bottom right;
+## small flower patches by the well, the fork and the track.
+const GARDEN := [
+	"mmmmmmmmmmmmmmwwhhhhhhhhhhhhhh",
+	"mm.......mmmmwwhhhhhhhhhhhhhhh",
+	"m..........mmmwwhhhhhhhhhhhhhh",
+	"m...........mmwwwhhhhhhhhhhhhw",
+	"m.............mwwwwhhhwwhhhwww",
+	"m..............mwwwwwwwmwwwwmm",
+	"m.......ff......mmmwwmmmmmmmmm",
+	"m.......f........mmmmmmmmmmmmm",
+	"mm..ddddddddddddddmmmmmmmmmmmm",
+	"mm..ddddddddddddddddmmmmmmmmmm",
+	"mm....dd........ffddddmmmhhmmm",
+	"mm....dd.........mmmdddmhhhhmm",
+	"mm.ssss.........mmmmmmddmhhmmm",
+	"mm.sSSs.......mmmmmmmmfddmmmmm",
+	"mm.ssss.....mmmmmmmmmmmdddmmww",
+	"mmm.......mmmmmmmmmmmmmmmddwww",
+	"mmmm...mmmmmmmmmmmmmmmmmmfddwh",
+	"mmmmmmmmmmmmmmmmmmmmmmmwwwddhh",
+	"mmmmmmmmmmmmmmmmmmmmmmmwwhddhh",
+	"mmmmmmmmmmmmmmmmmmmmmmwwhhhddh",
+]
+
 var ground: Node2D
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var plain := OS.get_environment("ENV_PLAIN")
+	var lab := OS.get_environment("ENV_SCENE") == "lab"
+	var rows: Array = MAP if lab else GARDEN
+	if plain != "":
+		var ch := "."
+		for k in Lib.LEGEND:
+			if Lib.LEGEND[k] == plain:
+				ch = k
+		rows = []
+		for y in 20:
+			rows.append(ch.repeat(30))
 	ground = GroundLayers.new()
 	ground.old_art = OS.get_environment("ENV_OLD") != ""
 	ground.batch = "" if OS.get_environment("ENV_BATCH") == "cut" else "spring"
+	if OS.get_environment("ENV_CUT") != "":
+		ground.cut_only = Array(OS.get_environment("ENV_CUT").split(","))
 	add_child(ground)
-	ground.build(MAP)
-	# Things from the game, for scale: trees over the shaded ground, a crate
-	# by the lane, and the farmer on the path.
+	ground.build(rows)
+	print("ENV build: %.1f ms, %d layers, %d tiles, %d decorations" % [ground.build_ms, ground.layers.size(), _tile_count(), ground.decor.get_child_count() if ground.decor else 0])
 	var things := Node2D.new()
 	things.y_sort_enabled = true
 	add_child(things)
-	for t in [Vector2(70, 70), Vector2(150, 40), Vector2(740, 540), Vector2(700, 500)]:
-		_stand(things, "res://assets/sprites/tree_round.png", t)
-	_stand(things, "res://assets/sprites/crate.png", Vector2(800, 120))
-	var farmer := _stand(things, "res://assets/sprites/player/walk4_0.png", Vector2(456, 322))
-	var anchor: Vector2 = FRAMES.FRAMES["walk4_0"]
-	farmer.offset = -anchor
+	var farmer: Sprite2D
+	if plain != "":
+		ground.decor.visible = false
+		if OS.get_environment("ENV_FARMER") != "":
+			farmer = _stand(things, "res://assets/sprites/player/walk4_0.png", Vector2(480, 330))
+	elif lab:
+		# Things from the game, for scale: trees over the shaded ground, a crate
+		# by the lane, and the farmer on the path.
+		for t in [Vector2(70, 70), Vector2(150, 40), Vector2(740, 540), Vector2(700, 500)]:
+			_stand(things, "res://assets/sprites/tree_round.png", t)
+		_stand(things, "res://assets/sprites/crate.png", Vector2(800, 120))
+		farmer = _stand(things, "res://assets/sprites/player/walk4_0.png", Vector2(456, 322))
+	else:
+		_dress_garden(things)
+		farmer = _stand(things, "res://assets/sprites/player/walk4_0.png", Vector2(372, 300))
+	if farmer:
+		var anchor: Vector2 = FRAMES.FRAMES["walk4_0"]
+		farmer.offset = -anchor
 	var cam := Camera2D.new()
 	cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(cam)
 	cam.make_current()
-	if OS.get_environment("ENV_PLAIN") != "":
-		# A plain lawn: the base grass alone, nothing on it, to judge repetition.
-		ground.queue_free()
-		ground = GroundLayers.new()
-		ground.batch = "spring"
-		add_child(ground)
-		move_child(ground, 0)
-		var lawn: Array[String] = []
-		for y in MAP.size():
-			lawn.append(".".repeat(MAP[0].length()))
-		ground.build(lawn)
-		ground.decor.visible = false
-		for n in get_children():
-			if n != ground and n is Node2D and not n is Camera2D:
-				n.visible = false
 	var zoom := OS.get_environment("ENV_ZOOM")
 	if zoom != "":
 		var z := zoom.split(",")
@@ -95,6 +139,36 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)
 		get_tree().quit()
+
+
+func _tile_count() -> int:
+	var n := 0
+	for k in ground.layers:
+		n += ground.layers[k].get_used_cells().size()
+	return n
+
+
+## Props for the garden scene, each standing at its base point.
+func _dress_garden(things: Node2D) -> void:
+	var S := "res://assets/sprites/"
+	_stand(things, S + "house.png", Vector2(144, 258))
+	_stand(things, S + "prop_mailbox.png", Vector2(236, 276))
+	_stand(things, S + "well.png", Vector2(368, 250))
+	_stand(things, S + "signboard.png", Vector2(500, 352))
+	_stand(things, S + "hay_bale.png", Vector2(244, 470))
+	# The forest edge, top right: shaded ground beneath, wild grass in front.
+	for t in [[S + "tree_big.png", Vector2(540, 92)], [S + "tree_pine.png", Vector2(618, 60)],
+			[S + "tree_big.png", Vector2(704, 104)], [S + "tree_round.png", Vector2(786, 64)],
+			[S + "tree_big.png", Vector2(872, 110)], [S + "tree_pine.png", Vector2(944, 70)],
+			[S + "tree_round.png", Vector2(600, 128)], [S + "tree_small.png", Vector2(828, 136)]]:
+		_stand(things, t[0], t[1])
+	# A lone tree in the meadow, and the overgrown corner.
+	_stand(things, S + "tree_big.png", Vector2(820, 386))
+	_stand(things, S + "tree_pine.png", Vector2(924, 610))
+	_stand(things, S + "tree_round.png", Vector2(968, 520))
+	_stand(things, S + "stump.png", Vector2(780, 588))
+	_stand(things, S + "rock_mid.png", Vector2(734, 548))
+	_stand(things, S + "bush.png", Vector2(46, 214))
 
 
 func _stand(parent: Node, path: String, base: Vector2) -> Sprite2D:

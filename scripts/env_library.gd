@@ -26,6 +26,11 @@ const SUPPLIED_MD5 := {
 	"spring/blend_dirt_spring.png": "9df9f0b04bc17cab45efdeff37756d44",
 	"spring/soil_dry_spring.png": "0c5f792173dd21ea3830aa82a8d46541",
 	"spring/soil_wet_spring.png": "8fc786762d141014fe8ecabe9f2cadc0",
+	# Batch 2: meadow, shaded, wild, flowered (no transition sheets).
+	"spring/ground_meadow_spring.png": "bf8f7b45c3f85b3fe67f18b2da61b322",
+	"spring/ground_shaded_spring.png": "09928eb249ca54551d2fcebd5fd441ed",
+	"spring/ground_wild_spring.png": "5884e0fcb2f83617dcb63b730e262152",
+	"spring/ground_flowered_spring.png": "0baeae634fb924867daf0ceba1d53a7f",
 }
 const TILE := 32
 ## Variations per ground material (all share one border, so any can touch any).
@@ -53,6 +58,15 @@ const DECOR := {
 	"rocky": [0.14, ["pebbles", "rock_flowers", "tuft_clump_a", "grass_low"]],
 	"mossy": [0.12, ["shrub_low", "sprout_c", "tuft_fern"]],
 	"worn": [0.03, ["pebbles", "grass_low"]],
+}
+## Decorations on materials whose art is supplied: the supplied tiles carry
+## their own flowers and tufts, so only a light sprinkle (none on flowered).
+const SUPPLIED_DECOR := {
+	"maintained": [0.04, ["sprout_a", "sprout_b", "sprout_c", "grass_low", "tuft_clump_c"]],
+	"meadow": [0.05, ["sprout_a", "tuft_fern", "grass_low"]],
+	"flowered": [0.0, []],
+	"wild": [0.08, ["tuft_tall_a", "tuft_tall_b", "tuft_fern"]],
+	"shaded": [0.04, ["tuft_fern", "shrub_low"]],
 }
 ## Extra tufts along path edges, so the grass looks like it grows over them.
 const PATH_EDGE_DECOR := [0.12, ["tuft_clump_a", "tuft_clump_b", "grass_low", "sprout_a"]]

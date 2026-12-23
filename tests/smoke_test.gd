@@ -2429,7 +2429,7 @@ func _ready() -> void:
 	for rel in Lib.SUPPLIED_MD5:
 		if FileAccess.get_md5(Lib.DIR + rel) != Lib.SUPPLIED_MD5[rel]:
 			untouched = false
-	check(untouched, "the five supplied spring files are byte-for-byte as delivered")
+	check(untouched, "every supplied spring file is byte-for-byte as delivered (%d files)" % Lib.SUPPLIED_MD5.size())
 	var sp := {}
 	for nm in ["ground_maintained", "ground_dirt", "blend_dirt", "soil_dry", "soil_wet"]:
 		sp[nm] = load(Lib.art(nm, "spring")).get_image()
@@ -2509,8 +2509,21 @@ func _ready() -> void:
 	# whose edges are smoothed (Revision 3) reads as a grid even when it joins
 	# without a seam, so edge detail must be 85-115% of the tile's interior,
 	# and the band across every join at least 70% of it.
-	for q_nm in ["ground_maintained", "ground_dirt"]:
+	for q_extra in ["ground_meadow", "ground_shaded", "ground_wild", "ground_flowered"]:
+		sp[q_extra] = load(Lib.art(q_extra, "spring")).get_image()
+		check(Lib.art(q_extra, "spring").contains("/spring/") and sp[q_extra].get_size() == Vector2i(128, 32),
+			"%s: supplied spring sheet, 128 x 32" % q_extra)
+	for q_nm in ["ground_maintained", "ground_dirt", "ground_meadow", "ground_shaded", "ground_wild", "ground_flowered"]:
 		var q_img: Image = sp[q_nm]
+		# Edge brightness: a band brighter or darker than the tile's middle
+		# shows as stripes or rows even when the joins match (batch 2's shaded
+		# grass). Enforced on the approved sheets; reported for batch 2, which
+		# is awaiting a corrected revision.
+		var q_shift := _edge_brightness_shift(q_img)
+		if q_nm in ["ground_maintained", "ground_dirt"]:
+			check(q_shift <= 8.0, "%s: no edge band brighter or darker than the tile (largest shift %.0f of 255)" % [q_nm, q_shift])
+		else:
+			print("REPORT %s: edge band brightness shift %.0f of 255 (approved sheets stay within 8)" % [q_nm, q_shift])
 		var q_edge_sum := 0.0
 		var q_core_sum := 0.0
 		var q_per_var := []
@@ -2611,12 +2624,100 @@ func _ready() -> void:
 	check(g4.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest-neighbour filtering (no smoothing)")
 	g4.queue_free()
 
+	# --- Batch 2 in the designed garden scene ---------------------------------
+	var garden_map: Array = load("res://scripts/env_test.gd").GARDEN
+	var gg = GL.new()
+	gg.batch = "spring"
+	add_child(gg)
+	gg.build(garden_map)
+	var gg_types := {}
+	for gq_row in garden_map:
+		for gq_ch in gq_row:
+			gg_types[Lib.LEGEND[gq_ch]] = true
+	check(gg_types.has("maintained") and gg_types.has("meadow") and gg_types.has("shaded") and gg_types.has("wild") and gg_types.has("flowered"),
+		"the garden scene uses all five grass types")
+	var gg_supplied := true
+	for gq_gm in ["meadow", "shaded", "wild", "flowered"]:
+		if not gg.supplied(gq_gm) or gg.supplied_blend(gq_gm):
+			gg_supplied = false
+	check(gg_supplied, "meadow, shaded, wild and flowered come from the supplied sheets, with run-time edges (no transition sheets supplied)")
+	# Full tiles use the supplied pixels exactly.
+	var gm_layer: TileMapLayer = gg.layers["meadow"]
+	var gm_full_ok := false
+	for gq_c in gm_layer.get_used_cells():
+		var gq_tp: String = gg.tile_set.get_source(gm_layer.get_cell_source_id(gq_c)).texture.resource_path
+		if gq_tp.ends_with("spring/ground_meadow_spring.png"):
+			gm_full_ok = true
+			break
+	check(gm_full_ok, "whole meadow tiles are drawn straight from the supplied sheet")
+	# The masked edge tiles take their pixels from the supplied sheet.
+	var gm_tex: Texture2D = gg.textures["masked:meadow"]
+	var gm_img := gm_tex.get_image()
+	var gm_src: Image = sp["ground_meadow"]
+	var gm_match := true
+	for gq_gy in 32:
+		for gq_gx in 32:
+			var gq_mc := gm_img.get_pixel(15 * 32 + gq_gx, gq_gy)
+			if gq_mc.a > 0.99:
+				var gq_sc := gm_src.get_pixel(((0 + 15) % 4) * 32 + gq_gx, gq_gy)
+				if not Color(gq_mc.r, gq_mc.g, gq_mc.b).is_equal_approx(Color(gq_sc.r, gq_sc.g, gq_sc.b)):
+					gm_match = false
+	check(gm_match, "edge tiles show the supplied pixels unchanged where they're solid")
+	# Grass carries on under the paths and the grass types above it: where
+	# meadow meets the track, the meadow layer covers the join.
+	var gm_under := true
+	for gq_gy in garden_map.size():
+		for gq_gx in garden_map[0].length():
+			if garden_map[gq_gy][gq_gx] == "d" and gq_gx > 0 and garden_map[gq_gy][gq_gx - 1] == "m":
+				if gm_layer.get_cell_source_id(Vector2i(gq_gx, gq_gy)) < 0 and gm_layer.get_cell_source_id(Vector2i(gq_gx, gq_gy + 1)) < 0:
+					gm_under = false
+	check(gm_under, "meadow continues under the track's edge, so no strip of other grass shows between them")
+	# No base tile repeats the variation to its left or above.
+	var gb: TileMapLayer = gg.layers["maintained"]
+	var gb_ok := true
+	for gq_gy in garden_map.size():
+		for gq_gx in garden_map[0].length():
+			var gq_gv := gb.get_cell_atlas_coords(Vector2i(gq_gx, gq_gy)).x
+			if (gq_gx > 0 and gb.get_cell_atlas_coords(Vector2i(gq_gx - 1, gq_gy)).x == gq_gv) or (gq_gy > 0 and gb.get_cell_atlas_coords(Vector2i(gq_gx, gq_gy - 1)).x == gq_gv):
+				gb_ok = false
+	check(gb_ok, "no grass tile repeats the variation beside or above it")
+	check(gg.decor.get_child_count() < 40, "decorations stay light on the supplied grass (%d in the garden)" % gg.decor.get_child_count())
+	check(gg.build_ms < 1000.0, "the garden ground builds quickly (%.0f ms)" % gg.build_ms)
+	gg.queue_free()
+
 	print("SMOKE TEST ", "OK" if failures == 0 else "FAILED (%d)" % failures)
 	get_tree().quit(failures)
 
 
 func _color_step(a: Color, b: Color) -> float:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
+
+
+## The largest brightness difference (0-255) between a 3-pixel edge band of
+## a ground sheet (left, right, top or bottom, over all variations) and the
+## middle of its tiles.
+func _edge_brightness_shift(img: Image) -> float:
+	var sums := [0.0, 0.0, 0.0, 0.0]
+	var core := 0.0
+	for v in 4:
+		for y in 32:
+			for x in 32:
+				var l := img.get_pixel(v * 32 + x, y).get_luminance() * 255.0
+				if x < 3:
+					sums[0] += l
+				if x > 28:
+					sums[1] += l
+				if y < 3:
+					sums[2] += l
+				if y > 28:
+					sums[3] += l
+				if x >= 8 and x < 24 and y >= 8 and y < 24:
+					core += l
+	core /= 4.0 * 256.0
+	var worst := 0.0
+	for k in 4:
+		worst = maxf(worst, absf(sums[k] / (4.0 * 96.0) - core))
+	return worst
 
 
 ## Average colour change between neighbouring pixels inside `r`, across and down.
