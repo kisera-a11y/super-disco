@@ -18,10 +18,12 @@ const DIR := "res://assets/env/env001/"
 ## batch doesn't include falls back to the art cut from the reference sheets.
 const BATCHES := ["spring"]
 ## Checksums of the supplied files, so a test can prove they're untouched.
+## Grass, dirt and dirt blend: ENV-001 Revision 3 (approved preview). Soil:
+## the first spring batch.
 const SUPPLIED_MD5 := {
-	"spring/ground_maintained_spring.png": "a2536a78111737a558d15c62cf81041e",
-	"spring/ground_dirt_spring.png": "d380f0bf6f7c0ed086cc28127635b1bd",
-	"spring/blend_dirt_spring.png": "c178caa47e8743c2f3bad4443c126f8a",
+	"spring/ground_maintained_spring.png": "da5d0eb88cd53b8ceb0ef9bf119229cd",
+	"spring/ground_dirt_spring.png": "d8f2558b72fff6bbd58a38d2fa6a3998",
+	"spring/blend_dirt_spring.png": "db0a83b9c98322de48986d8caea0575a",
 	"spring/soil_dry_spring.png": "0c5f792173dd21ea3830aa82a8d46541",
 	"spring/soil_wet_spring.png": "8fc786762d141014fe8ecabe9f2cadc0",
 }

@@ -1,0 +1,1 @@
+Revision 3 experimental source-derived terrain. 32 px tiles. Blend columns TL=1 TR=2 BL=4 BR=8; rows variations. Preview assembled from supplied assets. Source patches resampled, color graded, common edge bands blended; transitions generated. Godot seam tests and visual approval pending. Do not overwrite approved assets.
