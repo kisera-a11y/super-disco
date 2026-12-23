@@ -2908,14 +2908,15 @@ func _pick_option(main: Node, label: String) -> void:
 	print("no option ", label)
 
 
-# --- ENV-002 natural rocks (R1) ------------------------------------------------
+# --- ENV-002 natural rocks (R1 Revision 2) -----------------------------------
 
-## Pinholes left by the colour-key extraction in R1: transparent pixels fully
-## enclosed inside a single rock, where the ground shows through. Reported, not
-## failed, until corrected art arrives; delete an entry to make it strict.
+## Art defects still open in R1 Revision 2. Reported, not failed, until
+## corrected art arrives; delete an entry to make its check strict.
+## (R1's pinholes and its specks in debris_06 and debris_07 are fixed in
+## Revision 2, so those checks are strict now.)
 const KNOWN_ROCK_DEFECTS := {
-	"pinholes": "ENV-002 R1: colour-key extraction left enclosed transparent pinholes inside 19 of the 31 single rocks (87 holes, up to 18 px); see docs/env002_r1_rocks.md",
-	"stray": "ENV-002 R1: debris_06 has two loose 1 px specks at (29, 21) and (29, 24); debris_07 a loose 2 px speck at (28, 12)",
+	"resampled": "ENV-002 R1 Rev 2: rocks enlarged for size variety were resized with nearest-neighbour, which repeats pixel columns and rows (uneven pixel density); see docs/env002_r1_rev2_rocks.md",
+	"stray": "ENV-002 R1 Rev 2: debris_01's smallest pebble shrank from 4 px to a 2 px speck at (23, 25) in resizing",
 }
 
 
@@ -2997,7 +2998,7 @@ func _rock_checks() -> void:
 	for f in Rocks.SUPPLIED_MD5:
 		if FileAccess.get_md5(dir + f) != Rocks.SUPPLIED_MD5[f]:
 			rk_bad.append(f)
-	check(rk_bad.is_empty() and Rocks.SUPPLIED_MD5.size() == 53, "ENV-002 rocks: all 53 supplied files (45 sprites, 7 atlases, manifest) byte-for-byte as delivered %s" % [rk_bad])
+	check(rk_bad.is_empty() and Rocks.SUPPLIED_MD5.size() == 104, "ENV-002 rocks: all 104 supplied files (45 sprites, 7 atlases, 45 shadows, 5 tuft-free, 2 manifests) byte-for-byte as delivered %s" % [rk_bad])
 	var counts := {}
 	for id in Rocks.ids():
 		counts[Rocks.category(id)] = counts.get(Rocks.category(id), 0) + 1
@@ -3094,20 +3095,91 @@ func _rock_checks() -> void:
 	check(atlas_bad.is_empty(), "ENV-002 rocks: every atlas rect is pixel-identical to its sprite file (45 of 45) %s" % [atlas_bad])
 	check(alpha_bad.is_empty(), "ENV-002 rocks: only fully clear or fully opaque pixels (no partial alpha, no soft halos) %s" % [alpha_bad])
 	check(origin_bad.is_empty(), "ENV-002 rocks: each origin sits 1 px below the lowest opaque row, centred on the rock (Y-sort at the base) %s" % [origin_bad])
-	check(resampled.is_empty(), "ENV-002 rocks: no duplicated pixel columns from upscaling (native 1:1 pixel scale) %s" % [resampled])
+	if KNOWN_ROCK_DEFECTS.has("resampled"):
+		print("KNOWN ART DEFECT rocks: over 5%% of pixel columns repeated (enlarged with nearest-neighbour) in %s (%s)" % [resampled, KNOWN_ROCK_DEFECTS["resampled"]])
+	else:
+		check(resampled.is_empty(), "ENV-002 rocks: no duplicated pixel columns from upscaling (native 1:1 pixel scale) %s" % [resampled])
 	check(fp_bad.is_empty(), "ENV-002 rocks: all but debris block, each with a footprint on its base line and within its width %s" % [fp_bad])
 	var hole_total := 0
 	for k in holes_single:
 		hole_total += holes_single[k]
-	if KNOWN_ROCK_DEFECTS.has("pinholes"):
-		print("KNOWN ART DEFECT rocks: %d single rocks have enclosed pinholes (%d holes): %s (%s)" % [holes_single.size(), hole_total, holes_single, KNOWN_ROCK_DEFECTS["pinholes"]])
-	else:
-		check(holes_single.is_empty(), "ENV-002 rocks: no transparent pinholes inside single rocks %s" % [holes_single])
+	check(holes_single.is_empty(), "ENV-002 rocks: no transparent pinholes inside the 31 single rocks (%d holes) %s" % [hole_total, holes_single])
 	print("INFO rocks: gaps enclosed inside clusters and debris (may be gaps between stones): %s" % [holes_group])
 	if KNOWN_ROCK_DEFECTS.has("stray"):
 		print("KNOWN ART DEFECT rocks: loose specks of 3 px or less in %s (%s)" % [strays, KNOWN_ROCK_DEFECTS["stray"]])
 	else:
 		check(strays.is_empty(), "ENV-002 rocks: no loose specks of 3 px or less %s" % [strays])
+	# Contact shadows (shadow_manifest.json): one per rock, one flat dark
+	# colour, 1-bit alpha, wider than the rock's base and straddling it.
+	var sh_bad := []
+	for id in Rocks.ids():
+		var se: Dictionary = Rocks.shadow_entry(id)
+		if se.is_empty():
+			sh_bad.append(id + " (missing)")
+			continue
+		var simg := _rock_image(dir + se["file"])
+		var colours := {}
+		var partial := false
+		for y in simg.get_height():
+			for x in simg.get_width():
+				var c := simg.get_pixel(x, y)
+				if c.a > 0.0 and c.a < 1.0:
+					partial = true
+				if c.a > 0.0:
+					colours[c.to_html(false)] = true
+		var off: Vector2 = Rocks.shadow_offset(id)
+		var base := _rock_image(dir + Rocks.entry(id)["file"])
+		var bx0 := base.get_width()
+		var bx1 := -1
+		var by := -1
+		for y in base.get_height():
+			for x in base.get_width():
+				if base.get_pixel(x, y).a > 0.0:
+					by = y
+		for x in base.get_width():
+			if base.get_pixel(x, by).a > 0.0:
+				bx0 = mini(bx0, x)
+				bx1 = maxi(bx1, x)
+		var o: Vector2 = Rocks.origin(id)
+		var top := o.y + off.y
+		var bottom := top + simg.get_height()
+		if partial or colours.size() != 1 or top > o.y - 1 or bottom <= o.y or o.x + off.x > bx0 or o.x + off.x + simg.get_width() <= bx1:
+			sh_bad.append(id)
+	check(sh_bad.is_empty() and Rocks.ids().size() == 45,
+		"ENV-002 rocks: every rock has a contact shadow: one flat colour, 1-bit alpha, straddling its base line and covering its base %s" % [sh_bad])
+	# Tuft-free alternatives: the five tufted rocks, same size, no grass left,
+	# no stone pixels added or recoloured.
+	var tf_bad := []
+	var tf_specks := {}
+	for id in Rocks.TUFT_FREE:
+		var a := _rock_image(dir + Rocks.entry(id)["file"])
+		var t := _rock_image(dir + "tuft_free/%s.png" % id)
+		if a.get_size() != t.get_size():
+			tf_bad.append(id + " (size)")
+			continue
+		var grass := 0
+		var changed := 0
+		for y in t.get_height():
+			for x in t.get_width():
+				var c := t.get_pixel(x, y)
+				if c.a == 0.0:
+					continue
+				if c.g8 > c.r8 + 30 and c.g8 > c.b8 + 30:
+					grass += 1
+				if c != a.get_pixel(x, y):
+					changed += 1
+		if grass > 0 or changed > 0:
+			tf_bad.append("%s (%d grass, %d changed)" % [id, grass, changed])
+		var pcs := _pieces(t)
+		var tiny := []
+		for k in range(1, pcs.size()):
+			if pcs[k] <= 3:
+				tiny.append(pcs[k])
+		if not tiny.is_empty():
+			tf_specks[id] = tiny
+	check(tf_bad.is_empty() and Rocks.TUFT_FREE.size() == 5,
+		"ENV-002 rocks: the 5 tuft-free alternatives match their rock's size, with all grass removed and no stone pixel added or recoloured %s" % [tf_bad])
+	print("INFO rocks: tuft-free alternatives keep leftover fragments of 3 px or less (sizes): %s" % [tf_specks])
 	# Movement and Y-sort, in the validation scene, far from the farm.
 	var rt: Node2D = load("res://scenes/rock_test.tscn").instantiate()
 	rt.set_meta("checks_only", true)

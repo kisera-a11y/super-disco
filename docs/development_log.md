@@ -2,6 +2,24 @@
 
 Milestones are newest first. Each links to its full report. Gameplay features before Stage A are described in `README.md`, and the architecture in `technical_overview.md`.
 
+## 2026-12-23: ENV-002 R1 Revision 2 natural rocks in validation
+
+**What was installed:**
+- 45 revised rocks, 7 atlases, 45 contact shadows and 5 tuft-free variants, unchanged, in the rock validation scene.
+- R1 is backed up in `art/source/env/env002_r1/superseded_r1/`.
+
+**Fixed:** all 87 pinholes and the R1 specks. The pinhole check is strict now.
+
+**Shadows:** drawn on a layer under the rocks, with no effect on collision or Y-sort.
+
+**Known art defects:**
+- 8 rocks enlarged with nearest-neighbour have repeated pixel columns;
+- a 2 px speck in debris_01.
+
+**Tests:** 678 checks.
+
+**Report:** `env002_r1_rev2_rocks.md`. It's awaiting ChatGPT's approval.
+
 ## 2026-12-23: ENV-002 R1 natural rocks in validation
 
 **What was installed:** the 45 rock sprites and 7 atlases, installed unchanged into `assets/env/env002/rocks/`. They're tested in a separate rock validation scene, `scenes/rock_test.tscn`.

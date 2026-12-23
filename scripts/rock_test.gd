@@ -1,5 +1,5 @@
 extends Node2D
-## Rock validation scene (ENV-002 R1): the supplied natural rocks on the
+## Rock validation scene (ENV-002 R1 Revision 2): the supplied natural rocks on the
 ## approved spring ground, with a stand-in for the farmer that has the real
 ## player's collision circle and sort point. Nothing here is part of the game.
 ##
@@ -12,6 +12,11 @@ extends Node2D
 ##   grasses     every category on each of the five grass materials
 ##   debug       collision footprints, origins and Y-sort, with the farmer
 ##               actually walked into rocks from above and below
+##   tufts       the five tufted rocks beside their tuft-free alternatives,
+##               on each grass
+## Contact shadows are drawn on their own layer under the Y-sorted rocks
+## (ROCK_SHADOWS=0 hides them); ROCK_TUFT_FREE=1 swaps in the tuft-free
+## alternatives everywhere.
 ## ROCK_DEBUG=1 adds the debug drawing to any layout. ROCK_SHOT=out.png saves
 ## a screenshot and quits; ROCK_ZOOM=x,y,w,h shows a close-up.
 ## The automated tests call run_checks() instead (movement and Y-sort).
@@ -29,6 +34,10 @@ const BODY_OFFSET := Vector2(0, 4)
 
 var ground: GroundLayers
 var things: Node2D
+## Contact shadows: under `things`, never sorted with them.
+var shadows: Node2D
+var show_shadows := true
+var tuft_free := false
 var overlay: Node2D
 var debug := false
 ## [farmer, label] pairs placed by the debug layout, for the overlay.
@@ -43,10 +52,17 @@ func _ready() -> void:
 	if layout == "":
 		layout = "collection"
 	debug = layout == "debug" or OS.get_environment("ROCK_DEBUG") != ""
+	show_shadows = OS.get_environment("ROCK_SHADOWS") != "0"
+	tuft_free = OS.get_environment("ROCK_TUFT_FREE") != ""
+	shadows = Node2D.new()
+	shadows.name = "Shadows"
 	things = Node2D.new()
 	things.name = "Things"
 	things.y_sort_enabled = true
 	call("_layout_" + layout)
+	if shadows.get_parent() == null:
+		add_child(shadows)
+	shadows.visible = show_shadows
 	add_child(things)
 	overlay = Node2D.new()
 	overlay.z_index = 100
@@ -80,6 +96,7 @@ func _ground(rows: Array, decorations := true) -> void:
 	ground.batch = "spring"
 	add_child(ground)
 	ground.build(rows)
+	add_child(shadows)
 	if ground.decor:
 		ground.decor.visible = decorations
 
@@ -99,10 +116,11 @@ func _paint(rows: Array, x: int, y: int, w: int, h: int, ch: String) -> void:
 
 # --- placing ----------------------------------------------------------------
 
-func _rock(id: String, base: Vector2, use_atlas := false) -> Node2D:
-	var n := Rocks.make(id, use_atlas)
+func _rock(id: String, base: Vector2, use_atlas := false, tufts_off := tuft_free) -> Node2D:
+	var n := Rocks.make(id, use_atlas, tufts_off)
 	n.position = base
 	things.add_child(n)
+	shadows.add_child(Rocks.make_shadow(id, base))
 	return n
 
 
@@ -168,22 +186,35 @@ func _layout_collection() -> void:
 			_rock(id, Vector2(x, y), true)
 			_label(id.split("_")[1], Vector2(x - 6, y + 1))
 			x += rows[cat][1]
-	_label("ENV-002 R1: all 45 rocks, drawn from the 7 atlases (manifest rects), on maintained grass", Vector2(8, 600))
+	_label("ENV-002 R1 Revision 2: all 45 rocks, drawn from the 7 atlases (manifest rects), with contact shadows, on maintained grass", Vector2(8, 600))
 
 
 func _layout_sizes() -> void:
+	# The smallest and the largest rock of each category (by visible height),
+	# each with the farmer beside it.
 	_ground(_fill("m"), false)
-	var row1 := [["small_01", 90], ["medium_02", 300], ["large_01", 520], ["boulder_01", 770]]
-	var row2 := [["mossy_03", 150], ["cluster_02", 420], ["debris_08", 690]]
-	for p in row1:
-		_rock(p[0], Vector2(p[1], 270))
-		_farmer(Vector2(p[1] + Rocks.footprint(p[0]).end.x + 22, 270))
-		_label(Rocks.category(p[0]), Vector2(p[1] - 20, 278))
-	for p in row2:
-		var fp := Rocks.footprint(p[0])
-		_rock(p[0], Vector2(p[1], 520))
-		_farmer(Vector2(p[1] + (fp.end.x if fp.size.x > 0 else 14.0) + 22, 520))
-		_label(Rocks.category(p[0]), Vector2(p[1] - 20, 528))
+	var cats := ["small", "medium", "large", "boulder", "mossy", "cluster", "debris"]
+	for i in cats.size():
+		var ids: Array = Rocks.ids(cats[i])
+		ids.sort_custom(func(a, b): return _visible_height(a) < _visible_height(b))
+		var col := i % 4
+		var row := i / 4
+		var x := 40.0 + col * 235.0
+		var y := 200.0 + row * 290.0
+		_label("%s: smallest | largest" % cats[i], Vector2(x - 10, y + 12))
+		for j in 2:
+			var id: String = ids[0] if j == 0 else ids[-1]
+			var fp := Rocks.footprint(id)
+			var bx := x + 18.0 + j * 105.0
+			_rock(id, Vector2(bx, y))
+			_farmer(Vector2(bx + (fp.end.x if fp.size.x > 0 else 14.0) + 20, y))
+			_label(id.get_slice("_", 1), Vector2(bx - 8, y + 26))
+
+
+func _visible_height(id: String) -> int:
+	var img := Rocks.texture(id).get_image()
+	var used := img.get_used_rect()
+	return used.size.y
 
 
 func _layout_forest() -> void:
@@ -255,6 +286,24 @@ func _layout_grasses() -> void:
 			_rock(list[i % list.size()], Vector2(cx - 40, ys[cat]))
 			_rock(list[(i + 2) % list.size()], Vector2(cx + 44, ys[cat]))
 		_farmer(Vector2(cx, 620))
+
+
+func _layout_tufts() -> void:
+	var rows := _fill(".")
+	var mats := [".", "m", "h", "w", "f"]
+	for i in 5:
+		_paint(rows, i * 6, 0, 6, 20, mats[i])
+	_ground(rows, false)
+	var names := ["maintained", "meadow", "shaded", "wild", "flowered"]
+	for i in 5:
+		var cx := i * 192 + 96
+		_label(names[i], Vector2(cx - 30, 2))
+		_label("as supplied | tuft-free", Vector2(cx - 56, 16))
+		var y := 100.0
+		for id in Rocks.TUFT_FREE:
+			_rock(id, Vector2(cx - 44, y), false, false)
+			_rock(id, Vector2(cx + 44, y), false, true)
+			y += 110.0 if id.begins_with("cluster") else 90.0
 
 
 func _layout_debug() -> void:
@@ -364,6 +413,9 @@ func run_checks(at: Vector2) -> Dictionary:
 		var rock := Rocks.make(id)
 		rock.position = at
 		things.add_child(rock)
+		# The shadow is there too, on its own layer, to show it changes nothing.
+		var shadow := Rocks.make_shadow(id, at)
+		add_child(shadow)
 		await get_tree().physics_frame
 		var res := {}
 		if Rocks.blocks(id):
@@ -394,11 +446,13 @@ func run_checks(at: Vector2) -> Dictionary:
 			var f2 := _probe(Vector2(at.x, at.y + 40), Vector2(0, -1), 80)
 			res["debris never blocks (walked straight over it)"] = not f2[1]
 			res["debris has no collision shape"] = not rock is CollisionObject2D
+		res["its shadow is a plain sprite (no collision) outside the Y-sorted layer"] = shadow.get_parent() != things and shadow.get_child_count() == 0
 		for k in res:
 			if not out[cat].has(k):
 				out[cat][k] = []
 			if not res[k]:
 				out[cat][k].append(id)
+		shadow.queue_free()
 		for n in things.get_children():
 			n.queue_free()
 		await get_tree().physics_frame

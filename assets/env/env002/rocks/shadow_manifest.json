@@ -1,0 +1,317 @@
+{
+  "small_01": {
+    "file": "shadows/small_01.png",
+    "offset_from_origin": [
+      -10,
+      -4
+    ]
+  },
+  "small_02": {
+    "file": "shadows/small_02.png",
+    "offset_from_origin": [
+      -11,
+      -4
+    ]
+  },
+  "small_03": {
+    "file": "shadows/small_03.png",
+    "offset_from_origin": [
+      -10,
+      -4
+    ]
+  },
+  "small_04": {
+    "file": "shadows/small_04.png",
+    "offset_from_origin": [
+      -11,
+      -4
+    ]
+  },
+  "small_05": {
+    "file": "shadows/small_05.png",
+    "offset_from_origin": [
+      -10,
+      -4
+    ]
+  },
+  "small_06": {
+    "file": "shadows/small_06.png",
+    "offset_from_origin": [
+      -11,
+      -4
+    ]
+  },
+  "small_07": {
+    "file": "shadows/small_07.png",
+    "offset_from_origin": [
+      -11,
+      -4
+    ]
+  },
+  "small_08": {
+    "file": "shadows/small_08.png",
+    "offset_from_origin": [
+      -9,
+      -4
+    ]
+  },
+  "medium_01": {
+    "file": "shadows/medium_01.png",
+    "offset_from_origin": [
+      -13,
+      -5
+    ]
+  },
+  "medium_02": {
+    "file": "shadows/medium_02.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_03": {
+    "file": "shadows/medium_03.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_04": {
+    "file": "shadows/medium_04.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_05": {
+    "file": "shadows/medium_05.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_06": {
+    "file": "shadows/medium_06.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_07": {
+    "file": "shadows/medium_07.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "medium_08": {
+    "file": "shadows/medium_08.png",
+    "offset_from_origin": [
+      -13,
+      -5
+    ]
+  },
+  "large_01": {
+    "file": "shadows/large_01.png",
+    "offset_from_origin": [
+      -19,
+      -6
+    ]
+  },
+  "large_02": {
+    "file": "shadows/large_02.png",
+    "offset_from_origin": [
+      -22,
+      -7
+    ]
+  },
+  "large_03": {
+    "file": "shadows/large_03.png",
+    "offset_from_origin": [
+      -20,
+      -7
+    ]
+  },
+  "large_04": {
+    "file": "shadows/large_04.png",
+    "offset_from_origin": [
+      -23,
+      -7
+    ]
+  },
+  "large_05": {
+    "file": "shadows/large_05.png",
+    "offset_from_origin": [
+      -19,
+      -6
+    ]
+  },
+  "boulder_01": {
+    "file": "shadows/boulder_01.png",
+    "offset_from_origin": [
+      -25,
+      -8
+    ]
+  },
+  "boulder_02": {
+    "file": "shadows/boulder_02.png",
+    "offset_from_origin": [
+      -28,
+      -8
+    ]
+  },
+  "boulder_03": {
+    "file": "shadows/boulder_03.png",
+    "offset_from_origin": [
+      -26,
+      -8
+    ]
+  },
+  "boulder_04": {
+    "file": "shadows/boulder_04.png",
+    "offset_from_origin": [
+      -31,
+      -9
+    ]
+  },
+  "mossy_01": {
+    "file": "shadows/mossy_01.png",
+    "offset_from_origin": [
+      -19,
+      -6
+    ]
+  },
+  "mossy_02": {
+    "file": "shadows/mossy_02.png",
+    "offset_from_origin": [
+      -22,
+      -7
+    ]
+  },
+  "mossy_03": {
+    "file": "shadows/mossy_03.png",
+    "offset_from_origin": [
+      -20,
+      -7
+    ]
+  },
+  "mossy_04": {
+    "file": "shadows/mossy_04.png",
+    "offset_from_origin": [
+      -23,
+      -7
+    ]
+  },
+  "mossy_05": {
+    "file": "shadows/mossy_05.png",
+    "offset_from_origin": [
+      -19,
+      -6
+    ]
+  },
+  "mossy_06": {
+    "file": "shadows/mossy_06.png",
+    "offset_from_origin": [
+      -22,
+      -7
+    ]
+  },
+  "cluster_01": {
+    "file": "shadows/cluster_01.png",
+    "offset_from_origin": [
+      -20,
+      -7
+    ]
+  },
+  "cluster_02": {
+    "file": "shadows/cluster_02.png",
+    "offset_from_origin": [
+      -23,
+      -7
+    ]
+  },
+  "cluster_03": {
+    "file": "shadows/cluster_03.png",
+    "offset_from_origin": [
+      -22,
+      -7
+    ]
+  },
+  "cluster_04": {
+    "file": "shadows/cluster_04.png",
+    "offset_from_origin": [
+      -25,
+      -8
+    ]
+  },
+  "cluster_05": {
+    "file": "shadows/cluster_05.png",
+    "offset_from_origin": [
+      -21,
+      -7
+    ]
+  },
+  "cluster_06": {
+    "file": "shadows/cluster_06.png",
+    "offset_from_origin": [
+      -24,
+      -7
+    ]
+  },
+  "debris_01": {
+    "file": "shadows/debris_01.png",
+    "offset_from_origin": [
+      -13,
+      -5
+    ]
+  },
+  "debris_02": {
+    "file": "shadows/debris_02.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "debris_03": {
+    "file": "shadows/debris_03.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "debris_04": {
+    "file": "shadows/debris_04.png",
+    "offset_from_origin": [
+      -14,
+      -5
+    ]
+  },
+  "debris_05": {
+    "file": "shadows/debris_05.png",
+    "offset_from_origin": [
+      -13,
+      -5
+    ]
+  },
+  "debris_06": {
+    "file": "shadows/debris_06.png",
+    "offset_from_origin": [
+      -13,
+      -5
+    ]
+  },
+  "debris_07": {
+    "file": "shadows/debris_07.png",
+    "offset_from_origin": [
+      -11,
+      -4
+    ]
+  },
+  "debris_08": {
+    "file": "shadows/debris_08.png",
+    "offset_from_origin": [
+      -12,
+      -5
+    ]
+  }
+}

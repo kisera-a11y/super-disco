@@ -1,0 +1,722 @@
+[
+  {
+    "id": "small_01",
+    "file": "sprites/small_01.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      0,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_02",
+    "file": "sprites/small_02.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      32,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_03",
+    "file": "sprites/small_03.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      64,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_04",
+    "file": "sprites/small_04.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      96,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_05",
+    "file": "sprites/small_05.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      128,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_06",
+    "file": "sprites/small_06.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      160,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_07",
+    "file": "sprites/small_07.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      192,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "small_08",
+    "file": "sprites/small_08.png",
+    "atlas": "atlases/small.png",
+    "rect": [
+      224,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_01",
+    "file": "sprites/medium_01.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      0,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_02",
+    "file": "sprites/medium_02.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      32,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_03",
+    "file": "sprites/medium_03.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      64,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_04",
+    "file": "sprites/medium_04.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      96,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_05",
+    "file": "sprites/medium_05.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      128,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_06",
+    "file": "sprites/medium_06.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      160,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_07",
+    "file": "sprites/medium_07.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      192,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "medium_08",
+    "file": "sprites/medium_08.png",
+    "atlas": "atlases/medium.png",
+    "rect": [
+      224,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "large_01",
+    "file": "sprites/large_01.png",
+    "atlas": "atlases/large.png",
+    "rect": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "large_02",
+    "file": "sprites/large_02.png",
+    "atlas": "atlases/large.png",
+    "rect": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "large_03",
+    "file": "sprites/large_03.png",
+    "atlas": "atlases/large.png",
+    "rect": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "large_04",
+    "file": "sprites/large_04.png",
+    "atlas": "atlases/large.png",
+    "rect": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "large_05",
+    "file": "sprites/large_05.png",
+    "atlas": "atlases/large.png",
+    "rect": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "boulder_01",
+    "file": "sprites/boulder_01.png",
+    "atlas": "atlases/boulder.png",
+    "rect": [
+      0,
+      0,
+      96,
+      96
+    ],
+    "origin": [
+      48,
+      93
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "boulder_02",
+    "file": "sprites/boulder_02.png",
+    "atlas": "atlases/boulder.png",
+    "rect": [
+      96,
+      0,
+      96,
+      96
+    ],
+    "origin": [
+      48,
+      93
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "boulder_03",
+    "file": "sprites/boulder_03.png",
+    "atlas": "atlases/boulder.png",
+    "rect": [
+      192,
+      0,
+      96,
+      96
+    ],
+    "origin": [
+      48,
+      93
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "boulder_04",
+    "file": "sprites/boulder_04.png",
+    "atlas": "atlases/boulder.png",
+    "rect": [
+      288,
+      0,
+      96,
+      96
+    ],
+    "origin": [
+      48,
+      93
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_01",
+    "file": "sprites/mossy_01.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_02",
+    "file": "sprites/mossy_02.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_03",
+    "file": "sprites/mossy_03.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_04",
+    "file": "sprites/mossy_04.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_05",
+    "file": "sprites/mossy_05.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "mossy_06",
+    "file": "sprites/mossy_06.png",
+    "atlas": "atlases/mossy.png",
+    "rect": [
+      320,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_01",
+    "file": "sprites/cluster_01.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_02",
+    "file": "sprites/cluster_02.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_03",
+    "file": "sprites/cluster_03.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_04",
+    "file": "sprites/cluster_04.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_05",
+    "file": "sprites/cluster_05.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "cluster_06",
+    "file": "sprites/cluster_06.png",
+    "atlas": "atlases/cluster.png",
+    "rect": [
+      320,
+      0,
+      64,
+      64
+    ],
+    "origin": [
+      32,
+      61
+    ],
+    "collision": "review base footprint in Godot"
+  },
+  {
+    "id": "debris_01",
+    "file": "sprites/debris_01.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      0,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_02",
+    "file": "sprites/debris_02.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      32,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_03",
+    "file": "sprites/debris_03.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      64,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_04",
+    "file": "sprites/debris_04.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      96,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_05",
+    "file": "sprites/debris_05.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      128,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_06",
+    "file": "sprites/debris_06.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      160,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_07",
+    "file": "sprites/debris_07.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      192,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  },
+  {
+    "id": "debris_08",
+    "file": "sprites/debris_08.png",
+    "atlas": "atlases/debris.png",
+    "rect": [
+      224,
+      0,
+      32,
+      32
+    ],
+    "origin": [
+      16,
+      29
+    ],
+    "collision": "none"
+  }
+]
